@@ -264,7 +264,7 @@ The `wrangler.jsonc` handles deployment:
 ```bash
 # .env.local (for local development)
 PUBLIC_SITE_URL=http://localhost:4321
-PUBLIC_API_URL=http://localhost:3000
+API_ORIGIN=http://localhost:8787
 ```
 
 Note: Astro requires `PUBLIC_` prefix for client-side variables.

@@ -43,6 +43,7 @@ describe("landing visibility filters", () => {
           sortOrder: 1,
         },
       ],
+      getSubscriptionCount: async () => 0,
     });
 
     expect(payload.focusAreas).toHaveLength(1);

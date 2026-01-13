@@ -5,6 +5,7 @@ export interface Props {
   title?: string;
   description?: string;
   image?: string;
+  companyName?: string;
 }
 
 const {
@@ -12,6 +13,7 @@ const {
   description =
     "Dabang.dev is an independent studio exploring AI tools, product experiments, and ecommerce ventures. Follow the journey and discover what is being built next.",
   image = "/og-image.png",
+  companyName = "Dabang.dev",
 } = Astro.props;
 ---
 
@@ -56,7 +58,7 @@ const {
           <div class="flex h-16 items-center justify-between">
             <div class="flex items-center space-x-4">
               <a href="/" class="text-xl font-semibold tracking-tight text-foreground">
-                Dabang.dev
+                {companyName}
               </a>
             </div>
             <nav class="hidden md:flex items-center space-x-6">
@@ -104,11 +106,8 @@ const {
         <div class="container mx-auto px-4 sm:px-6 lg:px-8 py-8">
           <div class="grid grid-cols-1 md:grid-cols-4 gap-8">
             <div class="space-y-3">
-              <h3 class="font-semibold">Dabang.dev</h3>
-              <p class="text-sm text-muted-foreground">
-                Independent maker studio exploring AI tools, product experiments,
-                and ecommerce ventures.
-              </p>
+              <h3 class="font-semibold">{companyName}</h3>
+              <p class="text-sm text-muted-foreground">{description}</p>
             </div>
             <div class="space-y-3">
               <h4 class="font-medium">Focus</h4>
@@ -165,7 +164,7 @@ const {
           <div class="border-t mt-6 pt-6">
             <div class="flex flex-col sm:flex-row justify-between items-center">
               <p class="text-sm text-muted-foreground">
-                © 2026 Dabang.dev. All rights reserved.
+                © 2026 {companyName}. All rights reserved.
               </p>
               <p class="text-sm text-muted-foreground">
                 Built with Astro, TypeScript, and a builder-first mindset

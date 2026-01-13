@@ -8,12 +8,13 @@ export type LandingPayload = Awaited<ReturnType<typeof buildLandingPayload>>;
 export async function buildLandingPayload(
   repo: ReturnType<typeof createLandingRepository>,
 ) {
-  const [companyProfile, focusAreas, projects, socialChannels] =
+  const [companyProfile, focusAreas, projects, socialChannels, subscriptionCount] =
     await Promise.all([
       repo.getCompanyProfile(),
       repo.getFocusAreas(),
       repo.getProjectsWithMetrics(),
       repo.getSocialChannels(),
+      repo.getSubscriptionCount(),
     ]);
 
   const visibleFocusAreas = focusAreas.filter(
@@ -65,6 +66,7 @@ export async function buildLandingPayload(
       url: channel.url,
       status: channel.status,
     })),
+    subscriptionCount,
   };
 }
 

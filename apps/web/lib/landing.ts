@@ -53,11 +53,12 @@ const fallbackData: LandingPageData = {
       status: "planned",
     },
   ],
+  subscriptionCount: 0,
 };
 
 export async function getLandingData(): Promise<LandingPageData> {
-  const baseUrl =
-    import.meta.env.PUBLIC_API_URL || import.meta.env.API_ORIGIN || "";
+  const baseUrl = import.meta.env.API_ORIGIN || process.env.API_ORIGIN || "";
+  console.log("API_ORIGIN: ", baseUrl);
   if (!baseUrl) {
     return fallbackData;
   }
@@ -68,10 +69,10 @@ export async function getLandingData(): Promise<LandingPageData> {
         Accept: "application/json",
       },
     });
-
-    if (!response.ok) {
-      return fallbackData;
-    }
+    console.log("landing data: ", response)
+    // if (!response.ok) {
+    //   return fallbackData;
+    // }
 
     return (await response.json()) as LandingPageData;
   } catch {

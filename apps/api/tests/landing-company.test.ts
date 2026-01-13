@@ -8,6 +8,7 @@ describe("landing company profile payload", () => {
       getFocusAreas: async () => [],
       getProjectsWithMetrics: async () => [],
       getSocialChannels: async () => [],
+      getSubscriptionCount: async () => 0,
     });
 
     expect(payload.companyProfile.name).toBe("Dabang.dev");
@@ -26,6 +27,7 @@ describe("landing company profile payload", () => {
       getFocusAreas: async () => [],
       getProjectsWithMetrics: async () => [],
       getSocialChannels: async () => [],
+      getSubscriptionCount: async () => 0,
     });
 
     expect(payload.companyProfile.mission).toBe("Build useful tools");

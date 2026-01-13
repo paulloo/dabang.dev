@@ -39,6 +39,7 @@ describe("landing projects payload", () => {
         },
       ],
       getSocialChannels: async () => [],
+      getSubscriptionCount: async () => 0,
     });
 
     expect(payload.projects).toHaveLength(1);

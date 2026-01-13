@@ -23,6 +23,7 @@ describe("landing social channels payload", () => {
       getFocusAreas: async () => [],
       getProjectsWithMetrics: async () => [],
       getSocialChannels: async () => socialChannels,
+      getSubscriptionCount: async () => 0,
     });
 
     expect(payload.socialChannels).toEqual(socialChannels);

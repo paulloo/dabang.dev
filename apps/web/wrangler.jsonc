@@ -35,7 +35,8 @@
     { "pattern": "dabang.dev/*", "zone_name": "dabang.dev" }
   ],
   "vars": {
-    "ENVIRONMENT": "production"
+    "ENVIRONMENT": "production",
+    "API_ORIGIN": "https://dabang.dev/api"
   },
 
   "env": {
@@ -43,7 +44,8 @@
     // Command: bun wrangler dev
     "dev": {
       "vars": {
-        "ENVIRONMENT": "development"
+        "ENVIRONMENT": "development",
+        "API_ORIGIN": "http://localhost:8787"
       }
     },
 
@@ -55,7 +57,8 @@
         { "binding": "API_SERVICE", "service": "example-api-staging" }
       ],
       "vars": {
-        "ENVIRONMENT": "staging"
+        "ENVIRONMENT": "staging",
+        "API_ORIGIN": "http://localhost:8787"
       },
       // prettier-ignore
       "routes": [
@@ -71,7 +74,8 @@
         { "binding": "API_SERVICE", "service": "dabang-dev-api-preview" }
       ],
       "vars": {
-        "ENVIRONMENT": "preview"
+        "ENVIRONMENT": "preview",
+        "API_ORIGIN": "http://localhost:8787"
       },
       // prettier-ignore
       "routes": [

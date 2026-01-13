@@ -19,6 +19,7 @@ describe("landing focus areas payload", () => {
       getFocusAreas: async () => focusAreas,
       getProjectsWithMetrics: async () => [],
       getSocialChannels: async () => [],
+      getSubscriptionCount: async () => 0,
     });
 
     expect(payload.focusAreas).toEqual(focusAreas);

@@ -1,4 +1,4 @@
-import { asc, desc, eq, inArray } from "drizzle-orm";
+import { asc, desc, eq, inArray, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import {
   companyProfile,
@@ -118,6 +118,13 @@ export function createLandingRepository(
         .select()
         .from(subscription)
         .orderBy(desc(subscription.createdAt));
+    },
+
+    async getSubscriptionCount() {
+      const [row] = await db
+        .select({ count: sql<number>`count(*)::int` })
+        .from(subscription);
+      return row?.count ?? 0;
     },
 
     async upsertProject(input: {

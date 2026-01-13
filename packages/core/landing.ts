@@ -41,6 +41,7 @@ export type LandingPageData = {
   focusAreas: LandingFocusArea[];
   projects: LandingProject[];
   socialChannels: LandingSocialChannel[];
+  subscriptionCount: number;
 };
 
 export type LandingSubscriptionInput = {

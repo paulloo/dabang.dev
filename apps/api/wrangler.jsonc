@@ -18,7 +18,8 @@
     "APP_ORIGIN": "https://dabang.dev",
     "ALLOWED_ORIGINS": "https://dabang.dev",
     "RESEND_EMAIL_FROM": "noreply@dabang.dev",
-    "SUPER_ADMIN_EMAILS": "dongpoding@gmail.com"
+    "SUPER_ADMIN_EMAILS": "dongpoding@gmail.com",
+    "GOOGLE_CLIENT_ID": "472928627411-askd51e8lgr3q6vrd3iumkn8c90ltu0a.apps.googleusercontent.com"
   },
   // prettier-ignore
   "hyperdrive": [
@@ -37,7 +38,8 @@
         "APP_ORIGIN": "http://localhost:5173",
         "ALLOWED_ORIGINS": "http://localhost:5173,http://127.0.0.1:5173",
         "RESEND_EMAIL_FROM": "onboarding@resend.dev",
-        "SUPER_ADMIN_EMAILS": "dongpoding@gmail.com"
+        "SUPER_ADMIN_EMAILS": "dongpoding@gmail.com",
+        "GOOGLE_CLIENT_ID": "472928627411-askd51e8lgr3q6vrd3iumkn8c90ltu0a.apps.googleusercontent.com"
       },
       // prettier-ignore
       "hyperdrive": [
@@ -56,7 +58,8 @@
         "APP_ORIGIN": "https://staging.example.com",
         "ALLOWED_ORIGINS": "https://staging.example.com",
         "RESEND_EMAIL_FROM": "onboarding@resend.dev",
-        "SUPER_ADMIN_EMAILS": "dongpoding@gmail.com"
+        "SUPER_ADMIN_EMAILS": "dongpoding@gmail.com",
+        "GOOGLE_CLIENT_ID": "472928627411-askd51e8lgr3q6vrd3iumkn8c90ltu0a.apps.googleusercontent.com"
       },
       // prettier-ignore
       "hyperdrive": [
@@ -75,7 +78,8 @@
         "APP_ORIGIN": "https://preview.example.com",
         "ALLOWED_ORIGINS": "https://preview.example.com",
         "RESEND_EMAIL_FROM": "onboarding@resend.dev",
-        "SUPER_ADMIN_EMAILS": "dongpoding@gmail.com"
+        "SUPER_ADMIN_EMAILS": "dongpoding@gmail.com",
+        "GOOGLE_CLIENT_ID": "472928627411-askd51e8lgr3q6vrd3iumkn8c90ltu0a.apps.googleusercontent.com"
       },
       // prettier-ignore
       "hyperdrive": [
