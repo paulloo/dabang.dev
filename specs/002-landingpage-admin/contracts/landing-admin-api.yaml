@@ -1,0 +1,387 @@
+openapi: 3.0.3
+info:
+  title: Dabang Landing Admin API
+  version: 1.0.0
+servers:
+  - url: https://api.dabang.dev
+paths:
+  /admin/company-profile:
+    get:
+      summary: Get the current company profile
+      security:
+        - SessionCookie: []
+      responses:
+        "200":
+          description: Company profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompanyProfile"
+    put:
+      summary: Create or update the company profile
+      security:
+        - SessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompanyProfileUpsert"
+      responses:
+        "200":
+          description: Company profile updated
+  /admin/landing-access:
+    get:
+      summary: Check landing admin access
+      security:
+        - SessionCookie: []
+      responses:
+        "200":
+          description: Access granted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminAccess"
+  /admin/super-admin/status:
+    get:
+      summary: Get super admin status
+      security:
+        - SessionCookie: []
+      responses:
+        "200":
+          description: Super admin status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuperAdminStatus"
+  /admin/focus-areas:
+    get:
+      summary: List focus areas in display order
+      security:
+        - SessionCookie: []
+      responses:
+        "200":
+          description: Focus areas list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/FocusArea"
+    put:
+      summary: Replace or upsert focus areas
+      security:
+        - SessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FocusAreaUpsert"
+      responses:
+        "200":
+          description: Focus areas upserted
+  /admin/projects:
+    get:
+      summary: List projects with metrics
+      security:
+        - SessionCookie: []
+      responses:
+        "200":
+          description: Projects list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Project"
+    post:
+      summary: Create a project
+      security:
+        - SessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProjectUpsert"
+      responses:
+        "200":
+          description: Project created
+  /admin/projects/{projectId}:
+    put:
+      summary: Update a project
+      security:
+        - SessionCookie: []
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProjectUpsert"
+      responses:
+        "200":
+          description: Project updated
+    delete:
+      summary: Delete a project
+      security:
+        - SessionCookie: []
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Project deleted
+  /admin/projects/{projectId}/metrics:
+    get:
+      summary: List metrics for a project
+      security:
+        - SessionCookie: []
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Project metrics list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ProjectMetric"
+  /admin/metrics:
+    post:
+      summary: Publish metrics for a project
+      security:
+        - SessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProjectMetricsUpsert"
+      responses:
+        "200":
+          description: Metrics upserted
+  /admin/social-channels:
+    get:
+      summary: List social channels in display order
+      security:
+        - SessionCookie: []
+      responses:
+        "200":
+          description: Social channels list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SocialChannel"
+    put:
+      summary: Replace or upsert social channels
+      security:
+        - SessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SocialChannelUpsert"
+      responses:
+        "200":
+          description: Social channels upserted
+  /admin/subscriptions:
+    get:
+      summary: List subscriptions
+      security:
+        - SessionCookie: []
+      responses:
+        "200":
+          description: Subscription list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Subscription"
+components:
+  securitySchemes:
+    SessionCookie:
+      type: apiKey\n      in: cookie\n      name: better-auth.session
+  schemas:
+    CompanyProfile:
+      type: object
+      properties:
+        name:
+          type: string
+        mission:
+          type: string
+        vision:
+          type: string
+        stage:
+          type: string
+        founderBio:
+          type: string
+    FocusArea:
+      type: object
+      properties:
+        title:
+          type: string
+        summary:
+          type: string
+        status:
+          type: string
+        sortOrder:
+          type: integer
+    Project:
+      type: object
+      properties:
+        name:
+          type: string
+        summary:
+          type: string
+        status:
+          type: string
+        platforms:
+          type: array
+          items:
+            type: string
+        metrics:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProjectMetric"
+    ProjectMetric:
+      type: object
+      properties:
+        metricKey:
+          type: string
+        metricLabel:
+          type: string
+        value:
+          type: number
+        unit:
+          type: string
+        periodStart:
+          type: string
+          format: date
+        periodEnd:
+          type: string
+          format: date
+    SocialChannel:
+      type: object
+      properties:
+        platform:
+          type: string
+        handle:
+          type: string
+        url:
+          type: string
+        status:
+          type: string
+        sortOrder:
+          type: integer
+    Subscription:
+      type: object
+      properties:
+        email:
+          type: string
+        status:
+          type: string
+        source:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    CompanyProfileUpsert:
+      type: object
+      required:
+        - name
+        - mission
+        - vision
+        - stage
+        - founderBio
+      properties:
+        name:
+          type: string
+        mission:
+          type: string
+        vision:
+          type: string
+        stage:
+          type: string
+        founderBio:
+          type: string
+    ProjectUpsert:
+      type: object
+      required:
+        - name
+        - status
+      properties:
+        name:
+          type: string
+        summary:
+          type: string
+        status:
+          type: string
+        platforms:
+          type: array
+          items:
+            type: string
+    ProjectMetricsUpsert:
+      type: object
+      required:
+        - projectId
+        - metrics
+      properties:
+        projectId:
+          type: string
+        metrics:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProjectMetric"
+    FocusAreaUpsert:
+      type: object
+      required:
+        - focusAreas
+      properties:
+        focusAreas:
+          type: array
+          items:
+            $ref: "#/components/schemas/FocusArea"
+    SocialChannelUpsert:
+      type: object
+      required:
+        - socialChannels
+      properties:
+        socialChannels:
+          type: array
+          items:
+            $ref: "#/components/schemas/SocialChannel"
+    AdminAccess:
+      type: object
+      properties:
+        allowed:
+          type: boolean
+    SuperAdminStatus:
+      type: object
+      properties:
+        allowed:
+          type: boolean
+        email:
+          type: string
+        userId:
+          type: string
+        activeOrganizationId:
+          type: string

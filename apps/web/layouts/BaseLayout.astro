@@ -7,10 +7,11 @@ export interface Props {
   image?: string;
 }
 
-const { 
-  title = 'React Starter Kit - Modern Full-Stack Web Application', 
-  description = 'Modern full-stack web application template optimized for serverless deployment to CDN edge locations. Built with React, TypeScript, and the latest web technologies.',
-  image = '/og-image.png'
+const {
+  title = "Dabang.dev - Independent Product Studio",
+  description =
+    "Dabang.dev is an independent studio exploring AI tools, product experiments, and ecommerce ventures. Follow the journey and discover what is being built next.",
+  image = "/og-image.png",
 } = Astro.props;
 ---
 
@@ -21,6 +22,12 @@ const {
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/x-icon" href="/favicon.ico" />
     <meta name="generator" content={Astro.generator} />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
     
     <!-- Primary Meta Tags -->
     <title>{title}</title>
@@ -44,42 +51,43 @@ const {
   <body>
     <div class="min-h-screen flex flex-col">
       <!-- Header -->
-      <header class="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+      <header class="border-b bg-background/90 backdrop-blur supports-[backdrop-filter]:bg-background/70">
         <div class="container mx-auto px-4 sm:px-6 lg:px-8">
           <div class="flex h-16 items-center justify-between">
             <div class="flex items-center space-x-4">
-              <a href="/" class="text-xl font-bold text-primary">
-                React Starter Kit
+              <a href="/" class="text-xl font-semibold tracking-tight text-foreground">
+                Dabang.dev
               </a>
             </div>
             <nav class="hidden md:flex items-center space-x-6">
-              <a href="/" class="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">
-                Home
+              <a href="#mission" class="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">
+                Mission
               </a>
-              <a href="/features" class="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">
-                Features
+              <a href="#focus" class="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">
+                Focus
               </a>
-              <a href="/pricing" class="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">
-                Pricing
+              <a href="#projects" class="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">
+                Projects
               </a>
-              <a href="/about" class="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">
-                About
+              <a href="#metrics" class="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">
+                Metrics
+              </a>
+              <a href="#community" class="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">
+                Community
               </a>
             </nav>
             <div class="flex items-center space-x-2">
               <a 
-                href="https://github.com/kriasoft/react-starter-kit" 
-                target="_blank"
-                rel="noopener noreferrer"
+                href="#subscribe" 
                 class="inline-flex items-center justify-center gap-2 whitespace-nowrap text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 hover:bg-accent hover:text-accent-foreground h-8 rounded-md px-3"
               >
-                GitHub
+                Subscribe
               </a>
               <a 
-                href="https://github.com/kriasoft/react-starter-kit"
+                href="mailto:hello@dabang.dev"
                 class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground shadow hover:bg-primary/90 h-8 px-3"
               >
-                Get Started
+                Contact
               </a>
             </div>
           </div>
@@ -96,28 +104,28 @@ const {
         <div class="container mx-auto px-4 sm:px-6 lg:px-8 py-8">
           <div class="grid grid-cols-1 md:grid-cols-4 gap-8">
             <div class="space-y-3">
-              <h3 class="font-semibold">React Starter Kit</h3>
+              <h3 class="font-semibold">Dabang.dev</h3>
               <p class="text-sm text-muted-foreground">
-                Modern full-stack web application template optimized for
-                serverless deployment.
+                Independent maker studio exploring AI tools, product experiments,
+                and ecommerce ventures.
               </p>
             </div>
             <div class="space-y-3">
-              <h4 class="font-medium">Resources</h4>
+              <h4 class="font-medium">Focus</h4>
               <ul class="space-y-2 text-sm text-muted-foreground">
                 <li>
-                  <a href="/docs" class="hover:text-foreground transition-colors">
-                    Documentation
+                  <a href="#focus" class="hover:text-foreground transition-colors">
+                    Focus Areas
                   </a>
                 </li>
                 <li>
-                  <a href="/examples" class="hover:text-foreground transition-colors">
-                    Examples
+                  <a href="#projects" class="hover:text-foreground transition-colors">
+                    Projects
                   </a>
                 </li>
                 <li>
-                  <a href="/templates" class="hover:text-foreground transition-colors">
-                    Templates
+                  <a href="#metrics" class="hover:text-foreground transition-colors">
+                    Metrics
                   </a>
                 </li>
               </ul>
@@ -126,39 +134,30 @@ const {
               <h4 class="font-medium">Community</h4>
               <ul class="space-y-2 text-sm text-muted-foreground">
                 <li>
-                  <a href="https://github.com/kriasoft/react-starter-kit" class="hover:text-foreground transition-colors">
-                    GitHub
+                  <a href="#community" class="hover:text-foreground transition-colors">
+                    Social Channels
                   </a>
                 </li>
                 <li>
-                  <a href="https://discord.gg/kriasoft" class="hover:text-foreground transition-colors">
-                    Discord
+                  <a href="#subscribe" class="hover:text-foreground transition-colors">
+                    Subscribe
                   </a>
                 </li>
                 <li>
-                  <a href="https://twitter.com/kriasoft" class="hover:text-foreground transition-colors">
-                    Twitter
+                  <a href="mailto:hello@dabang.dev" class="hover:text-foreground transition-colors">
+                    Contact
                   </a>
                 </li>
               </ul>
             </div>
             <div class="space-y-3">
-              <h4 class="font-medium">Legal</h4>
+              <h4 class="font-medium">Location</h4>
               <ul class="space-y-2 text-sm text-muted-foreground">
                 <li>
-                  <a href="/privacy" class="hover:text-foreground transition-colors">
-                    Privacy
-                  </a>
+                  <span>Wujiang, Suzhou</span>
                 </li>
                 <li>
-                  <a href="/terms" class="hover:text-foreground transition-colors">
-                    Terms
-                  </a>
-                </li>
-                <li>
-                  <a href="https://github.com/kriasoft/react-starter-kit/blob/main/LICENSE" class="hover:text-foreground transition-colors">
-                    License
-                  </a>
+                  <span>Independent studio</span>
                 </li>
               </ul>
             </div>
@@ -166,10 +165,10 @@ const {
           <div class="border-t mt-6 pt-6">
             <div class="flex flex-col sm:flex-row justify-between items-center">
               <p class="text-sm text-muted-foreground">
-                © 2024 Kriasoft. All rights reserved.
+                © 2026 Dabang.dev. All rights reserved.
               </p>
               <p class="text-sm text-muted-foreground">
-                Built with Astro, React, TypeScript, and Tailwind CSS
+                Built with Astro, TypeScript, and a builder-first mindset
               </p>
             </div>
           </div>

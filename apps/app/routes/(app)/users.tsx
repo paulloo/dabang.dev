@@ -16,8 +16,16 @@ import {
   UserPlus,
   Users as UsersIcon,
 } from "lucide-react";
+import { fetchSuperAdminStatus } from "@/lib/super-admin";
+import { redirect } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/(app)/users")({
+  beforeLoad: async () => {
+    const status = await fetchSuperAdminStatus();
+    if (!status.allowed) {
+      throw redirect({ to: "/" });
+    }
+  },
   component: Users,
 });
 

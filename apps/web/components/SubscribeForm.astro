@@ -1,0 +1,85 @@
+---
+const apiUrl =
+  import.meta.env.PUBLIC_API_URL || import.meta.env.API_ORIGIN || "";
+---
+
+<section id="subscribe" class="py-20 px-4 sm:px-6 lg:px-8">
+  <div class="container mx-auto">
+    <div class="rounded-3xl border bg-gradient-to-br from-background via-muted/10 to-muted/40 p-8 md:p-12">
+      <div class="grid gap-8 lg:grid-cols-[1.1fr_0.9fr] lg:items-center">
+        <div>
+          <p class="text-sm uppercase tracking-[0.2em] text-muted-foreground">
+            Subscribe
+          </p>
+          <h2 class="mt-3 text-3xl md:text-4xl font-semibold tracking-tight">
+            Get the build notes, metrics, and launches
+          </h2>
+          <p class="mt-4 text-muted-foreground">
+            Monthly updates on experiments, product launches, and the systems
+            behind a one-person company.
+          </p>
+        </div>
+
+        <form class="space-y-4" data-api-url={apiUrl} id="subscribe-form">
+          <label class="block text-sm font-medium text-muted-foreground" for="email">
+            Email address
+          </label>
+          <div class="flex flex-col gap-3 sm:flex-row">
+            <input
+              id="email"
+              name="email"
+              type="email"
+              required
+              placeholder="you@example.com"
+              class="w-full rounded-lg border bg-background px-4 py-3 text-sm"
+            />
+            <button
+              type="submit"
+              class="rounded-lg bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground shadow hover:bg-primary/90"
+            >
+              Join the list
+            </button>
+          </div>
+          <p class="text-xs text-muted-foreground" data-status></p>
+        </form>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script type="module">
+  import { submitSubscription } from "@/lib/subscription";
+
+  const form = document.querySelector("#subscribe-form");
+  const status = form?.querySelector("[data-status]");
+
+  if (form && status) {
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      status.textContent = "Submitting...";
+
+      const apiUrl = form.dataset.apiUrl;
+      if (!apiUrl) {
+        status.textContent = "Subscription is not available yet.";
+        return;
+      }
+
+      const formData = new FormData(form);
+      const email = String(formData.get("email") ?? "");
+
+      const result = await submitSubscription(apiUrl, email);
+      if (result.status === "exists") {
+        status.textContent = "You are already subscribed.";
+        return;
+      }
+
+      if (result.status === "error") {
+        status.textContent = "Unable to subscribe. Please try again later.";
+        return;
+      }
+
+      status.textContent = "You are subscribed. Welcome aboard.";
+      form.reset();
+    });
+  }
+</script>

@@ -1,11 +1,13 @@
-import { schema as Db } from "@repo/db";
-import { createAuthMiddleware } from "better-auth/api";
+import { passkey } from "@better-auth/passkey";
+import { schema as Db, type DatabaseSchema } from "@repo/db";
 import { betterAuth } from "better-auth";
 import type { DB } from "better-auth/adapters/drizzle";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { passkey } from "@better-auth/passkey";
+import { createAuthMiddleware } from "better-auth/api";
 import { anonymous, organization } from "better-auth/plugins";
 import { emailOTP } from "better-auth/plugins/email-otp";
+import { and, eq, inArray } from "drizzle-orm";
+import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { sendOTP, sendPasswordReset, sendVerificationEmail } from "./email";
 import type { Env } from "./env";
 
@@ -23,6 +25,7 @@ type AuthEnv = Pick<
   | "APP_NAME"
   | "APP_ORIGIN"
   | "BETTER_AUTH_SECRET"
+  | "SUPER_ADMIN_EMAILS"
   | "GOOGLE_CLIENT_ID"
   | "GOOGLE_CLIENT_SECRET"
   | "RESEND_API_KEY"
@@ -186,3 +189,37 @@ export type Auth = ReturnType<typeof betterAuth>;
 type SessionResponse = Auth["$Infer"]["Session"];
 export type AuthUser = SessionResponse["user"];
 export type AuthSession = SessionResponse["session"];
+
+const ADMIN_ROLES = ["owner", "admin"] as const;
+
+export async function hasAdminRole(params: {
+  db: PostgresJsDatabase<DatabaseSchema>;
+  userId: string;
+  organizationId: string;
+}) {
+  const { db, userId, organizationId } = params;
+  const [member] = await db
+    .select({ role: Db.member.role })
+    .from(Db.member)
+    .where(
+      and(
+        eq(Db.member.userId, userId),
+        eq(Db.member.organizationId, organizationId),
+        inArray(Db.member.role, ADMIN_ROLES),
+      ),
+    )
+    .limit(1);
+
+  return Boolean(member);
+}
+
+export function isSuperAdmin(env: Pick<Env, "SUPER_ADMIN_EMAILS">, email?: string | null) {
+  if (!email) return false;
+  const raw =
+    env.SUPER_ADMIN_EMAILS?.trim() ??
+    (typeof process !== "undefined" ? process.env.SUPER_ADMIN_EMAILS?.trim() : undefined);
+  console.log("isSuperAdmin raw: ", raw)
+  if (!raw) return false;
+  const allowed = raw.split(",").map((item) => item.trim().toLowerCase());
+  return allowed.includes(email.toLowerCase());
+}

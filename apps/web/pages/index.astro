@@ -1,162 +1,162 @@
 ---
-import BaseLayout from '@/layouts/BaseLayout.astro';
-import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle } from '@repo/ui';
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import FocusAreas from "@/components/FocusAreas.astro";
+import Projects from "@/components/Projects.astro";
+import SocialLinks from "@/components/SocialLinks.astro";
+import SubscribeForm from "@/components/SubscribeForm.astro";
+import Updates from "@/components/Updates.astro";
+import { getLandingData } from "@/lib/landing";
 
-const features = [
-  {
-    title: "⚡ Lightning Fast",
-    description: "SSR at CDN edge locations with ~100 Lighthouse scores",
-    content: "Optimized for Cloudflare Workers with Bun runtime for maximum performance."
-  },
-  {
-    title: "🎨 Modern UI",
-    description: "Beautiful components with ShadCN UI and Tailwind CSS",
-    content: "Pre-built components following modern design principles and accessibility standards."
-  },
-  {
-    title: "🚀 Developer Experience",
-    description: "TypeScript, hot reload, and excellent tooling",
-    content: "Full TypeScript support with Vite, TanStack Router, and modern development tools."
-  },
-  {
-    title: "📱 Full-Stack",
-    description: "tRPC API with PostgreSQL and authentication",
-    content: "Complete backend solution with type-safe APIs and database integration."
-  },
-  {
-    title: "🔧 Configurable",
-    description: "Monorepo structure with workspace management",
-    content: "Organized codebase with separate app, API, edge, and database workspaces."
-  },
-  {
-    title: "☁️ Serverless Ready",
-    description: "Deploy to edge locations worldwide",
-    content: "Built for Cloudflare Workers with global distribution and automatic scaling."
-  }
-];
-
-const technologies = [
-  "React 19", "TypeScript", "Astro", "TanStack Router", 
-  "ShadCN UI", "Tailwind CSS", "Bun", "Hono", 
-  "tRPC", "PostgreSQL", "Cloudflare", "Jotai"
-];
+const data = await getLandingData();
+const metrics = data.projects.flatMap((project) =>
+  project.metrics.map((metric) => ({
+    project: project.name,
+    label: metric.metricLabel,
+    value: metric.value,
+    unit: metric.unit,
+  })),
+);
+const formatMetric = new Intl.NumberFormat("en-US", {
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
 ---
 
-<BaseLayout>
-  <!-- Hero Section -->
-  <section class="py-20 px-4 sm:px-6 lg:px-8 bg-gradient-to-b from-background to-muted/20">
-    <div class="container mx-auto text-center">
-      <h1 class="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight mb-6">
-        React Starter Kit
-      </h1>
-      <p class="text-xl text-muted-foreground mb-8 max-w-3xl mx-auto">
-        Modern full-stack web application template optimized for serverless
-        deployment to CDN edge locations. Built with React, TypeScript, and
-        the latest web technologies.
-      </p>
-      <div class="flex flex-col sm:flex-row gap-4 justify-center">
-        <Button size="lg" asChild client:visible>
+<BaseLayout
+  title="Dabang.dev - Independent Product Studio"
+  description="An independent studio exploring AI tools, product experiments, and ecommerce ventures. Discover the projects and the workflow behind Dabang.dev."
+>
+  <section class="relative overflow-hidden px-4 sm:px-6 lg:px-8 py-24">
+    <div class="absolute inset-0 bg-grid opacity-40"></div>
+    <div class="absolute -top-32 -right-32 h-72 w-72 rounded-full bg-[oklch(0.92_0.07_80)] blur-3xl animate-[float_14s_ease-in-out_infinite]"></div>
+    <div class="absolute bottom-0 left-0 h-64 w-64 rounded-full bg-[oklch(0.9_0.05_200)] blur-3xl animate-[float_18s_ease-in-out_infinite]"></div>
+    <div class="relative container mx-auto">
+      <div class="max-w-3xl animate-[rise_0.8s_ease-out]">
+        <p class="text-sm uppercase tracking-[0.3em] text-muted-foreground">
+          Independent Product Studio
+        </p>
+        <h1 class="mt-4 text-4xl sm:text-5xl lg:text-6xl font-semibold tracking-tight">
+          Build small. Launch fast. Share everything.
+        </h1>
+        <p class="mt-6 text-lg text-muted-foreground">
+          Dabang.dev is a solo studio exploring AI products, tool ecosystems, and
+          ecommerce experiments. The landing page is the entry point for future
+          partnerships, users, and investment.
+        </p>
+        <div class="mt-8 flex flex-col gap-4 sm:flex-row">
           <a
-            href="https://github.com/kriasoft/react-starter-kit"
-            target="_blank"
-            rel="noopener noreferrer"
+            href="#projects"
+            class="inline-flex items-center justify-center rounded-lg bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground shadow hover:bg-primary/90"
           >
-            Get Started
+            View projects
           </a>
-        </Button>
-        <Button variant="outline" size="lg" asChild client:visible>
           <a
-            href="https://github.com/kriasoft/react-starter-kit"
-            target="_blank"
-            rel="noopener noreferrer"
+            href="#subscribe"
+            class="inline-flex items-center justify-center rounded-lg border px-6 py-3 text-sm font-semibold text-foreground hover:bg-muted/60"
           >
-            View on GitHub
+            Get updates
           </a>
-        </Button>
+        </div>
+        <div class="mt-10 grid gap-4 sm:grid-cols-3">
+          <div class="rounded-xl border bg-background/90 p-4 shadow-sm">
+            <p class="text-xs uppercase tracking-[0.2em] text-muted-foreground">
+              Stage
+            </p>
+            <p class="mt-2 text-lg font-semibold">{data.companyProfile.stage}</p>
+          </div>
+          <div class="rounded-xl border bg-background/90 p-4 shadow-sm">
+            <p class="text-xs uppercase tracking-[0.2em] text-muted-foreground">
+              Focus
+            </p>
+            <p class="mt-2 text-lg font-semibold">
+              {data.focusAreas.length} active tracks
+            </p>
+          </div>
+          <div class="rounded-xl border bg-background/90 p-4 shadow-sm">
+            <p class="text-xs uppercase tracking-[0.2em] text-muted-foreground">
+              Portfolio
+            </p>
+            <p class="mt-2 text-lg font-semibold">
+              {data.projects.length} projects tracked
+            </p>
+          </div>
+        </div>
       </div>
     </div>
   </section>
 
-  <!-- Features Section -->
-  <section class="py-20 px-4 sm:px-6 lg:px-8">
-    <div class="container mx-auto">
-      <div class="text-center mb-16">
-        <h2 class="text-3xl font-bold tracking-tight mb-4">
-          Everything you need to build modern web apps
+  <section id="mission" class="py-20 px-4 sm:px-6 lg:px-8">
+    <div class="container mx-auto grid gap-10 lg:grid-cols-[1.1fr_0.9fr] lg:items-center">
+      <div>
+        <p class="text-sm uppercase tracking-[0.2em] text-muted-foreground">
+          Mission
+        </p>
+        <h2 class="mt-4 text-3xl md:text-4xl font-semibold tracking-tight">
+          {data.companyProfile.mission}
         </h2>
-        <p class="text-muted-foreground text-lg max-w-2xl mx-auto">
-          React Starter Kit provides a solid foundation with best practices,
-          modern tooling, and optimized performance out of the box.
+        <p class="mt-4 text-muted-foreground">
+          {data.companyProfile.vision}
+        </p>
+      </div>
+      <div class="rounded-2xl border bg-background p-6 shadow-sm">
+        <p class="text-xs uppercase tracking-[0.2em] text-muted-foreground">
+          Founder
+        </p>
+        <p class="mt-4 text-sm text-muted-foreground">
+          {data.companyProfile.founderBio}
+        </p>
+        <div class="mt-6 text-sm text-muted-foreground">
+          Based in Wujiang, Suzhou. Building for a global developer audience.
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <FocusAreas focusAreas={data.focusAreas} />
+  <Projects projects={data.projects} />
+
+  <section id="metrics" class="py-20 px-4 sm:px-6 lg:px-8">
+    <div class="container mx-auto">
+      <div class="flex flex-col gap-4 md:flex-row md:items-end md:justify-between mb-12">
+        <div>
+          <p class="text-sm uppercase tracking-[0.2em] text-muted-foreground">
+            Metrics
+          </p>
+          <h2 class="text-3xl md:text-4xl font-semibold tracking-tight">
+            Evidence that experiments turn into outcomes
+          </h2>
+        </div>
+        <p class="text-muted-foreground max-w-md">
+          Key numbers are gathered via a shared SDK so every project reports
+          progress in the same language.
         </p>
       </div>
 
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-        {features.map((feature) => (
-          <Card client:visible>
-            <CardHeader>
-              <CardTitle>{feature.title}</CardTitle>
-              <CardDescription>{feature.description}</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <p class="text-sm text-muted-foreground">{feature.content}</p>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+      {metrics.length === 0 ? (
+        <div class="rounded-2xl border border-dashed p-10 text-center text-muted-foreground">
+          Metrics will appear here once the first projects report results.
+        </div>
+      ) : (
+        <div class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {metrics.map((metric) => (
+            <div class="rounded-2xl border bg-background p-5 shadow-sm">
+              <div class="text-xs uppercase tracking-[0.2em] text-muted-foreground">
+                {metric.project}
+              </div>
+              <div class="mt-3 text-2xl font-semibold">
+                {formatMetric.format(metric.value)} {metric.unit}
+              </div>
+              <div class="mt-2 text-sm text-muted-foreground">
+                {metric.label}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   </section>
 
-  <!-- Tech Stack Section -->
-  <section class="py-20 px-4 sm:px-6 lg:px-8 bg-muted/20">
-    <div class="container mx-auto text-center">
-      <h2 class="text-3xl font-bold tracking-tight mb-4">
-        Built with Modern Technologies
-      </h2>
-      <p class="text-muted-foreground text-lg mb-12 max-w-2xl mx-auto">
-        Carefully selected technologies that work together seamlessly
-      </p>
-
-      <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-8">
-        {technologies.map((tech) => (
-          <div class="p-4 rounded-lg bg-background border">
-            <span class="font-medium">{tech}</span>
-          </div>
-        ))}
-      </div>
-    </div>
-  </section>
-
-  <!-- CTA Section -->
-  <section class="py-20 px-4 sm:px-6 lg:px-8">
-    <div class="container mx-auto text-center">
-      <h2 class="text-3xl font-bold tracking-tight mb-4">
-        Ready to start building?
-      </h2>
-      <p class="text-muted-foreground text-lg mb-8 max-w-2xl mx-auto">
-        Get started with React Starter Kit today and build your next project
-        with confidence.
-      </p>
-
-      <div class="flex flex-col sm:flex-row gap-4 justify-center">
-        <Button size="lg" asChild client:visible>
-          <a
-            href="https://github.com/kriasoft/react-starter-kit"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Clone Repository
-          </a>
-        </Button>
-        <Button variant="outline" size="lg" asChild client:visible>
-          <a
-            href="https://github.com/kriasoft/react-starter-kit#readme"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read Documentation
-          </a>
-        </Button>
-      </div>
-    </div>
-  </section>
+  <Updates />
+  <SocialLinks socialChannels={data.socialChannels} />
+  <SubscribeForm />
 </BaseLayout>

@@ -12,6 +12,7 @@ export const envSchema = z.object({
   APP_ORIGIN: z.url(),
   DATABASE_URL: z.url(),
   BETTER_AUTH_SECRET: z.string().min(32),
+  SUPER_ADMIN_EMAILS: z.string().optional(),
   GOOGLE_CLIENT_ID: z.string(),
   GOOGLE_CLIENT_SECRET: z.string(),
   OPENAI_API_KEY: z.string(),

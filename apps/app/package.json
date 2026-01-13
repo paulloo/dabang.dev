@@ -23,6 +23,7 @@
     "@radix-ui/react-slot": "^1.2.4",
     "@radix-ui/react-switch": "^1.2.6",
     "@repo/ui": "workspace:*",
+    "@repo/ws-protocol": "workspace:*",
     "@tanstack/react-query": "^5.90.16",
     "@tanstack/react-router": "^1.144.0",
     "@trpc/client": "^11.8.1",

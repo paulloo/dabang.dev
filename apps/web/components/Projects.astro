@@ -1,0 +1,68 @@
+---
+import ProjectMetrics from "./ProjectMetrics.astro";
+
+type Project = {
+  name: string;
+  summary: string;
+  status: string;
+  platforms: string[];
+  metrics: {
+    metricKey: string;
+    metricLabel: string;
+    value: number;
+    unit: string;
+    periodStart?: string;
+    periodEnd?: string;
+  }[];
+};
+
+interface Props {
+  projects: Project[];
+}
+
+const { projects } = Astro.props;
+---
+
+<section id="projects" class="py-20 px-4 sm:px-6 lg:px-8 bg-muted/20">
+  <div class="container mx-auto">
+    <div class="flex flex-col gap-4 md:flex-row md:items-end md:justify-between mb-12">
+      <div>
+        <p class="text-sm uppercase tracking-[0.2em] text-muted-foreground">
+          Projects
+        </p>
+        <h2 class="text-3xl md:text-4xl font-semibold tracking-tight">
+          Experiments shipped, measured, and iterated
+        </h2>
+      </div>
+      <p class="text-muted-foreground max-w-md">
+        Each project is connected through a shared data SDK so results stay
+        visible across the portfolio.
+      </p>
+    </div>
+
+    {projects.length === 0 ? (
+      <div class="rounded-2xl border border-dashed p-10 text-center text-muted-foreground">
+        New experiments are in motion. The first public milestones will appear
+        here soon.
+      </div>
+    ) : (
+      <div class="grid gap-8 lg:grid-cols-2">
+        {projects.map((item) => (
+          <article class="rounded-2xl border bg-background p-6 shadow-sm">
+            <div class="flex items-center justify-between text-xs uppercase tracking-[0.2em] text-muted-foreground">
+              <span>{item.status}</span>
+              <span class="font-mono">{item.platforms.join(", ")}</span>
+            </div>
+            <h3 class="mt-4 text-2xl font-semibold">{item.name}</h3>
+            <p class="mt-3 text-sm text-muted-foreground">{item.summary}</p>
+            {item.metrics.length > 0 && (
+              <div class="mt-6">
+                <ProjectMetrics metrics={item.metrics} />
+              </div>
+            )}
+          </article>
+        ))}
+      </div>
+    )}
+  </div>
+</section>

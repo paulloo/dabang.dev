@@ -13,8 +13,16 @@ import { Route as appRouteRouteImport } from './../routes/(app)/route'
 import { Route as appIndexRouteImport } from './../routes/(app)/index'
 import { Route as authLoginRouteImport } from './../routes/(auth)/login'
 import { Route as appUsersRouteImport } from './../routes/(app)/users'
+import { Route as appSuperAdminRouteImport } from './../routes/(app)/super-admin'
 import { Route as appSettingsRouteImport } from './../routes/(app)/settings'
 import { Route as appReportsRouteImport } from './../routes/(app)/reports'
+import { Route as appOrganizationsRouteImport } from './../routes/(app)/organizations'
+import { Route as appLandingSubscriptionsRouteImport } from './../routes/(app)/landing-subscriptions'
+import { Route as appLandingSocialChannelsRouteImport } from './../routes/(app)/landing-social-channels'
+import { Route as appLandingProjectsRouteImport } from './../routes/(app)/landing-projects'
+import { Route as appLandingMetricsRouteImport } from './../routes/(app)/landing-metrics'
+import { Route as appLandingFocusAreasRouteImport } from './../routes/(app)/landing-focus-areas'
+import { Route as appLandingCompanyRouteImport } from './../routes/(app)/landing-company'
 import { Route as appDashboardRouteImport } from './../routes/(app)/dashboard'
 import { Route as appAnalyticsRouteImport } from './../routes/(app)/analytics'
 import { Route as appAboutRouteImport } from './../routes/(app)/about'
@@ -38,6 +46,11 @@ const appUsersRoute = appUsersRouteImport.update({
   path: '/users',
   getParentRoute: () => appRouteRoute,
 } as any)
+const appSuperAdminRoute = appSuperAdminRouteImport.update({
+  id: '/super-admin',
+  path: '/super-admin',
+  getParentRoute: () => appRouteRoute,
+} as any)
 const appSettingsRoute = appSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
@@ -46,6 +59,42 @@ const appSettingsRoute = appSettingsRouteImport.update({
 const appReportsRoute = appReportsRouteImport.update({
   id: '/reports',
   path: '/reports',
+  getParentRoute: () => appRouteRoute,
+} as any)
+const appOrganizationsRoute = appOrganizationsRouteImport.update({
+  id: '/organizations',
+  path: '/organizations',
+  getParentRoute: () => appRouteRoute,
+} as any)
+const appLandingSubscriptionsRoute = appLandingSubscriptionsRouteImport.update({
+  id: '/landing-subscriptions',
+  path: '/landing-subscriptions',
+  getParentRoute: () => appRouteRoute,
+} as any)
+const appLandingSocialChannelsRoute =
+  appLandingSocialChannelsRouteImport.update({
+    id: '/landing-social-channels',
+    path: '/landing-social-channels',
+    getParentRoute: () => appRouteRoute,
+  } as any)
+const appLandingProjectsRoute = appLandingProjectsRouteImport.update({
+  id: '/landing-projects',
+  path: '/landing-projects',
+  getParentRoute: () => appRouteRoute,
+} as any)
+const appLandingMetricsRoute = appLandingMetricsRouteImport.update({
+  id: '/landing-metrics',
+  path: '/landing-metrics',
+  getParentRoute: () => appRouteRoute,
+} as any)
+const appLandingFocusAreasRoute = appLandingFocusAreasRouteImport.update({
+  id: '/landing-focus-areas',
+  path: '/landing-focus-areas',
+  getParentRoute: () => appRouteRoute,
+} as any)
+const appLandingCompanyRoute = appLandingCompanyRouteImport.update({
+  id: '/landing-company',
+  path: '/landing-company',
   getParentRoute: () => appRouteRoute,
 } as any)
 const appDashboardRoute = appDashboardRouteImport.update({
@@ -68,8 +117,16 @@ export interface FileRoutesByFullPath {
   '/about': typeof appAboutRoute
   '/analytics': typeof appAnalyticsRoute
   '/dashboard': typeof appDashboardRoute
+  '/landing-company': typeof appLandingCompanyRoute
+  '/landing-focus-areas': typeof appLandingFocusAreasRoute
+  '/landing-metrics': typeof appLandingMetricsRoute
+  '/landing-projects': typeof appLandingProjectsRoute
+  '/landing-social-channels': typeof appLandingSocialChannelsRoute
+  '/landing-subscriptions': typeof appLandingSubscriptionsRoute
+  '/organizations': typeof appOrganizationsRoute
   '/reports': typeof appReportsRoute
   '/settings': typeof appSettingsRoute
+  '/super-admin': typeof appSuperAdminRoute
   '/users': typeof appUsersRoute
   '/login': typeof authLoginRoute
   '/': typeof appIndexRoute
@@ -78,8 +135,16 @@ export interface FileRoutesByTo {
   '/about': typeof appAboutRoute
   '/analytics': typeof appAnalyticsRoute
   '/dashboard': typeof appDashboardRoute
+  '/landing-company': typeof appLandingCompanyRoute
+  '/landing-focus-areas': typeof appLandingFocusAreasRoute
+  '/landing-metrics': typeof appLandingMetricsRoute
+  '/landing-projects': typeof appLandingProjectsRoute
+  '/landing-social-channels': typeof appLandingSocialChannelsRoute
+  '/landing-subscriptions': typeof appLandingSubscriptionsRoute
+  '/organizations': typeof appOrganizationsRoute
   '/reports': typeof appReportsRoute
   '/settings': typeof appSettingsRoute
+  '/super-admin': typeof appSuperAdminRoute
   '/users': typeof appUsersRoute
   '/login': typeof authLoginRoute
   '/': typeof appIndexRoute
@@ -90,8 +155,16 @@ export interface FileRoutesById {
   '/(app)/about': typeof appAboutRoute
   '/(app)/analytics': typeof appAnalyticsRoute
   '/(app)/dashboard': typeof appDashboardRoute
+  '/(app)/landing-company': typeof appLandingCompanyRoute
+  '/(app)/landing-focus-areas': typeof appLandingFocusAreasRoute
+  '/(app)/landing-metrics': typeof appLandingMetricsRoute
+  '/(app)/landing-projects': typeof appLandingProjectsRoute
+  '/(app)/landing-social-channels': typeof appLandingSocialChannelsRoute
+  '/(app)/landing-subscriptions': typeof appLandingSubscriptionsRoute
+  '/(app)/organizations': typeof appOrganizationsRoute
   '/(app)/reports': typeof appReportsRoute
   '/(app)/settings': typeof appSettingsRoute
+  '/(app)/super-admin': typeof appSuperAdminRoute
   '/(app)/users': typeof appUsersRoute
   '/(auth)/login': typeof authLoginRoute
   '/(app)/': typeof appIndexRoute
@@ -102,8 +175,16 @@ export interface FileRouteTypes {
     | '/about'
     | '/analytics'
     | '/dashboard'
+    | '/landing-company'
+    | '/landing-focus-areas'
+    | '/landing-metrics'
+    | '/landing-projects'
+    | '/landing-social-channels'
+    | '/landing-subscriptions'
+    | '/organizations'
     | '/reports'
     | '/settings'
+    | '/super-admin'
     | '/users'
     | '/login'
     | '/'
@@ -112,8 +193,16 @@ export interface FileRouteTypes {
     | '/about'
     | '/analytics'
     | '/dashboard'
+    | '/landing-company'
+    | '/landing-focus-areas'
+    | '/landing-metrics'
+    | '/landing-projects'
+    | '/landing-social-channels'
+    | '/landing-subscriptions'
+    | '/organizations'
     | '/reports'
     | '/settings'
+    | '/super-admin'
     | '/users'
     | '/login'
     | '/'
@@ -123,8 +212,16 @@ export interface FileRouteTypes {
     | '/(app)/about'
     | '/(app)/analytics'
     | '/(app)/dashboard'
+    | '/(app)/landing-company'
+    | '/(app)/landing-focus-areas'
+    | '/(app)/landing-metrics'
+    | '/(app)/landing-projects'
+    | '/(app)/landing-social-channels'
+    | '/(app)/landing-subscriptions'
+    | '/(app)/organizations'
     | '/(app)/reports'
     | '/(app)/settings'
+    | '/(app)/super-admin'
     | '/(app)/users'
     | '/(auth)/login'
     | '/(app)/'
@@ -165,6 +262,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof appUsersRouteImport
       parentRoute: typeof appRouteRoute
     }
+    '/(app)/super-admin': {
+      id: '/(app)/super-admin'
+      path: '/super-admin'
+      fullPath: '/super-admin'
+      preLoaderRoute: typeof appSuperAdminRouteImport
+      parentRoute: typeof appRouteRoute
+    }
     '/(app)/settings': {
       id: '/(app)/settings'
       path: '/settings'
@@ -177,6 +281,55 @@ declare module '@tanstack/react-router' {
       path: '/reports'
       fullPath: '/reports'
       preLoaderRoute: typeof appReportsRouteImport
+      parentRoute: typeof appRouteRoute
+    }
+    '/(app)/organizations': {
+      id: '/(app)/organizations'
+      path: '/organizations'
+      fullPath: '/organizations'
+      preLoaderRoute: typeof appOrganizationsRouteImport
+      parentRoute: typeof appRouteRoute
+    }
+    '/(app)/landing-subscriptions': {
+      id: '/(app)/landing-subscriptions'
+      path: '/landing-subscriptions'
+      fullPath: '/landing-subscriptions'
+      preLoaderRoute: typeof appLandingSubscriptionsRouteImport
+      parentRoute: typeof appRouteRoute
+    }
+    '/(app)/landing-social-channels': {
+      id: '/(app)/landing-social-channels'
+      path: '/landing-social-channels'
+      fullPath: '/landing-social-channels'
+      preLoaderRoute: typeof appLandingSocialChannelsRouteImport
+      parentRoute: typeof appRouteRoute
+    }
+    '/(app)/landing-projects': {
+      id: '/(app)/landing-projects'
+      path: '/landing-projects'
+      fullPath: '/landing-projects'
+      preLoaderRoute: typeof appLandingProjectsRouteImport
+      parentRoute: typeof appRouteRoute
+    }
+    '/(app)/landing-metrics': {
+      id: '/(app)/landing-metrics'
+      path: '/landing-metrics'
+      fullPath: '/landing-metrics'
+      preLoaderRoute: typeof appLandingMetricsRouteImport
+      parentRoute: typeof appRouteRoute
+    }
+    '/(app)/landing-focus-areas': {
+      id: '/(app)/landing-focus-areas'
+      path: '/landing-focus-areas'
+      fullPath: '/landing-focus-areas'
+      preLoaderRoute: typeof appLandingFocusAreasRouteImport
+      parentRoute: typeof appRouteRoute
+    }
+    '/(app)/landing-company': {
+      id: '/(app)/landing-company'
+      path: '/landing-company'
+      fullPath: '/landing-company'
+      preLoaderRoute: typeof appLandingCompanyRouteImport
       parentRoute: typeof appRouteRoute
     }
     '/(app)/dashboard': {
@@ -207,8 +360,16 @@ interface appRouteRouteChildren {
   appAboutRoute: typeof appAboutRoute
   appAnalyticsRoute: typeof appAnalyticsRoute
   appDashboardRoute: typeof appDashboardRoute
+  appLandingCompanyRoute: typeof appLandingCompanyRoute
+  appLandingFocusAreasRoute: typeof appLandingFocusAreasRoute
+  appLandingMetricsRoute: typeof appLandingMetricsRoute
+  appLandingProjectsRoute: typeof appLandingProjectsRoute
+  appLandingSocialChannelsRoute: typeof appLandingSocialChannelsRoute
+  appLandingSubscriptionsRoute: typeof appLandingSubscriptionsRoute
+  appOrganizationsRoute: typeof appOrganizationsRoute
   appReportsRoute: typeof appReportsRoute
   appSettingsRoute: typeof appSettingsRoute
+  appSuperAdminRoute: typeof appSuperAdminRoute
   appUsersRoute: typeof appUsersRoute
   appIndexRoute: typeof appIndexRoute
 }
@@ -217,8 +378,16 @@ const appRouteRouteChildren: appRouteRouteChildren = {
   appAboutRoute: appAboutRoute,
   appAnalyticsRoute: appAnalyticsRoute,
   appDashboardRoute: appDashboardRoute,
+  appLandingCompanyRoute: appLandingCompanyRoute,
+  appLandingFocusAreasRoute: appLandingFocusAreasRoute,
+  appLandingMetricsRoute: appLandingMetricsRoute,
+  appLandingProjectsRoute: appLandingProjectsRoute,
+  appLandingSocialChannelsRoute: appLandingSocialChannelsRoute,
+  appLandingSubscriptionsRoute: appLandingSubscriptionsRoute,
+  appOrganizationsRoute: appOrganizationsRoute,
   appReportsRoute: appReportsRoute,
   appSettingsRoute: appSettingsRoute,
+  appSuperAdminRoute: appSuperAdminRoute,
   appUsersRoute: appUsersRoute,
   appIndexRoute: appIndexRoute,
 }

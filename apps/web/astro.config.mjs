@@ -15,5 +15,9 @@ export default defineConfig({
     css: {
       postcss: "./postcss.config.js",
     },
+    build: {
+      chunkSizeWarningLimit: 250,
+      reportCompressedSize: true,
+    },
   },
 });

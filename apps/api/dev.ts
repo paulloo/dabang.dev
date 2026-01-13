@@ -62,6 +62,7 @@ app.use(async (c, next) => {
     "OPENAI_API_KEY",
     "RESEND_API_KEY",
     "RESEND_EMAIL_FROM",
+    "SUPER_ADMIN_EMAILS",
   ] as const;
 
   const env = {
