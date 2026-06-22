@@ -40,7 +40,7 @@ describe("landing projects payload", () => {
       ],
       getSocialChannels: async () => [],
       getSubscriptionCount: async () => 0,
-    });
+    } as unknown as Parameters<typeof buildLandingPayload>[0]);
 
     expect(payload.projects).toHaveLength(1);
     expect(payload.projects[0]?.metrics).toHaveLength(1);

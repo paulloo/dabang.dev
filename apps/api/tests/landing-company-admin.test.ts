@@ -8,7 +8,7 @@ describe("landing admin company profile", () => {
   it("returns 400 for invalid payload", async () => {
     const repo = {
       setCompanyProfile: vi.fn(),
-    } as never;
+    } as unknown as Parameters<typeof handleCompanyProfileUpsert>[0];
     const result = await handleCompanyProfileUpsert(repo, { name: "" });
 
     expect(result.status).toBe(400);
@@ -18,7 +18,7 @@ describe("landing admin company profile", () => {
   it("upserts company profile for valid payload", async () => {
     const repo = {
       setCompanyProfile: vi.fn().mockResolvedValue("id"),
-    } as never;
+    } as unknown as Parameters<typeof handleCompanyProfileUpsert>[0];
     const result = await handleCompanyProfileUpsert(repo, {
       name: "Dabang.dev",
       mission: "Build",
@@ -40,7 +40,7 @@ describe("landing admin company profile", () => {
         stage: "active",
         founderBio: "Founder",
       }),
-    } as never;
+    } as unknown as Parameters<typeof handleCompanyProfileUpsert>[0];
 
     const result = await handleCompanyProfileGet(repo);
 

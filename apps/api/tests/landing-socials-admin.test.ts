@@ -8,7 +8,7 @@ describe("landing admin social channels", () => {
   it("returns 400 for invalid payload", async () => {
     const repo = {
       upsertSocialChannels: vi.fn(),
-    } as never;
+    } as unknown as Parameters<typeof handleSocialChannelsUpsert>[0];
     const result = await handleSocialChannelsUpsert(repo, {
       socialChannels: [{ platform: "x" }],
     });
@@ -20,7 +20,7 @@ describe("landing admin social channels", () => {
   it("upserts social channels for valid payload", async () => {
     const repo = {
       upsertSocialChannels: vi.fn().mockResolvedValue(undefined),
-    } as never;
+    } as unknown as Parameters<typeof handleSocialChannelsUpsert>[0];
     const result = await handleSocialChannelsUpsert(repo, {
       socialChannels: [
         {
@@ -48,7 +48,7 @@ describe("landing admin social channels", () => {
           sortOrder: 0,
         },
       ]),
-    } as never;
+    } as unknown as Parameters<typeof handleSocialChannelsUpsert>[0];
     const result = await handleSocialChannelsList(repo);
 
     expect(result.status).toBe(200);

@@ -8,7 +8,7 @@ describe("landing admin project metrics", () => {
   it("returns 400 for invalid payload", async () => {
     const repo = {
       upsertMetrics: vi.fn(),
-    } as never;
+    } as unknown as Parameters<typeof handleMetricsUpsert>[0];
     const result = await handleMetricsUpsert(repo, { projectId: "" });
 
     expect(result.status).toBe(400);
@@ -18,7 +18,7 @@ describe("landing admin project metrics", () => {
   it("upserts metrics for valid payload", async () => {
     const repo = {
       upsertMetrics: vi.fn().mockResolvedValue(undefined),
-    } as never;
+    } as unknown as Parameters<typeof handleMetricsUpsert>[0];
     const result = await handleMetricsUpsert(repo, {
       projectId: "1",
       metrics: [
@@ -49,7 +49,7 @@ describe("landing admin project metrics", () => {
           periodEnd: "2024-01-31",
         },
       ]),
-    } as never;
+    } as unknown as Parameters<typeof handleMetricsUpsert>[0];
     const result = await handleProjectMetricsList(repo, "1");
 
     expect(result.status).toBe(200);

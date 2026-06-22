@@ -12,7 +12,12 @@ export async function handleOrganizationList(params: {
   repo: ReturnType<typeof createOrganizationRepository>;
   userId: string;
   activeOrganizationId?: string | null;
-}): Promise<OrganizationHandlerResult<{ organizations: unknown[]; activeOrganizationId: string | null }>> {
+}): Promise<
+  OrganizationHandlerResult<{
+    organizations: unknown[];
+    activeOrganizationId: string | null;
+  }>
+> {
   const organizations = await params.repo.listByUser(params.userId);
   return {
     status: 200,
@@ -217,7 +222,9 @@ export const organizationRouter = router({
     const result = await handleOrganizationList({
       repo,
       userId: ctx.user.id,
-      activeOrganizationId: ctx.session?.activeOrganizationId ?? null,
+      activeOrganizationId:
+        (ctx.session as { activeOrganizationId?: string | null } | null)
+          ?.activeOrganizationId ?? null,
     });
     return result.body;
   }),
@@ -260,7 +267,7 @@ export const organizationRouter = router({
       if (result.status >= 400) {
         throw new TRPCError({
           code: result.status === 404 ? "NOT_FOUND" : "FORBIDDEN",
-          message: result.body.error,
+          message: (result.body as { error: string }).error,
         });
       }
       return result.body;
@@ -278,7 +285,7 @@ export const organizationRouter = router({
       if (result.status >= 400) {
         throw new TRPCError({
           code: "FORBIDDEN",
-          message: result.body.error,
+          message: (result.body as { error: string }).error,
         });
       }
       return result.body;
@@ -296,7 +303,7 @@ export const organizationRouter = router({
       if (result.status >= 400) {
         throw new TRPCError({
           code: "FORBIDDEN",
-          message: result.body.error,
+          message: (result.body as { error: string }).error,
         });
       }
       return result.body;
@@ -322,7 +329,7 @@ export const organizationRouter = router({
       if (result.status >= 400) {
         throw new TRPCError({
           code: result.status === 409 ? "CONFLICT" : "FORBIDDEN",
-          message: result.body.error,
+          message: (result.body as { error: string }).error,
         });
       }
       return result.body;
@@ -348,7 +355,7 @@ export const organizationRouter = router({
       if (result.status >= 400) {
         throw new TRPCError({
           code: result.status === 404 ? "NOT_FOUND" : "FORBIDDEN",
-          message: result.body.error,
+          message: (result.body as { error: string }).error,
         });
       }
       return result.body;
@@ -369,7 +376,7 @@ export const organizationRouter = router({
       if (result.status >= 400) {
         throw new TRPCError({
           code: "BAD_REQUEST",
-          message: result.body.error,
+          message: (result.body as { error: string }).error,
         });
       }
       return result.body;

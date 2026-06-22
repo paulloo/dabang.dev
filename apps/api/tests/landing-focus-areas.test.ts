@@ -20,7 +20,7 @@ describe("landing focus areas payload", () => {
       getProjectsWithMetrics: async () => [],
       getSocialChannels: async () => [],
       getSubscriptionCount: async () => 0,
-    });
+    } as unknown as Parameters<typeof buildLandingPayload>[0]);
 
     expect(payload.focusAreas).toEqual(focusAreas);
   });

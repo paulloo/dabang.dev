@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { z } from "zod";
 import type { AppContext } from "../lib/context.js";
 import { createLandingRepository } from "../lib/landing-repo.js";
@@ -8,14 +9,19 @@ export type LandingPayload = Awaited<ReturnType<typeof buildLandingPayload>>;
 export async function buildLandingPayload(
   repo: ReturnType<typeof createLandingRepository>,
 ) {
-  const [companyProfile, focusAreas, projects, socialChannels, subscriptionCount] =
-    await Promise.all([
-      repo.getCompanyProfile(),
-      repo.getFocusAreas(),
-      repo.getProjectsWithMetrics(),
-      repo.getSocialChannels(),
-      repo.getSubscriptionCount(),
-    ]);
+  const [
+    companyProfile,
+    focusAreas,
+    projects,
+    socialChannels,
+    subscriptionCount,
+  ] = await Promise.all([
+    repo.getCompanyProfile(),
+    repo.getFocusAreas(),
+    repo.getProjectsWithMetrics(),
+    repo.getSocialChannels(),
+    repo.getSubscriptionCount(),
+  ]);
 
   const visibleFocusAreas = focusAreas.filter(
     (area) => area.status !== "paused",
@@ -102,5 +108,5 @@ landingRouter.post("/public/subscriptions", async (c) => {
 
   const repo = createLandingRepository(c.get("db"));
   const result = await createSubscriptionResult(repo, parsed.data.email);
-  return c.json(result.body, result.status);
+  return c.json(result.body, result.status as ContentfulStatusCode);
 });

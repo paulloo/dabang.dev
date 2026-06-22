@@ -44,7 +44,7 @@ describe("landing visibility filters", () => {
         },
       ],
       getSubscriptionCount: async () => 0,
-    });
+    } as unknown as Parameters<typeof buildLandingPayload>[0]);
 
     expect(payload.focusAreas).toHaveLength(1);
     expect(payload.projects).toHaveLength(1);

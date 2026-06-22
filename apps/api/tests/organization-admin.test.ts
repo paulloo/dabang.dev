@@ -11,7 +11,7 @@ describe("organization admin handlers", () => {
   it("lists organizations for user", async () => {
     const repo = {
       listByUser: vi.fn().mockResolvedValue([{ id: "org1" }]),
-    } as never;
+    } as unknown as Parameters<typeof handleOrganizationCreate>[0]["repo"];
 
     const result = await handleOrganizationList({
       repo,
@@ -20,13 +20,15 @@ describe("organization admin handlers", () => {
     });
 
     expect(result.status).toBe(200);
-    expect((result.body as { organizations: unknown[] }).organizations).toHaveLength(1);
+    expect(
+      (result.body as { organizations: unknown[] }).organizations,
+    ).toHaveLength(1);
   });
 
   it("creates organization", async () => {
     const repo = {
       createOrganization: vi.fn().mockResolvedValue({ id: "org1" }),
-    } as never;
+    } as unknown as Parameters<typeof handleOrganizationCreate>[0]["repo"];
 
     const result = await handleOrganizationCreate({
       repo,
@@ -42,7 +44,7 @@ describe("organization admin handlers", () => {
     const repo = {
       requireAdmin: vi.fn().mockResolvedValue(null),
       listMembers: vi.fn().mockResolvedValue([]),
-    } as never;
+    } as unknown as Parameters<typeof handleOrganizationCreate>[0]["repo"];
 
     const result = await handleOrganizationInvite({
       repo,
@@ -58,8 +60,10 @@ describe("organization admin handlers", () => {
   it("sets member role with admin access", async () => {
     const repo = {
       getMemberRole: vi.fn().mockResolvedValue("owner"),
-      setMemberRole: vi.fn().mockResolvedValue({ id: "member1", role: "admin" }),
-    } as never;
+      setMemberRole: vi
+        .fn()
+        .mockResolvedValue({ id: "member1", role: "admin" }),
+    } as unknown as Parameters<typeof handleOrganizationCreate>[0]["repo"];
 
     const result = await handleOrganizationSetRole({
       repo,
@@ -79,7 +83,7 @@ describe("organization admin handlers", () => {
         id: "session1",
         activeOrganizationId: "org1",
       }),
-    } as never;
+    } as unknown as Parameters<typeof handleOrganizationCreate>[0]["repo"];
 
     const result = await handleOrganizationSetActive({
       repo,

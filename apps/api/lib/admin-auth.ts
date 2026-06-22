@@ -20,7 +20,9 @@ export const requireAdmin: MiddlewareHandler<AppContext> = async (c, next) => {
   c.set("user", sessionData.user);
 
   const db = c.get("db");
-  const organizationId = sessionData.session.activeOrganizationId;
+  const organizationId = (
+    sessionData.session as { activeOrganizationId?: string | null }
+  ).activeOrganizationId;
   const userId = sessionData.user.id ?? sessionData.session.userId;
 
   if (isSuperAdmin(c.env, sessionData.user.email)) {

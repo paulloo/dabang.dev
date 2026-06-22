@@ -24,7 +24,7 @@ describe("landing social channels payload", () => {
       getProjectsWithMetrics: async () => [],
       getSocialChannels: async () => socialChannels,
       getSubscriptionCount: async () => 0,
-    });
+    } as unknown as Parameters<typeof buildLandingPayload>[0]);
 
     expect(payload.socialChannels).toEqual(socialChannels);
   });

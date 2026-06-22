@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { z } from "zod";
 import { requireSuperAdmin } from "../lib/admin-auth.js";
 import type { AppContext } from "../lib/context.js";
@@ -58,7 +59,10 @@ const companyProfileSchema = z.object({
   founderBio: z.string().min(1),
 });
 
-const invalidRequestBody = { status: 400, body: { error: "Invalid request body" } };
+const invalidRequestBody = {
+  status: 400,
+  body: { error: "Invalid request body" },
+};
 
 export async function handleCompanyProfileGet(
   repo: ReturnType<typeof createLandingRepository>,
@@ -252,65 +256,67 @@ landingAdminRouter.get("/admin/landing-access", async (c) => {
 landingAdminRouter.get("/admin/super-admin/status", async (c) => {
   const user = c.get("user");
   const session = c.get("session");
-  console.log("user: ", user)
+  console.log("user: ", user);
   return c.json({
     allowed: true,
     email: user?.email ?? null,
     userId: user?.id ?? null,
-    activeOrganizationId: session?.activeOrganizationId ?? null,
+    activeOrganizationId:
+      (session as { activeOrganizationId?: string | null } | null | undefined)
+        ?.activeOrganizationId ?? null,
   });
 });
 
 landingAdminRouter.get("/admin/company-profile", async (c) => {
   const repo = createLandingRepository(c.get("db"));
   const result = await handleCompanyProfileGet(repo);
-  return c.json(result.body, result.status);
+  return c.json(result.body, result.status as ContentfulStatusCode);
 });
 
 landingAdminRouter.put("/admin/company-profile", async (c) => {
   const body = await c.req.json().catch(() => null);
   const repo = createLandingRepository(c.get("db"));
   const result = await handleCompanyProfileUpsert(repo, body);
-  return c.json(result.body, result.status);
+  return c.json(result.body, result.status as ContentfulStatusCode);
 });
 
 landingAdminRouter.get("/admin/focus-areas", async (c) => {
   const repo = createLandingRepository(c.get("db"));
   const result = await handleFocusAreasList(repo);
-  return c.json(result.body, result.status);
+  return c.json(result.body, result.status as ContentfulStatusCode);
 });
 
 landingAdminRouter.put("/admin/focus-areas", async (c) => {
   const body = await c.req.json().catch(() => null);
   const repo = createLandingRepository(c.get("db"));
   const result = await handleFocusAreasUpsert(repo, body);
-  return c.json(result.body, result.status);
+  return c.json(result.body, result.status as ContentfulStatusCode);
 });
 
 landingAdminRouter.get("/admin/social-channels", async (c) => {
   const repo = createLandingRepository(c.get("db"));
   const result = await handleSocialChannelsList(repo);
-  return c.json(result.body, result.status);
+  return c.json(result.body, result.status as ContentfulStatusCode);
 });
 
 landingAdminRouter.put("/admin/social-channels", async (c) => {
   const body = await c.req.json().catch(() => null);
   const repo = createLandingRepository(c.get("db"));
   const result = await handleSocialChannelsUpsert(repo, body);
-  return c.json(result.body, result.status);
+  return c.json(result.body, result.status as ContentfulStatusCode);
 });
 
 landingAdminRouter.get("/admin/projects", async (c) => {
   const repo = createLandingRepository(c.get("db"));
   const result = await handleProjectsList(repo);
-  return c.json(result.body, result.status);
+  return c.json(result.body, result.status as ContentfulStatusCode);
 });
 
 landingAdminRouter.post("/admin/projects", async (c) => {
   const body = await c.req.json().catch(() => null);
   const repo = createLandingRepository(c.get("db"));
   const result = await handleProjectCreate(repo, body);
-  return c.json(result.body, result.status);
+  return c.json(result.body, result.status as ContentfulStatusCode);
 });
 
 landingAdminRouter.put("/admin/projects/:projectId", async (c) => {
@@ -318,7 +324,7 @@ landingAdminRouter.put("/admin/projects/:projectId", async (c) => {
   const { projectId } = c.req.param();
   const repo = createLandingRepository(c.get("db"));
   const result = await handleProjectUpdate(repo, projectId, body);
-  return c.json(result.body, result.status);
+  return c.json(result.body, result.status as ContentfulStatusCode);
 });
 
 landingAdminRouter.delete("/admin/projects/:projectId", async (c) => {
@@ -328,25 +334,25 @@ landingAdminRouter.delete("/admin/projects/:projectId", async (c) => {
   if (result.status === 204) {
     return c.body(null, 204);
   }
-  return c.json(result.body, result.status);
+  return c.json(result.body, result.status as ContentfulStatusCode);
 });
 
 landingAdminRouter.get("/admin/projects/:projectId/metrics", async (c) => {
   const { projectId } = c.req.param();
   const repo = createLandingRepository(c.get("db"));
   const result = await handleProjectMetricsList(repo, projectId);
-  return c.json(result.body, result.status);
+  return c.json(result.body, result.status as ContentfulStatusCode);
 });
 
 landingAdminRouter.post("/admin/metrics", async (c) => {
   const body = await c.req.json().catch(() => null);
   const repo = createLandingRepository(c.get("db"));
   const result = await handleMetricsUpsert(repo, body);
-  return c.json(result.body, result.status);
+  return c.json(result.body, result.status as ContentfulStatusCode);
 });
 
 landingAdminRouter.get("/admin/subscriptions", async (c) => {
   const repo = createLandingRepository(c.get("db"));
   const result = await handleSubscriptionsList(repo);
-  return c.json(result.body, result.status);
+  return c.json(result.body, result.status as ContentfulStatusCode);
 });

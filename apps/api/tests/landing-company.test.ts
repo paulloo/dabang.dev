@@ -9,7 +9,7 @@ describe("landing company profile payload", () => {
       getProjectsWithMetrics: async () => [],
       getSocialChannels: async () => [],
       getSubscriptionCount: async () => 0,
-    });
+    } as unknown as Parameters<typeof buildLandingPayload>[0]);
 
     expect(payload.companyProfile.name).toBe("Dabang.dev");
     expect(payload.companyProfile.stage).toBe("exploration");
@@ -28,7 +28,7 @@ describe("landing company profile payload", () => {
       getProjectsWithMetrics: async () => [],
       getSocialChannels: async () => [],
       getSubscriptionCount: async () => 0,
-    });
+    } as unknown as Parameters<typeof buildLandingPayload>[0]);
 
     expect(payload.companyProfile.mission).toBe("Build useful tools");
     expect(payload.companyProfile.stage).toBe("active");

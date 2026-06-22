@@ -197,7 +197,7 @@ export function createLandingRepository(
           projectId: input.projectId,
           metricKey: metric.metricKey,
           metricLabel: metric.metricLabel,
-          value: metric.value,
+          value: String(metric.value),
           unit: metric.unit,
           periodStart: metric.periodStart,
           periodEnd: metric.periodEnd,
@@ -206,12 +206,14 @@ export function createLandingRepository(
       );
     },
 
-    async upsertFocusAreas(items: {
-      title: string;
-      summary: string;
-      status: string;
-      sortOrder: number;
-    }[]) {
+    async upsertFocusAreas(
+      items: {
+        title: string;
+        summary: string;
+        status: string;
+        sortOrder: number;
+      }[],
+    ) {
       await db.transaction(async (tx) => {
         for (const item of items) {
           await tx
@@ -230,13 +232,15 @@ export function createLandingRepository(
       });
     },
 
-    async upsertSocialChannels(items: {
-      platform: string;
-      handle: string;
-      url: string;
-      status: string;
-      sortOrder: number;
-    }[]) {
+    async upsertSocialChannels(
+      items: {
+        platform: string;
+        handle: string;
+        url: string;
+        status: string;
+        sortOrder: number;
+      }[],
+    ) {
       await db.transaction(async (tx) => {
         for (const item of items) {
           await tx

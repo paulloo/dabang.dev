@@ -10,7 +10,7 @@ describe("landing admin projects", () => {
   it("returns 400 for invalid create payload", async () => {
     const repo = {
       upsertProject: vi.fn(),
-    } as never;
+    } as unknown as Parameters<typeof handleProjectCreate>[0];
     const result = await handleProjectCreate(repo, { name: "" });
 
     expect(result.status).toBe(400);
@@ -20,7 +20,7 @@ describe("landing admin projects", () => {
   it("creates project with valid payload", async () => {
     const repo = {
       upsertProject: vi.fn().mockResolvedValue({ id: "1" }),
-    } as never;
+    } as unknown as Parameters<typeof handleProjectCreate>[0];
     const result = await handleProjectCreate(repo, {
       name: "Project",
       summary: "Summary",
@@ -35,7 +35,7 @@ describe("landing admin projects", () => {
   it("updates project by id", async () => {
     const repo = {
       updateProjectById: vi.fn().mockResolvedValue({ id: "1" }),
-    } as never;
+    } as unknown as Parameters<typeof handleProjectCreate>[0];
     const result = await handleProjectUpdate(repo, "1", {
       name: "Project",
       summary: "Summary",
@@ -50,7 +50,7 @@ describe("landing admin projects", () => {
   it("returns 404 when project is missing", async () => {
     const repo = {
       updateProjectById: vi.fn().mockResolvedValue(null),
-    } as never;
+    } as unknown as Parameters<typeof handleProjectCreate>[0];
     const result = await handleProjectUpdate(repo, "missing", {
       name: "Project",
       summary: "Summary",
@@ -71,7 +71,7 @@ describe("landing admin projects", () => {
         platforms: [],
       }),
       updateProjectById: vi.fn().mockResolvedValue({ id: "1" }),
-    } as never;
+    } as unknown as Parameters<typeof handleProjectCreate>[0];
 
     const result = await handleProjectArchive(repo, "1");
 
@@ -91,7 +91,7 @@ describe("landing admin projects", () => {
           metrics: [],
         },
       ]),
-    } as never;
+    } as unknown as Parameters<typeof handleProjectCreate>[0];
 
     const result = await handleProjectsList(repo);
 

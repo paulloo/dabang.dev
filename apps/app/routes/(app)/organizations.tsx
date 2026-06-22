@@ -35,7 +35,7 @@ import { refreshSession, useSessionQuery } from "@/lib/queries/session";
 export const Route = createFileRoute("/(app)/organizations")({
   beforeLoad: async () => {
     const status = await fetchSuperAdminStatus();
-    if (!status.isSuperAdmin) {
+    if (!status.allowed) {
       throw redirect({ to: "/" });
     }
   },
@@ -103,7 +103,9 @@ function OrganizationsPage() {
       })
       .catch((err) => {
         if (!active) return;
-        setError(err instanceof Error ? err.message : "Failed to load members.");
+        setError(
+          err instanceof Error ? err.message : "Failed to load members.",
+        );
       })
       .finally(() => {
         if (!active) return;
@@ -148,7 +150,9 @@ function OrganizationsPage() {
       await refreshSession(queryClient);
       setSuccess("Active organization updated.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to set active org.");
+      setError(
+        err instanceof Error ? err.message : "Unable to set active org.",
+      );
     }
   };
 
@@ -169,7 +173,10 @@ function OrganizationsPage() {
     }
   };
 
-  const handleRoleChange = async (memberId: string, role: OrganizationMember["role"]) => {
+  const handleRoleChange = async (
+    memberId: string,
+    role: OrganizationMember["role"],
+  ) => {
     if (!selectedOrgId) return;
     setError(null);
     setSuccess(null);
@@ -308,7 +315,9 @@ function OrganizationsPage() {
               Select an organization to manage members.
             </div>
           ) : memberLoading ? (
-            <div className="text-sm text-muted-foreground">Loading members...</div>
+            <div className="text-sm text-muted-foreground">
+              Loading members...
+            </div>
           ) : (
             <div className="space-y-3">
               {members.length === 0 ? (

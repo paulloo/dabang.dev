@@ -8,7 +8,7 @@ describe("landing admin focus areas", () => {
   it("returns 400 for invalid payload", async () => {
     const repo = {
       upsertFocusAreas: vi.fn(),
-    } as never;
+    } as unknown as Parameters<typeof handleFocusAreasUpsert>[0];
     const result = await handleFocusAreasUpsert(repo, { focusAreas: [{}] });
 
     expect(result.status).toBe(400);
@@ -18,7 +18,7 @@ describe("landing admin focus areas", () => {
   it("upserts focus areas for valid payload", async () => {
     const repo = {
       upsertFocusAreas: vi.fn().mockResolvedValue(undefined),
-    } as never;
+    } as unknown as Parameters<typeof handleFocusAreasUpsert>[0];
     const result = await handleFocusAreasUpsert(repo, {
       focusAreas: [
         {
@@ -36,10 +36,17 @@ describe("landing admin focus areas", () => {
 
   it("lists focus areas in order", async () => {
     const repo = {
-      getFocusAreas: vi.fn().mockResolvedValue([
-        { title: "AI", summary: "Automation", status: "active", sortOrder: 0 },
-      ]),
-    } as never;
+      getFocusAreas: vi
+        .fn()
+        .mockResolvedValue([
+          {
+            title: "AI",
+            summary: "Automation",
+            status: "active",
+            sortOrder: 0,
+          },
+        ]),
+    } as unknown as Parameters<typeof handleFocusAreasUpsert>[0];
     const result = await handleFocusAreasList(repo);
 
     expect(result.status).toBe(200);

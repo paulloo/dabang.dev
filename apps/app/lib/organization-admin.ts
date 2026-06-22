@@ -17,8 +17,18 @@ export type OrganizationMember = {
   name: string;
 };
 
-export async function listOrganizations() {
-  return trpcClient.organization.list.query();
+export async function listOrganizations(): Promise<{
+  activeOrganizationId: string | null;
+  organizations: OrganizationSummary[];
+}> {
+  const result = await trpcClient.organization.list.query();
+  if ("error" in result) {
+    throw new Error(result.error);
+  }
+  return {
+    activeOrganizationId: result.activeOrganizationId,
+    organizations: result.organizations as OrganizationSummary[],
+  };
 }
 
 export async function createOrganization(input: {
@@ -42,8 +52,13 @@ export async function deleteOrganization(input: { id: string }) {
 
 export async function listOrganizationMembers(input: {
   organizationId: string;
-}) {
-  return trpcClient.organization.members.query(input);
+}): Promise<{ members: OrganizationMember[] }> {
+  const result = await trpcClient.organization.members.query(input);
+  if (result && typeof result === "object" && "error" in result) {
+    throw new Error(String((result as { error: string }).error));
+  }
+  const members = (result as { members?: unknown }).members;
+  return { members: (members ?? []) as OrganizationMember[] };
 }
 
 export async function inviteOrganizationMember(input: {
@@ -62,8 +77,6 @@ export async function setOrganizationMemberRole(input: {
   return trpcClient.organization.setRole.mutate(input);
 }
 
-export async function setActiveOrganization(input: {
-  organizationId: string;
-}) {
+export async function setActiveOrganization(input: { organizationId: string }) {
   return trpcClient.organization.setActive.mutate(input);
 }
