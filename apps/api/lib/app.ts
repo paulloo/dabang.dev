@@ -8,6 +8,8 @@ import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import { Hono } from "hono";
 import type { AppContext } from "./context.js";
 import { router } from "./trpc.js";
+import { landingAdminRouter } from "../routers/landing-admin.js";
+import { landingRouter } from "../routers/landing.js";
 import { organizationRouter } from "../routers/organization.js";
 import { userRouter } from "../routers/user.js";
 
@@ -52,6 +54,10 @@ app.on(["GET", "POST"], "/api/auth/*", (c) => {
   }
   return auth.handler(c.req.raw);
 });
+
+// Landing page routes (public + admin)
+app.route("/", landingRouter);
+app.route("/", landingAdminRouter);
 
 // tRPC API routes
 app.use("/api/trpc/*", (c) => {

@@ -46,6 +46,22 @@ export const Notification = message("NOTIFICATION", {
 });
 
 // ============================================================================
+// Landing Page Updates
+// ============================================================================
+
+export const LandingUpdated = message("LANDING_UPDATED", {
+  section: z.enum([
+    "company-profile",
+    "focus-areas",
+    "projects",
+    "social-channels",
+    "metrics",
+    "subscriptions",
+  ]),
+  updatedAt: z.string(),
+});
+
+// ============================================================================
 // Error Handling
 // ============================================================================
 

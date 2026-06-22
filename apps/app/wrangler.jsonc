@@ -3,7 +3,7 @@
 
   // [METADATA]
   // App worker accessed via service binding from web worker (no routes needed).
-  "name": "example-app",
+  "name": "dabang-dev-app",
   "compatibility_date": "2025-08-15",
   "compatibility_flags": [],
   "workers_dev": false,
@@ -19,7 +19,7 @@
   // Command: bun wrangler deploy
   "vars": {
     "ENVIRONMENT": "production",
-    "ALLOWED_ORIGINS": "https://example.com"
+    "ALLOWED_ORIGINS": "https://dabang.dev"
   },
 
   "env": {
@@ -37,7 +37,7 @@
     "staging": {
       "vars": {
         "ENVIRONMENT": "staging",
-        "ALLOWED_ORIGINS": "https://staging.example.com"
+        "ALLOWED_ORIGINS": "https://staging.dabang.dev"
       }
     },
 
@@ -46,7 +46,7 @@
     "preview": {
       "vars": {
         "ENVIRONMENT": "preview",
-        "ALLOWED_ORIGINS": "https://preview.example.com"
+        "ALLOWED_ORIGINS": "https://preview.dabang.dev"
       }
     }
   }

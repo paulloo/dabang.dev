@@ -92,6 +92,18 @@ export default defineProject(({ mode }) => {
             });
           },
         },
+        "/admin": {
+          target: env.API_ORIGIN,
+          changeOrigin: true,
+          configure(proxy) {
+            proxy.on("proxyReq", (proxyReq, req) => {
+              const proto = req.socket instanceof TLSSocket ? "https" : "http";
+              const host = req.headers.host || "";
+              const origin = req.headers.origin || `${proto}://${host}`;
+              proxyReq.setHeader("x-forwarded-origin", origin);
+            });
+          },
+        },
       },
     },
 

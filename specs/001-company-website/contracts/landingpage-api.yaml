@@ -1,0 +1,267 @@
+openapi: 3.0.3
+info:
+  title: Dabang Landing Page API
+  version: 1.0.0
+servers:
+  - url: https://api.dabang.dev
+paths:
+  /public/landing:
+    get:
+      summary: Get aggregated landing page data
+      responses:
+        "200":
+          description: Landing page data payload
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LandingPage"
+  /public/subscriptions:
+    post:
+      summary: Create email subscription
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubscriptionCreate"
+      responses:
+        "201":
+          description: Subscription created
+        "409":
+          description: Subscription already exists
+  /admin/projects:
+    post:
+      summary: Create or update a project
+      security:
+        - AdminToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProjectUpsert"
+      responses:
+        "200":
+          description: Project upserted
+  /admin/company-profile:
+    post:
+      summary: Create or update the company profile
+      security:
+        - AdminToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompanyProfileUpsert"
+      responses:
+        "200":
+          description: Company profile upserted
+  /admin/metrics:
+    post:
+      summary: Publish project metrics
+      security:
+        - AdminToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProjectMetricsUpsert"
+      responses:
+        "200":
+          description: Metrics upserted
+  /admin/focus-areas:
+    post:
+      summary: Create or update focus areas
+      security:
+        - AdminToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FocusAreaUpsert"
+      responses:
+        "200":
+          description: Focus areas upserted
+  /admin/social-channels:
+    post:
+      summary: Create or update social channels
+      security:
+        - AdminToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SocialChannelUpsert"
+      responses:
+        "200":
+          description: Social channels upserted
+components:
+  securitySchemes:
+    AdminToken:
+      type: http
+      scheme: bearer
+  schemas:
+    LandingPage:
+      type: object
+      properties:
+        companyProfile:
+          $ref: "#/components/schemas/CompanyProfile"
+        focusAreas:
+          type: array
+          items:
+            $ref: "#/components/schemas/FocusArea"
+        projects:
+          type: array
+          items:
+            $ref: "#/components/schemas/Project"
+        socialChannels:
+          type: array
+          items:
+            $ref: "#/components/schemas/SocialChannel"
+    CompanyProfile:
+      type: object
+      properties:
+        name:
+          type: string
+        mission:
+          type: string
+        vision:
+          type: string
+        stage:
+          type: string
+        founderBio:
+          type: string
+    FocusArea:
+      type: object
+      properties:
+        title:
+          type: string
+        summary:
+          type: string
+        status:
+          type: string
+        sortOrder:
+          type: integer
+    Project:
+      type: object
+      properties:
+        name:
+          type: string
+        summary:
+          type: string
+        status:
+          type: string
+        platforms:
+          type: array
+          items:
+            type: string
+        metrics:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProjectMetric"
+    ProjectMetric:
+      type: object
+      properties:
+        metricKey:
+          type: string
+        metricLabel:
+          type: string
+        value:
+          type: number
+        unit:
+          type: string
+        periodStart:
+          type: string
+          format: date
+        periodEnd:
+          type: string
+          format: date
+    SocialChannel:
+      type: object
+      properties:
+        platform:
+          type: string
+        handle:
+          type: string
+        url:
+          type: string
+        status:
+          type: string
+        sortOrder:
+          type: integer
+    SubscriptionCreate:
+      type: object
+      required:
+        - email
+      properties:
+        email:
+          type: string
+    ProjectUpsert:
+      type: object
+      required:
+        - name
+        - status
+      properties:
+        name:
+          type: string
+        summary:
+          type: string
+        status:
+          type: string
+        platforms:
+          type: array
+          items:
+            type: string
+    CompanyProfileUpsert:
+      type: object
+      required:
+        - name
+        - mission
+        - vision
+        - stage
+        - founderBio
+      properties:
+        name:
+          type: string
+        mission:
+          type: string
+        vision:
+          type: string
+        stage:
+          type: string
+        founderBio:
+          type: string
+    ProjectMetricsUpsert:
+      type: object
+      required:
+        - projectId
+        - metrics
+      properties:
+        projectId:
+          type: string
+        metrics:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProjectMetric"
+    FocusAreaUpsert:
+      type: object
+      required:
+        - focusAreas
+      properties:
+        focusAreas:
+          type: array
+          items:
+            $ref: "#/components/schemas/FocusArea"
+    SocialChannelUpsert:
+      type: object
+      required:
+        - socialChannels
+      properties:
+        socialChannels:
+          type: array
+          items:
+            $ref: "#/components/schemas/SocialChannel"

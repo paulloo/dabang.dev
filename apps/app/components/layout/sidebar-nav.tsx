@@ -5,6 +5,7 @@ interface SidebarNavItem {
   icon: LucideIcon;
   label: string;
   to: string;
+  superAdminOnly?: boolean;
 }
 
 interface SidebarNavProps {

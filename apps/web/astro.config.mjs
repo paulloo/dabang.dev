@@ -3,7 +3,8 @@ import { defineConfig } from "astro/config";
 import { loadEnv } from "vite";
 
 // Allows sharing root .env variables with Astro build process
-loadEnv(process.env.NODE_ENV || "development", "../..", "");
+const env = loadEnv(process.env.NODE_ENV || "development", "../..", "");
+Object.assign(process.env, env);
 
 export default defineConfig({
   srcDir: ".",
@@ -12,8 +13,13 @@ export default defineConfig({
   output: "static",
   integrations: [react()],
   vite: {
+    envPrefix: ["VITE_", "PUBLIC_", "API_"],
     css: {
       postcss: "./postcss.config.js",
+    },
+    build: {
+      chunkSizeWarningLimit: 250,
+      reportCompressedSize: true,
     },
   },
 });

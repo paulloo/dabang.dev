@@ -10,6 +10,7 @@ import "./styles/globals.css";
 
 const router = createRouter({
   routeTree,
+  basepath: "/admin",
   context: {
     auth,
     queryClient,

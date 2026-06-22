@@ -3,7 +3,7 @@
 
   // [METADATA]
   // Edge router that receives all traffic and routes to api/app via service bindings.
-  "name": "example-web",
+  "name": "dabang-dev-web",
   "main": "./worker.ts",
   "compatibility_date": "2025-08-15",
   "compatibility_flags": [],
@@ -26,18 +26,19 @@
   // NOTE: services is non-inheritable — must be specified per environment.
   // Use naming convention: <worker>-<env> (e.g., example-app-staging)
   "services": [
-    { "binding": "APP_SERVICE", "service": "example-app" },
-    { "binding": "API_SERVICE", "service": "example-api" }
+    { "binding": "APP_SERVICE", "service": "dabang-dev-app" },
+    { "binding": "API_SERVICE", "service": "dabang-dev-api" }
   ],
 
   // [ENV:PRODUCTION]
   // Command: bun wrangler deploy
   // prettier-ignore
   "routes": [
-    { "pattern": "example.com/*", "zone_name": "example.com" }
+    { "pattern": "dabang.dev/*", "zone_name": "dabang.dev" }
   ],
   "vars": {
-    "ENVIRONMENT": "production"
+    "ENVIRONMENT": "production",
+    "API_ORIGIN": "https://dabang.dev/api"
   },
 
   "env": {
@@ -45,7 +46,8 @@
     // Command: bun wrangler dev
     "dev": {
       "vars": {
-        "ENVIRONMENT": "development"
+        "ENVIRONMENT": "development",
+        "API_ORIGIN": "http://localhost:8787"
       }
     },
 
@@ -57,11 +59,12 @@
         { "binding": "API_SERVICE", "service": "example-api-staging" }
       ],
       "vars": {
-        "ENVIRONMENT": "staging"
+        "ENVIRONMENT": "staging",
+        "API_ORIGIN": "http://localhost:8787"
       },
       // prettier-ignore
       "routes": [
-        { "pattern": "staging.example.com/*", "zone_name": "example.com" }
+        { "pattern": "staging.dabang.dev/*", "zone_name": "dabang.dev" }
       ]
     },
 
@@ -69,15 +72,16 @@
     // Command: bun wrangler deploy --env preview
     "preview": {
       "services": [
-        { "binding": "APP_SERVICE", "service": "example-app-preview" },
-        { "binding": "API_SERVICE", "service": "example-api-preview" }
+        { "binding": "APP_SERVICE", "service": "dabang-dev-app-preview" },
+        { "binding": "API_SERVICE", "service": "dabang-dev-api-preview" }
       ],
       "vars": {
-        "ENVIRONMENT": "preview"
+        "ENVIRONMENT": "preview",
+        "API_ORIGIN": "http://localhost:8787"
       },
       // prettier-ignore
       "routes": [
-        { "pattern": "preview.example.com/*", "zone_name": "example.com" }
+        { "pattern": "preview.dabang.dev/*", "zone_name": "dabang.dev" }
       ]
     }
   }

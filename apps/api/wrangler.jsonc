@@ -3,7 +3,7 @@
 
   // [METADATA]
   // API worker accessed via service binding from web worker (no routes needed).
-  "name": "example-api",
+  "name": "dabang-dev-api",
   "main": "./worker.ts",
   "compatibility_date": "2025-08-15",
   "compatibility_flags": ["nodejs_compat"],
@@ -14,15 +14,17 @@
   // Command: bun wrangler deploy
   "vars": {
     "ENVIRONMENT": "production",
-    "APP_NAME": "Example",
-    "APP_ORIGIN": "https://example.com",
-    "ALLOWED_ORIGINS": "https://example.com",
-    "RESEND_EMAIL_FROM": "onboarding@resend.dev"
+    "APP_NAME": "dabang.dev",
+    "APP_ORIGIN": "https://dabang.dev",
+    "ALLOWED_ORIGINS": "https://dabang.dev",
+    "RESEND_EMAIL_FROM": "noreply@dabang.dev",
+    "SUPER_ADMIN_EMAILS": "dongpoding@gmail.com",
+    "GOOGLE_CLIENT_ID": "472928627411-askd51e8lgr3q6vrd3iumkn8c90ltu0a.apps.googleusercontent.com"
   },
   // prettier-ignore
   "hyperdrive": [
-    { "binding": "HYPERDRIVE_CACHED", "id": "your-hyperdrive-cached-id-here" },
-    { "binding": "HYPERDRIVE_DIRECT", "id": "your-hyperdrive-direct-id-here" }
+    { "binding": "HYPERDRIVE_CACHED", "id": "e69d7b397a054f4ca29f1c8f4ff633b0" },
+    { "binding": "HYPERDRIVE_DIRECT", "id": "e69d7b397a054f4ca29f1c8f4ff633b0" }
   ],
   "kv_namespaces": [],
 
@@ -35,7 +37,9 @@
         "APP_NAME": "Example",
         "APP_ORIGIN": "http://localhost:5173",
         "ALLOWED_ORIGINS": "http://localhost:5173,http://127.0.0.1:5173",
-        "RESEND_EMAIL_FROM": "onboarding@resend.dev"
+        "RESEND_EMAIL_FROM": "onboarding@resend.dev",
+        "SUPER_ADMIN_EMAILS": "dongpoding@gmail.com",
+        "GOOGLE_CLIENT_ID": "472928627411-askd51e8lgr3q6vrd3iumkn8c90ltu0a.apps.googleusercontent.com"
       },
       // prettier-ignore
       "hyperdrive": [
@@ -53,7 +57,9 @@
         "APP_NAME": "Example",
         "APP_ORIGIN": "https://staging.example.com",
         "ALLOWED_ORIGINS": "https://staging.example.com",
-        "RESEND_EMAIL_FROM": "onboarding@resend.dev"
+        "RESEND_EMAIL_FROM": "onboarding@resend.dev",
+        "SUPER_ADMIN_EMAILS": "dongpoding@gmail.com",
+        "GOOGLE_CLIENT_ID": "472928627411-askd51e8lgr3q6vrd3iumkn8c90ltu0a.apps.googleusercontent.com"
       },
       // prettier-ignore
       "hyperdrive": [
@@ -71,7 +77,9 @@
         "APP_NAME": "Example",
         "APP_ORIGIN": "https://preview.example.com",
         "ALLOWED_ORIGINS": "https://preview.example.com",
-        "RESEND_EMAIL_FROM": "onboarding@resend.dev"
+        "RESEND_EMAIL_FROM": "onboarding@resend.dev",
+        "SUPER_ADMIN_EMAILS": "dongpoding@gmail.com",
+        "GOOGLE_CLIENT_ID": "472928627411-askd51e8lgr3q6vrd3iumkn8c90ltu0a.apps.googleusercontent.com"
       },
       // prettier-ignore
       "hyperdrive": [
