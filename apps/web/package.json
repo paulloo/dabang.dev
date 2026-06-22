@@ -10,7 +10,8 @@
     "check": "astro check",
     "typecheck": "tsc --noEmit",
     "deploy": "wrangler deploy --env-file ../../.env --env-file ../../.env.local",
-    "logs": "wrangler tail --env-file ../../.env --env-file ../../.env.local"
+    "logs": "wrangler tail --env-file ../../.env --env-file ../../.env.local",
+    "demo:token": "bun run scripts/gen-demo-token.ts"
   },
   "dependencies": {
     "@astrojs/react": "^4.4.2",

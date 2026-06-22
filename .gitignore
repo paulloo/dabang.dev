@@ -40,6 +40,9 @@ node_modules/
 # Wrangler CLI
 # https://developers.cloudflare.com/workers/wrangler/
 .wrangler/
+# Local worker runtime secrets (committed counterpart: .dev.vars.example)
+.dev.vars
+**/.dev.vars
 
 # Astro
 .astro/
