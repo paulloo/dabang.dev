@@ -58,7 +58,6 @@ const fallbackData: LandingPageData = {
 
 export async function getLandingData(): Promise<LandingPageData> {
   const baseUrl = import.meta.env.API_ORIGIN || process.env.API_ORIGIN || "";
-  console.log("API_ORIGIN: ", baseUrl);
   if (!baseUrl) {
     return fallbackData;
   }
@@ -69,10 +68,9 @@ export async function getLandingData(): Promise<LandingPageData> {
         Accept: "application/json",
       },
     });
-    console.log("landing data: ", response)
-    // if (!response.ok) {
-    //   return fallbackData;
-    // }
+    if (!response.ok) {
+      return fallbackData;
+    }
 
     return (await response.json()) as LandingPageData;
   } catch {
