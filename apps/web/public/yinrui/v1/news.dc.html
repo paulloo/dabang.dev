@@ -1,163 +1,373 @@
 <!DOCTYPE html>
 <html>
+
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<script src="./support.js"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="./support.js"></script>
 </head>
+
 <body>
-<x-dc>
-<helmet>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700;900&family=Saira:wght@400;500;600;700&display=swap" rel="stylesheet">
-<style>
-*{margin:0;padding:0;box-sizing:border-box}
-html{scroll-behavior:smooth}
-body{font-family:'Noto Sans SC',-apple-system,BlinkMacSystemFont,sans-serif;color:#142036;-webkit-font-smoothing:antialiased;background:#fff}
-::selection{background:#db6d23;color:#fff}
-/* responsive */
-@media(max-width:860px){
-  .site-header > div{flex-wrap:wrap !important;height:auto !important;padding:12px 18px !important;gap:10px !important}
-  .site-header nav{order:3;width:100%;justify-content:flex-start !important;gap:20px !important;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:2px}
-  .site-header nav a{white-space:nowrap;font-size:14px !important}
-  section{padding-left:20px !important;padding-right:20px !important}
-  [style*="grid-template-columns: 1fr 1fr"]{grid-template-columns:1fr !important;gap:34px !important}
-  [style*="grid-template-columns: 1.1fr 1fr"],[style*="grid-template-columns: 1fr 1.1fr"],[style*="grid-template-columns: 1.15fr 1fr"]{grid-template-columns:1fr !important;gap:0 !important}
-  [style*="repeat(4, 1fr)"]{grid-template-columns:repeat(2,1fr) !important}
-  [style*="repeat(3, 1fr)"]{grid-template-columns:1fr !important}
-  [style*="repeat(6, 1fr)"]{grid-template-columns:1fr 1fr !important;gap:32px 14px !important}
-  [style*="repeat(6, 1fr)"] [style*="position:absolute"][style*="height:2px"]{display:none !important}
-  h1{font-size:34px !important}
-}
-@media(max-width:560px){
-  [style*="repeat(4, 1fr)"]{grid-template-columns:1fr !important}
-  [style*="repeat(6, 1fr)"]{grid-template-columns:1fr !important}
-}
-</style>
-</helmet>
+  <x-dc>
+    <helmet>
+      <link rel="preconnect" href="https://fonts.googleapis.com">
+      <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+      <link
+        href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700;900&family=Saira:wght@400;500;600;700&display=swap"
+        rel="stylesheet">
+      <style>
+        * {
+          margin: 0;
+          padding: 0;
+          box-sizing: border-box
+        }
 
-<div id="page" style="background:#fff;overflow-x:hidden">
+        html {
+          scroll-behavior: smooth
+        }
 
-<!-- HEADER -->
-<header class="site-header" style="position:sticky;top:0;z-index:60;background:rgba(255,255,255,.92);backdrop-filter:blur(12px);transition:background .3s,box-shadow .3s;border-bottom:1px solid #e6eaf1">
-  <div style="max-width:1280px;margin:0 auto;padding:0 32px;height:76px;display:flex;align-items:center;justify-content:space-between;gap:24px">
-    <a href="home.dc.html" style="display:flex;align-items:center;gap:14px;text-decoration:none">
-      <img src="assets/logo.png" alt="银瑞科技 INREAL" style="height:50px;display:block">
-      <!-- <span style="display:block;border-left:1px solid #d6dbe4;padding-left:14px;line-height:1.3">
+        body {
+          font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+          color: #142036;
+          -webkit-font-smoothing: antialiased;
+          background: #fff
+        }
+
+        ::selection {
+          background: #db6d23;
+          color: #fff
+        }
+
+        /* responsive */
+        @media(max-width:860px) {
+          .site-header>div {
+            flex-wrap: wrap !important;
+            height: auto !important;
+            padding: 12px 18px !important;
+            gap: 10px !important
+          }
+
+          .site-header nav {
+            order: 3;
+            width: 100%;
+            justify-content: flex-start !important;
+            gap: 20px !important;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            padding-bottom: 2px
+          }
+
+          .site-header nav a {
+            white-space: nowrap;
+            font-size: 14px !important
+          }
+
+          section {
+            padding-left: 20px !important;
+            padding-right: 20px !important
+          }
+
+          [style*="grid-template-columns: 1fr 1fr"] {
+            grid-template-columns: 1fr !important;
+            gap: 34px !important
+          }
+
+          [style*="grid-template-columns: 1.1fr 1fr"],
+          [style*="grid-template-columns: 1fr 1.1fr"],
+          [style*="grid-template-columns: 1.15fr 1fr"] {
+            grid-template-columns: 1fr !important;
+            gap: 0 !important
+          }
+
+          [style*="repeat(4, 1fr)"] {
+            grid-template-columns: repeat(2, 1fr) !important
+          }
+
+          [style*="repeat(3, 1fr)"] {
+            grid-template-columns: 1fr !important
+          }
+
+          [style*="repeat(6, 1fr)"] {
+            grid-template-columns: 1fr 1fr !important;
+            gap: 32px 14px !important
+          }
+
+          [style*="repeat(6, 1fr)"] [style*="position:absolute"][style*="height:2px"] {
+            display: none !important
+          }
+
+          h1 {
+            font-size: 34px !important
+          }
+        }
+
+        @media(max-width:560px) {
+          [style*="repeat(4, 1fr)"] {
+            grid-template-columns: 1fr !important
+          }
+
+          [style*="repeat(6, 1fr)"] {
+            grid-template-columns: 1fr !important
+          }
+        }
+      </style>
+    </helmet>
+
+    <div id="page" style="background:#fff;overflow-x:hidden">
+
+      <!-- HEADER -->
+      <header class="site-header"
+        style="position:sticky;top:0;z-index:60;background:rgba(255,255,255,.92);backdrop-filter:blur(12px);transition:background .3s,box-shadow .3s;border-bottom:1px solid #e6eaf1">
+        <div
+          style="max-width:1280px;margin:0 auto;padding:0 32px;height:76px;display:flex;align-items:center;justify-content:space-between;gap:24px">
+          <a href="home.dc.html" style="display:flex;align-items:center;gap:14px;text-decoration:none">
+            <img src="http://ddp.life/wp-content/uploads/2026/06/logo.png" alt="银瑞科技 INREAL"
+              style="height:50px;display:block">
+            <!-- <span style="display:block;border-left:1px solid #d6dbe4;padding-left:14px;line-height:1.3">
         <span style="display:block;font-size:14px;font-weight:700;color:#1f3a63;letter-spacing:.5px;white-space:nowrap">苏州银瑞光电材料科技</span>
         <span style="display:block;font-size:9.5px;letter-spacing:2.5px;color:#9aa2af;font-family:Saira,sans-serif">METAL POWDER MATERIALS</span>
       </span> -->
-    </a>
-    <nav style="display:flex;align-items:center;gap:34px">
-      <a href="home.dc.html" style="font-size:14px;font-weight:500;color:#2a3650;text-decoration:none;transition:color .2s" style-hover="color:#db6d23">首页</a>
-      <a href="about.dc.html" style="font-size:14px;font-weight:500;color:#2a3650;text-decoration:none;transition:color .2s" style-hover="color:#db6d23">关于我们</a>
-      <a href="products.dc.html" style="font-size:14px;font-weight:500;color:#2a3650;text-decoration:none;transition:color .2s" style-hover="color:#db6d23">产品中心</a>
-      <a href="news.dc.html" style="font-size:14px;font-weight:600;color:#db6d23;text-decoration:none">新闻中心</a>
-      <a href="contact.dc.html" style="font-size:14px;font-weight:500;color:#2a3650;text-decoration:none;transition:color .2s" style-hover="color:#db6d23">联系我们</a>
-    </nav>
-    <a href="contact.dc.html" style="font-size:14px;font-weight:600;color:#fff;background:#db6d23;text-decoration:none;padding:9px 18px;border-radius:4px;white-space:nowrap;transition:.2s;box-shadow:0 6px 16px rgba(219,109,35,.22)" style-hover="background:#bd5a18">在线询盘</a>
-  </div>
-</header>
-
-<!-- PAGE HERO -->
-<section style="position:relative;padding:96px 32px 60px;background:linear-gradient(118deg,#d6e4f4 0%,#eef3fa 55%,#f6ecdf 100%);overflow:hidden">
-  <div style="position:absolute;inset:0;background-image:linear-gradient(rgba(31,58,99,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(31,58,99,.05) 1px,transparent 1px);background-size:54px 54px;mask-image:radial-gradient(700px 400px at 80% 30%,#000,transparent 78%)"></div>
-  <div style="position:absolute;top:-80px;right:-40px;width:420px;height:420px;background:radial-gradient(circle,rgba(219,109,35,.14),transparent 65%);filter:blur(8px)"></div>
-  <div style="position:relative;max-width:1280px;margin:0 auto">
-    <div style="font-size:13px;color:#7d8aa0;margin-bottom:16px"><a href="home.dc.html" style="color:#7d8aa0;text-decoration:none">首页</a> &nbsp;/&nbsp; <span style="color:#db6d23">新闻中心</span></div>
-    <div style="font-family:Saira,sans-serif;font-size:13px;letter-spacing:4px;color:#db6d23;margin-bottom:10px">NEWS</div>
-    <h1 style="font-size:48px;font-weight:900;color:#142036;letter-spacing:-.5px">新闻中心</h1>
-    <p style="font-size:17px;color:#46546c;margin-top:14px;max-width:640px;line-height:1.7">公司动态、行业资讯与产品发布,实时掌握银瑞最新进展。</p>
-  </div>
-</section>
-
-<!-- FEATURED -->
-<section style="padding:60px 32px 30px;background:#fff">
-  <div style="max-width:1280px;margin:0 auto">
-    <a href="#" style="text-decoration:none;display:grid;grid-template-columns:1.15fr 1fr;gap:0;border:1px solid #e6ecf4;border-radius:16px;overflow:hidden;box-shadow:0 2px 12px rgba(20,30,55,.05);transition:.3s" style-hover="box-shadow:0 24px 50px rgba(31,53,87,.14)">
-      <div style="position:relative;min-height:300px;background:linear-gradient(140deg,#3a527e,#1f3a63)"><div style="position:absolute;top:18px;left:20px;font-size:12px;font-weight:600;color:#fff;background:#db6d23;border-radius:4px;padding:5px 12px">置顶</div><div style="position:absolute;bottom:18px;left:20px;font-family:Saira,sans-serif;font-size:11px;letter-spacing:1.5px;color:rgba(255,255,255,.55)">COVER PLACEHOLDER</div></div>
-      <div style="padding:42px 40px;display:flex;flex-direction:column;justify-content:center">
-        <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px"><span style="font-size:12px;font-weight:600;color:#db6d23;background:#fbf1e8;border-radius:4px;padding:4px 10px">公司动态</span><span style="font-family:Saira,sans-serif;font-size:13px;color:#8a929e">2026 · 03 · 18</span></div>
-        <h2 style="font-size:26px;font-weight:900;color:#142036;line-height:1.4;margin-bottom:14px">银瑞将于光伏展会展出低银化粉体新品</h2>
-        <p style="font-size:15px;color:#566073;line-height:1.8;margin-bottom:22px">球形银包铜、银包气凝胶等降本材料集中亮相,助力光伏电池在保持高效的同时持续降本增效。</p>
-        <span style="font-size:14px;font-weight:600;color:#db6d23">阅读全文 →</span>
-      </div>
-    </a>
-  </div>
-</section>
-
-<!-- LIST + TABS -->
-<section style="padding:30px 32px 90px;background:#fff">
-  <div style="max-width:1280px;margin:0 auto">
-    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:34px;border-bottom:1px solid #eaeef4;padding-bottom:20px">
-      <button class="news-tab" data-cat="all" style="font-size:14px;font-weight:600;color:#fff;background:#db6d23;border:1px solid #db6d23;border-radius:30px;padding:8px 20px;cursor:pointer;transition:.2s">全部</button>
-      <button class="news-tab" data-cat="company" style="font-size:14px;font-weight:500;color:#2a3650;background:#fff;border:1px solid #d6dbe4;border-radius:30px;padding:8px 20px;cursor:pointer;transition:.2s" style-hover="border-color:#db6d23;color:#db6d23">公司动态</button>
-      <button class="news-tab" data-cat="industry" style="font-size:14px;font-weight:500;color:#2a3650;background:#fff;border:1px solid #d6dbe4;border-radius:30px;padding:8px 20px;cursor:pointer;transition:.2s" style-hover="border-color:#db6d23;color:#db6d23">行业资讯</button>
-      <button class="news-tab" data-cat="product" style="font-size:14px;font-weight:500;color:#2a3650;background:#fff;border:1px solid #d6dbe4;border-radius:30px;padding:8px 20px;cursor:pointer;transition:.2s" style-hover="border-color:#db6d23;color:#db6d23">产品发布</button>
-    </div>
-
-    <div id="news-grid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:26px">
-      <article class="news-card" data-cat="company" style="background:#fff;border:1px solid #e6ecf4;border-radius:12px;overflow:hidden;transition:.3s;cursor:pointer" style-hover="transform:translateY(-5px);box-shadow:0 22px 44px rgba(20,30,55,.12)"><div style="height:180px;background:linear-gradient(140deg,#3a527e,#27395c);position:relative"><span style="position:absolute;top:14px;left:16px;font-size:11px;font-weight:600;color:#fff;background:rgba(219,109,35,.92);border-radius:4px;padding:4px 9px">公司动态</span></div><div style="padding:24px"><div style="font-family:Saira,sans-serif;font-size:13px;color:#8a929e">2026 · 01 · 12</div><h3 style="font-size:18px;font-weight:700;color:#142036;margin:8px 0 10px;line-height:1.45">参与制定《太阳能电池正极用银粉》团体标准</h3><p style="font-size:14px;color:#566073;line-height:1.7">以标准化推动行业品质基准建立,提升国产银粉竞争力。</p></div></article>
-      <article class="news-card" data-cat="product" style="background:#fff;border:1px solid #e6ecf4;border-radius:12px;overflow:hidden;transition:.3s;cursor:pointer" style-hover="transform:translateY(-5px);box-shadow:0 22px 44px rgba(20,30,55,.12)"><div style="height:180px;background:linear-gradient(140deg,#cf7d3f,#9c5320);position:relative"><span style="position:absolute;top:14px;left:16px;font-size:11px;font-weight:600;color:#fff;background:rgba(219,109,35,.92);border-radius:4px;padding:4px 9px">产品发布</span></div><div style="padding:24px"><div style="font-family:Saira,sans-serif;font-size:13px;color:#8a929e">2025 · 11 · 05</div><h3 style="font-size:18px;font-weight:700;color:#142036;margin:8px 0 10px;line-height:1.45">纳米镍粉切入 MLCC 内电极供应链</h3><p style="font-size:14px;color:#566073;line-height:1.7">支撑电子元件关键材料国产替代,扩展无银系列版图。</p></div></article>
-      <article class="news-card" data-cat="industry" style="background:#fff;border:1px solid #e6ecf4;border-radius:12px;overflow:hidden;transition:.3s;cursor:pointer" style-hover="transform:translateY(-5px);box-shadow:0 22px 44px rgba(20,30,55,.12)"><div style="height:180px;background:linear-gradient(140deg,#5d687c,#3c4456);position:relative"><span style="position:absolute;top:14px;left:16px;font-size:11px;font-weight:600;color:#fff;background:rgba(219,109,35,.92);border-radius:4px;padding:4px 9px">行业资讯</span></div><div style="padding:24px"><div style="font-family:Saira,sans-serif;font-size:13px;color:#8a929e">2025 · 09 · 22</div><h3 style="font-size:18px;font-weight:700;color:#142036;margin:8px 0 10px;line-height:1.45">TOPCon / HJT 提效驱动银浆材料持续升级</h3><p style="font-size:14px;color:#566073;line-height:1.7">电池技术迭代对银粉形貌与粒径提出更高要求。</p></div></article>
-      <article class="news-card" data-cat="company" style="background:#fff;border:1px solid #e6ecf4;border-radius:12px;overflow:hidden;transition:.3s;cursor:pointer" style-hover="transform:translateY(-5px);box-shadow:0 22px 44px rgba(20,30,55,.12)"><div style="height:180px;background:linear-gradient(140deg,#3a527e,#27395c);position:relative"><span style="position:absolute;top:14px;left:16px;font-size:11px;font-weight:600;color:#fff;background:rgba(219,109,35,.92);border-radius:4px;padding:4px 9px">公司动态</span></div><div style="padding:24px"><div style="font-family:Saira,sans-serif;font-size:13px;color:#8a929e">2025 · 07 · 30</div><h3 style="font-size:18px;font-weight:700;color:#142036;margin:8px 0 10px;line-height:1.45">银瑞累计专利突破 60 项</h3><p style="font-size:14px;color:#566073;line-height:1.7">覆盖粉体合成、包覆与形貌控制等核心环节。</p></div></article>
-      <article class="news-card" data-cat="product" style="background:#fff;border:1px solid #e6ecf4;border-radius:12px;overflow:hidden;transition:.3s;cursor:pointer" style-hover="transform:translateY(-5px);box-shadow:0 22px 44px rgba(20,30,55,.12)"><div style="height:180px;background:linear-gradient(140deg,#cf7d3f,#9c5320);position:relative"><span style="position:absolute;top:14px;left:16px;font-size:11px;font-weight:600;color:#fff;background:rgba(219,109,35,.92);border-radius:4px;padding:4px 9px">产品发布</span></div><div style="padding:24px"><div style="font-family:Saira,sans-serif;font-size:13px;color:#8a929e">2025 · 05 · 18</div><h3 style="font-size:18px;font-weight:700;color:#142036;margin:8px 0 10px;line-height:1.45">银包气凝胶粉新品发布,进一步降低银耗</h3><p style="font-size:14px;color:#566073;line-height:1.7">轻质载体银包覆技术助力少银化材料体系完善。</p></div></article>
-      <article class="news-card" data-cat="industry" style="background:#fff;border:1px solid #e6ecf4;border-radius:12px;overflow:hidden;transition:.3s;cursor:pointer" style-hover="transform:translateY(-5px);box-shadow:0 22px 44px rgba(20,30,55,.12)"><div style="height:180px;background:linear-gradient(140deg,#5d687c,#3c4456);position:relative"><span style="position:absolute;top:14px;left:16px;font-size:11px;font-weight:600;color:#fff;background:rgba(219,109,35,.92);border-radius:4px;padding:4px 9px">行业资讯</span></div><div style="padding:24px"><div style="font-family:Saira,sans-serif;font-size:13px;color:#8a929e">2025 · 03 · 09</div><h3 style="font-size:18px;font-weight:700;color:#142036;margin:8px 0 10px;line-height:1.45">光伏降本驱动少银 / 无银金属化路线提速</h3><p style="font-size:14px;color:#566073;line-height:1.7">银包铜、铜浆等方案成为行业关注焦点。</p></div></article>
-    </div>
-
-    <div style="display:flex;justify-content:center;align-items:center;gap:8px;margin-top:50px">
-      <span style="font-size:14px;color:#9aa6ba;border:1px solid #e1e6ef;border-radius:6px;padding:8px 14px;cursor:not-allowed">←</span>
-      <span style="font-size:14px;font-weight:600;color:#fff;background:#db6d23;border-radius:6px;padding:8px 15px;cursor:pointer">1</span>
-      <span style="font-size:14px;color:#2a3650;border:1px solid #e1e6ef;border-radius:6px;padding:8px 15px;cursor:pointer" style-hover="border-color:#db6d23;color:#db6d23">2</span>
-      <span style="font-size:14px;color:#2a3650;border:1px solid #e1e6ef;border-radius:6px;padding:8px 15px;cursor:pointer" style-hover="border-color:#db6d23;color:#db6d23">3</span>
-      <span style="font-size:14px;color:#2a3650;border:1px solid #e1e6ef;border-radius:6px;padding:8px 14px;cursor:pointer" style-hover="border-color:#db6d23;color:#db6d23">→</span>
-    </div>
-    <div style="text-align:center;margin-top:24px;font-size:12.5px;color:#9aa6ba">* 文章由甲方在后台自行发布、维护</div>
-  </div>
-</section>
-
-<!-- FOOTER -->
-<footer style="background:#16233f;color:#8a93a6;padding:54px 32px 34px">
-  <div style="max-width:1280px;margin:0 auto">
-    <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:40px;padding-bottom:30px;border-bottom:1px solid rgba(255,255,255,.08)">
-      <div style="max-width:330px">
-        <img src="assets/logo.png" alt="银瑞科技 INREAL" style="height:54px;display:block;background:#fff;padding:6px 8px;border-radius:6px;margin-bottom:14px">
-        <p style="font-size:13.5px;line-height:1.8">苏州银瑞光电材料科技有限公司——专注光伏与电子用高性能金属粉体材料。</p>
-        <p style="font-size:13px;line-height:1.8;margin-top:10px;color:#6f7a8e">地址：江苏省苏州市苏州工业园区</p>
-      </div>
-      <div style="display:flex;gap:56px;flex-wrap:wrap">
-        <div style="display:flex;flex-direction:column;gap:10px">
-          <span style="color:#fff;font-weight:700;font-size:14px;margin-bottom:4px">导航</span>
-          <a href="home.dc.html" style="color:#8a93a6;text-decoration:none;font-size:13.5px" style-hover="color:#fff">首页</a>
-          <a href="about.dc.html" style="color:#8a93a6;text-decoration:none;font-size:13.5px" style-hover="color:#fff">关于我们</a>
-          <a href="products.dc.html" style="color:#8a93a6;text-decoration:none;font-size:13.5px" style-hover="color:#fff">产品中心</a>
-          <a href="news.dc.html" style="color:#8a93a6;text-decoration:none;font-size:13.5px" style-hover="color:#fff">新闻中心</a>
-          <a href="contact.dc.html" style="color:#8a93a6;text-decoration:none;font-size:13.5px" style-hover="color:#fff">联系我们</a>
+          </a>
+          <nav style="display:flex;align-items:center;gap:34px">
+            <a href="home.dc.html"
+              style="font-size:14px;font-weight:500;color:#2a3650;text-decoration:none;transition:color .2s"
+              style-hover="color:#db6d23">首页</a>
+            <a href="about.dc.html"
+              style="font-size:14px;font-weight:500;color:#2a3650;text-decoration:none;transition:color .2s"
+              style-hover="color:#db6d23">关于我们</a>
+            <a href="products.dc.html"
+              style="font-size:14px;font-weight:500;color:#2a3650;text-decoration:none;transition:color .2s"
+              style-hover="color:#db6d23">产品中心</a>
+            <a href="news.dc.html" style="font-size:14px;font-weight:600;color:#db6d23;text-decoration:none">新闻中心</a>
+            <a href="contact.dc.html"
+              style="font-size:14px;font-weight:500;color:#2a3650;text-decoration:none;transition:color .2s"
+              style-hover="color:#db6d23">联系我们</a>
+          </nav>
+          <a href="contact.dc.html"
+            style="font-size:14px;font-weight:600;color:#fff;background:#db6d23;text-decoration:none;padding:9px 18px;border-radius:4px;white-space:nowrap;transition:.2s;box-shadow:0 6px 16px rgba(219,109,35,.22)"
+            style-hover="background:#bd5a18">在线询盘</a>
         </div>
-        <div style="display:flex;flex-direction:column;gap:10px">
-          <span style="color:#fff;font-weight:700;font-size:14px;margin-bottom:4px">产品系列</span>
-          <a href="products.dc.html" style="color:#8a93a6;text-decoration:none;font-size:13.5px" style-hover="color:#fff">纯银系列</a>
-          <a href="products.dc.html" style="color:#8a93a6;text-decoration:none;font-size:13.5px" style-hover="color:#fff">少银系列</a>
-          <a href="products.dc.html" style="color:#8a93a6;text-decoration:none;font-size:13.5px" style-hover="color:#fff">无银系列</a>
-        </div>
-        <div style="display:flex;flex-direction:column;gap:10px">
-          <span style="color:#fff;font-weight:700;font-size:14px;margin-bottom:4px">联系方式</span>
-          <span style="font-size:13.5px;font-family:Saira,sans-serif">+86 0512-0000 0000</span>
-          <span style="font-size:13.5px;font-family:Saira,sans-serif">info@inreal.com.cn</span>
-        </div>
-      </div>
-    </div>
-    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px;padding-top:24px;font-size:12.5px;color:#5f6a7e">
-      <span>© 2026 苏州银瑞光电材料科技有限公司 版权所有</span>
-      <span>苏ICP备 0000000号(占位)</span>
-    </div>
-  </div>
-</footer>
+      </header>
 
-</div>
-</x-dc>
-<script type="text/x-dc" data-dc-script>
+      <!-- PAGE HERO -->
+      <section
+        style="position:relative;padding:96px 32px 60px;background:linear-gradient(118deg,#d6e4f4 0%,#eef3fa 55%,#f6ecdf 100%);overflow:hidden">
+        <div
+          style="position:absolute;inset:0;background-image:linear-gradient(rgba(31,58,99,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(31,58,99,.05) 1px,transparent 1px);background-size:54px 54px;mask-image:radial-gradient(700px 400px at 80% 30%,#000,transparent 78%)">
+        </div>
+        <div
+          style="position:absolute;top:-80px;right:-40px;width:420px;height:420px;background:radial-gradient(circle,rgba(219,109,35,.14),transparent 65%);filter:blur(8px)">
+        </div>
+        <div style="position:relative;max-width:1280px;margin:0 auto">
+          <div style="font-size:13px;color:#7d8aa0;margin-bottom:16px"><a href="home.dc.html"
+              style="color:#7d8aa0;text-decoration:none">首页</a> &nbsp;/&nbsp; <span style="color:#db6d23">新闻中心</span>
+          </div>
+          <div style="font-family:Saira,sans-serif;font-size:13px;letter-spacing:4px;color:#db6d23;margin-bottom:10px">
+            NEWS</div>
+          <h1 style="font-size:48px;font-weight:900;color:#142036;letter-spacing:-.5px">新闻中心</h1>
+          <p style="font-size:17px;color:#46546c;margin-top:14px;max-width:640px;line-height:1.7">
+            公司动态、行业资讯与产品发布,实时掌握银瑞最新进展。</p>
+        </div>
+      </section>
+
+      <!-- FEATURED -->
+      <section style="padding:60px 32px 30px;background:#fff">
+        <div style="max-width:1280px;margin:0 auto">
+          <a href="#"
+            style="text-decoration:none;display:grid;grid-template-columns:1.15fr 1fr;gap:0;border:1px solid #e6ecf4;border-radius:16px;overflow:hidden;box-shadow:0 2px 12px rgba(20,30,55,.05);transition:.3s"
+            style-hover="box-shadow:0 24px 50px rgba(31,53,87,.14)">
+            <div style="position:relative;min-height:300px;background:linear-gradient(140deg,#3a527e,#1f3a63)">
+              <div
+                style="position:absolute;top:18px;left:20px;font-size:12px;font-weight:600;color:#fff;background:#db6d23;border-radius:4px;padding:5px 12px">
+                置顶</div>
+              <div
+                style="position:absolute;bottom:18px;left:20px;font-family:Saira,sans-serif;font-size:11px;letter-spacing:1.5px;color:rgba(255,255,255,.55)">
+                COVER PLACEHOLDER</div>
+            </div>
+            <div style="padding:42px 40px;display:flex;flex-direction:column;justify-content:center">
+              <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px"><span
+                  style="font-size:12px;font-weight:600;color:#db6d23;background:#fbf1e8;border-radius:4px;padding:4px 10px">公司动态</span><span
+                  style="font-family:Saira,sans-serif;font-size:13px;color:#8a929e">2026 · 03 · 18</span></div>
+              <h2 style="font-size:26px;font-weight:900;color:#142036;line-height:1.4;margin-bottom:14px">
+                银瑞将于光伏展会展出低银化粉体新品</h2>
+              <p style="font-size:15px;color:#566073;line-height:1.8;margin-bottom:22px">
+                球形银包铜、银包气凝胶等降本材料集中亮相,助力光伏电池在保持高效的同时持续降本增效。</p>
+              <span style="font-size:14px;font-weight:600;color:#db6d23">阅读全文 →</span>
+            </div>
+          </a>
+        </div>
+      </section>
+
+      <!-- LIST + TABS -->
+      <section style="padding:30px 32px 90px;background:#fff">
+        <div style="max-width:1280px;margin:0 auto">
+          <div
+            style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:34px;border-bottom:1px solid #eaeef4;padding-bottom:20px">
+            <button class="news-tab" data-cat="all"
+              style="font-size:14px;font-weight:600;color:#fff;background:#db6d23;border:1px solid #db6d23;border-radius:30px;padding:8px 20px;cursor:pointer;transition:.2s">全部</button>
+            <button class="news-tab" data-cat="company"
+              style="font-size:14px;font-weight:500;color:#2a3650;background:#fff;border:1px solid #d6dbe4;border-radius:30px;padding:8px 20px;cursor:pointer;transition:.2s"
+              style-hover="border-color:#db6d23;color:#db6d23">公司动态</button>
+            <button class="news-tab" data-cat="industry"
+              style="font-size:14px;font-weight:500;color:#2a3650;background:#fff;border:1px solid #d6dbe4;border-radius:30px;padding:8px 20px;cursor:pointer;transition:.2s"
+              style-hover="border-color:#db6d23;color:#db6d23">行业资讯</button>
+            <button class="news-tab" data-cat="product"
+              style="font-size:14px;font-weight:500;color:#2a3650;background:#fff;border:1px solid #d6dbe4;border-radius:30px;padding:8px 20px;cursor:pointer;transition:.2s"
+              style-hover="border-color:#db6d23;color:#db6d23">产品发布</button>
+          </div>
+
+          <div id="news-grid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:26px">
+            <article class="news-card" data-cat="company"
+              style="background:#fff;border:1px solid #e6ecf4;border-radius:12px;overflow:hidden;transition:.3s;cursor:pointer"
+              style-hover="transform:translateY(-5px);box-shadow:0 22px 44px rgba(20,30,55,.12)">
+              <div style="height:180px;background:linear-gradient(140deg,#3a527e,#27395c);position:relative"><span
+                  style="position:absolute;top:14px;left:16px;font-size:11px;font-weight:600;color:#fff;background:rgba(219,109,35,.92);border-radius:4px;padding:4px 9px">公司动态</span>
+              </div>
+              <div style="padding:24px">
+                <div style="font-family:Saira,sans-serif;font-size:13px;color:#8a929e">2026 · 01 · 12</div>
+                <h3 style="font-size:18px;font-weight:700;color:#142036;margin:8px 0 10px;line-height:1.45">
+                  参与制定《太阳能电池正极用银粉》团体标准</h3>
+                <p style="font-size:14px;color:#566073;line-height:1.7">以标准化推动行业品质基准建立,提升国产银粉竞争力。</p>
+              </div>
+            </article>
+            <article class="news-card" data-cat="product"
+              style="background:#fff;border:1px solid #e6ecf4;border-radius:12px;overflow:hidden;transition:.3s;cursor:pointer"
+              style-hover="transform:translateY(-5px);box-shadow:0 22px 44px rgba(20,30,55,.12)">
+              <div style="height:180px;background:linear-gradient(140deg,#cf7d3f,#9c5320);position:relative"><span
+                  style="position:absolute;top:14px;left:16px;font-size:11px;font-weight:600;color:#fff;background:rgba(219,109,35,.92);border-radius:4px;padding:4px 9px">产品发布</span>
+              </div>
+              <div style="padding:24px">
+                <div style="font-family:Saira,sans-serif;font-size:13px;color:#8a929e">2025 · 11 · 05</div>
+                <h3 style="font-size:18px;font-weight:700;color:#142036;margin:8px 0 10px;line-height:1.45">纳米镍粉切入 MLCC
+                  内电极供应链</h3>
+                <p style="font-size:14px;color:#566073;line-height:1.7">支撑电子元件关键材料国产替代,扩展无银系列版图。</p>
+              </div>
+            </article>
+            <article class="news-card" data-cat="industry"
+              style="background:#fff;border:1px solid #e6ecf4;border-radius:12px;overflow:hidden;transition:.3s;cursor:pointer"
+              style-hover="transform:translateY(-5px);box-shadow:0 22px 44px rgba(20,30,55,.12)">
+              <div style="height:180px;background:linear-gradient(140deg,#5d687c,#3c4456);position:relative"><span
+                  style="position:absolute;top:14px;left:16px;font-size:11px;font-weight:600;color:#fff;background:rgba(219,109,35,.92);border-radius:4px;padding:4px 9px">行业资讯</span>
+              </div>
+              <div style="padding:24px">
+                <div style="font-family:Saira,sans-serif;font-size:13px;color:#8a929e">2025 · 09 · 22</div>
+                <h3 style="font-size:18px;font-weight:700;color:#142036;margin:8px 0 10px;line-height:1.45">TOPCon / HJT
+                  提效驱动银浆材料持续升级</h3>
+                <p style="font-size:14px;color:#566073;line-height:1.7">电池技术迭代对银粉形貌与粒径提出更高要求。</p>
+              </div>
+            </article>
+            <article class="news-card" data-cat="company"
+              style="background:#fff;border:1px solid #e6ecf4;border-radius:12px;overflow:hidden;transition:.3s;cursor:pointer"
+              style-hover="transform:translateY(-5px);box-shadow:0 22px 44px rgba(20,30,55,.12)">
+              <div style="height:180px;background:linear-gradient(140deg,#3a527e,#27395c);position:relative"><span
+                  style="position:absolute;top:14px;left:16px;font-size:11px;font-weight:600;color:#fff;background:rgba(219,109,35,.92);border-radius:4px;padding:4px 9px">公司动态</span>
+              </div>
+              <div style="padding:24px">
+                <div style="font-family:Saira,sans-serif;font-size:13px;color:#8a929e">2025 · 07 · 30</div>
+                <h3 style="font-size:18px;font-weight:700;color:#142036;margin:8px 0 10px;line-height:1.45">银瑞累计专利突破 60
+                  项</h3>
+                <p style="font-size:14px;color:#566073;line-height:1.7">覆盖粉体合成、包覆与形貌控制等核心环节。</p>
+              </div>
+            </article>
+            <article class="news-card" data-cat="product"
+              style="background:#fff;border:1px solid #e6ecf4;border-radius:12px;overflow:hidden;transition:.3s;cursor:pointer"
+              style-hover="transform:translateY(-5px);box-shadow:0 22px 44px rgba(20,30,55,.12)">
+              <div style="height:180px;background:linear-gradient(140deg,#cf7d3f,#9c5320);position:relative"><span
+                  style="position:absolute;top:14px;left:16px;font-size:11px;font-weight:600;color:#fff;background:rgba(219,109,35,.92);border-radius:4px;padding:4px 9px">产品发布</span>
+              </div>
+              <div style="padding:24px">
+                <div style="font-family:Saira,sans-serif;font-size:13px;color:#8a929e">2025 · 05 · 18</div>
+                <h3 style="font-size:18px;font-weight:700;color:#142036;margin:8px 0 10px;line-height:1.45">
+                  银包气凝胶粉新品发布,进一步降低银耗</h3>
+                <p style="font-size:14px;color:#566073;line-height:1.7">轻质载体银包覆技术助力少银化材料体系完善。</p>
+              </div>
+            </article>
+            <article class="news-card" data-cat="industry"
+              style="background:#fff;border:1px solid #e6ecf4;border-radius:12px;overflow:hidden;transition:.3s;cursor:pointer"
+              style-hover="transform:translateY(-5px);box-shadow:0 22px 44px rgba(20,30,55,.12)">
+              <div style="height:180px;background:linear-gradient(140deg,#5d687c,#3c4456);position:relative"><span
+                  style="position:absolute;top:14px;left:16px;font-size:11px;font-weight:600;color:#fff;background:rgba(219,109,35,.92);border-radius:4px;padding:4px 9px">行业资讯</span>
+              </div>
+              <div style="padding:24px">
+                <div style="font-family:Saira,sans-serif;font-size:13px;color:#8a929e">2025 · 03 · 09</div>
+                <h3 style="font-size:18px;font-weight:700;color:#142036;margin:8px 0 10px;line-height:1.45">光伏降本驱动少银 /
+                  无银金属化路线提速</h3>
+                <p style="font-size:14px;color:#566073;line-height:1.7">银包铜、铜浆等方案成为行业关注焦点。</p>
+              </div>
+            </article>
+          </div>
+
+          <div style="display:flex;justify-content:center;align-items:center;gap:8px;margin-top:50px">
+            <span
+              style="font-size:14px;color:#9aa6ba;border:1px solid #e1e6ef;border-radius:6px;padding:8px 14px;cursor:not-allowed">←</span>
+            <span
+              style="font-size:14px;font-weight:600;color:#fff;background:#db6d23;border-radius:6px;padding:8px 15px;cursor:pointer">1</span>
+            <span
+              style="font-size:14px;color:#2a3650;border:1px solid #e1e6ef;border-radius:6px;padding:8px 15px;cursor:pointer"
+              style-hover="border-color:#db6d23;color:#db6d23">2</span>
+            <span
+              style="font-size:14px;color:#2a3650;border:1px solid #e1e6ef;border-radius:6px;padding:8px 15px;cursor:pointer"
+              style-hover="border-color:#db6d23;color:#db6d23">3</span>
+            <span
+              style="font-size:14px;color:#2a3650;border:1px solid #e1e6ef;border-radius:6px;padding:8px 14px;cursor:pointer"
+              style-hover="border-color:#db6d23;color:#db6d23">→</span>
+          </div>
+          <div style="text-align:center;margin-top:24px;font-size:12.5px;color:#9aa6ba">* 文章由甲方在后台自行发布、维护</div>
+        </div>
+      </section>
+
+      <!-- FOOTER -->
+      <footer style="background:#16233f;color:#8a93a6;padding:54px 32px 34px">
+        <div style="max-width:1280px;margin:0 auto">
+          <div
+            style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:40px;padding-bottom:30px;border-bottom:1px solid rgba(255,255,255,.08)">
+            <div style="max-width:330px">
+              <img src="http://ddp.life/wp-content/uploads/2026/06/logo.png" alt="银瑞科技 INREAL"
+                style="height:54px;display:block;background:#fff;padding:6px 8px;border-radius:6px;margin-bottom:14px">
+              <p style="font-size:13.5px;line-height:1.8">苏州银瑞光电材料科技有限公司——专注光伏与电子用高性能金属粉体材料。</p>
+              <p style="font-size:13px;line-height:1.8;margin-top:10px;color:#6f7a8e">地址：江苏省苏州市苏州工业园区</p>
+            </div>
+            <div style="display:flex;gap:56px;flex-wrap:wrap">
+              <div style="display:flex;flex-direction:column;gap:10px">
+                <span style="color:#fff;font-weight:700;font-size:14px;margin-bottom:4px">导航</span>
+                <a href="home.dc.html" style="color:#8a93a6;text-decoration:none;font-size:13.5px"
+                  style-hover="color:#fff">首页</a>
+                <a href="about.dc.html" style="color:#8a93a6;text-decoration:none;font-size:13.5px"
+                  style-hover="color:#fff">关于我们</a>
+                <a href="products.dc.html" style="color:#8a93a6;text-decoration:none;font-size:13.5px"
+                  style-hover="color:#fff">产品中心</a>
+                <a href="news.dc.html" style="color:#8a93a6;text-decoration:none;font-size:13.5px"
+                  style-hover="color:#fff">新闻中心</a>
+                <a href="contact.dc.html" style="color:#8a93a6;text-decoration:none;font-size:13.5px"
+                  style-hover="color:#fff">联系我们</a>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:10px">
+                <span style="color:#fff;font-weight:700;font-size:14px;margin-bottom:4px">产品系列</span>
+                <a href="products.dc.html" style="color:#8a93a6;text-decoration:none;font-size:13.5px"
+                  style-hover="color:#fff">纯银系列</a>
+                <a href="products.dc.html" style="color:#8a93a6;text-decoration:none;font-size:13.5px"
+                  style-hover="color:#fff">少银系列</a>
+                <a href="products.dc.html" style="color:#8a93a6;text-decoration:none;font-size:13.5px"
+                  style-hover="color:#fff">无银系列</a>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:10px">
+                <span style="color:#fff;font-weight:700;font-size:14px;margin-bottom:4px">联系方式</span>
+                <span style="font-size:13.5px;font-family:Saira,sans-serif">+86 0512-0000 0000</span>
+                <span style="font-size:13.5px;font-family:Saira,sans-serif">info@inreal.com.cn</span>
+              </div>
+            </div>
+          </div>
+          <div
+            style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px;padding-top:24px;font-size:12.5px;color:#5f6a7e">
+            <span>© 2026 苏州银瑞光电材料科技有限公司 版权所有</span>
+            <span>苏ICP备 0000000号(占位)</span>
+          </div>
+        </div>
+      </footer>
+
+    </div>
+  </x-dc>
+  <script type="text/x-dc" data-dc-script>
 class Component extends DCLogic {
   componentDidMount(){
     const root = document.getElementById('page');
@@ -184,4 +394,5 @@ class Component extends DCLogic {
 }
 </script>
 </body>
+
 </html>
