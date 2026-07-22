@@ -1,0 +1,17 @@
+{
+  "name": "dabang-local-image-wasm",
+  "type": "module",
+  "description": "Local image resizing and WebP encoding core for Dabang Local Image",
+  "version": "0.1.0",
+  "license": "MIT",
+  "files": [
+    "dabang_local_image_wasm_bg.wasm",
+    "dabang_local_image_wasm.js",
+    "dabang_local_image_wasm.d.ts"
+  ],
+  "main": "dabang_local_image_wasm.js",
+  "types": "dabang_local_image_wasm.d.ts",
+  "sideEffects": [
+    "./snippets/*"
+  ]
+}

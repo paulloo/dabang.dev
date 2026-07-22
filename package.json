@@ -11,6 +11,7 @@
     "apps/*",
     "db",
     "packages/*",
+    "plugins/*",
     "scripts"
   ],
   "scripts": {

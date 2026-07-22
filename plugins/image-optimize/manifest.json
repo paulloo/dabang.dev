@@ -1,0 +1,21 @@
+{
+  "id": "dev.dabang.image.optimize",
+  "name": "Image Optimize",
+  "version": "0.1.0",
+  "description": "Resize and re-encode JPG/PNG/BMP/WebP/GIF/TIFF/ICO images to WebP entirely in the browser, single or batch, with ZIP export.",
+  "entry": "./src/ImageOptimizePlugin.tsx",
+  "wasm": "./src/wasm/pkg/dabang_local_image_wasm_bg.wasm",
+  "permissions": ["file:read"],
+  "network": false,
+  "inputs": [
+    "image/jpeg",
+    "image/png",
+    "image/bmp",
+    "image/webp",
+    "image/gif",
+    "image/tiff",
+    "image/x-icon"
+  ],
+  "outputs": ["image/webp", "application/zip"],
+  "capabilities": ["batch", "offline"]
+}
