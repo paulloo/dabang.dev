@@ -197,6 +197,24 @@
         "typescript": "~6.0.2",
       },
     },
+    "packages/plugin-sdk": {
+      "name": "@repo/plugin-sdk",
+      "version": "0.0.0",
+      "dependencies": {
+        "zod": "^4.3.4",
+      },
+      "devDependencies": {
+        "@repo/typescript-config": "workspace:*",
+        "@types/react": "^19.2.7",
+        "happy-dom": "^20.0.11",
+        "react": "^19.2.3",
+        "typescript": "~6.0.2",
+        "vitest": "~4.0.16",
+      },
+      "peerDependencies": {
+        "react": ">=19.2.3",
+      },
+    },
     "packages/typescript-config": {
       "name": "@repo/typescript-config",
       "version": "0.0.0",
@@ -808,6 +826,8 @@
     "@repo/db": ["@repo/db@workspace:db"],
 
     "@repo/email": ["@repo/email@workspace:apps/email"],
+
+    "@repo/plugin-sdk": ["@repo/plugin-sdk@workspace:packages/plugin-sdk"],
 
     "@repo/scripts": ["@repo/scripts@workspace:scripts"],
 

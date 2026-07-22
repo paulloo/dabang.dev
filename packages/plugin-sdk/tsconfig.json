@@ -1,0 +1,12 @@
+{
+  "extends": "../typescript-config/react.jsonc",
+  "compilerOptions": {
+    "composite": true,
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "outDir": "./dist",
+    "rootDir": "./"
+  },
+  "include": ["**/*.ts", "**/*.tsx"],
+  "exclude": ["**/node_modules/**/*", "dist"]
+}
