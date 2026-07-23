@@ -20,6 +20,7 @@ jobs:
     name: ${{ inputs.name }}
     runs-on: ubuntu-latest
     permissions:
+      contents: read
       deployments: write
     environment:
       name: ${{ inputs.environment }}

@@ -81,6 +81,7 @@ jobs:
       url: https://staging.dabang.dev
     secrets: inherit
     permissions:
+      contents: read
       deployments: write
 
   deploy-prod:
@@ -94,4 +95,5 @@ jobs:
       url: https://dabang.dev
     secrets: inherit
     permissions:
+      contents: read
       deployments: write
