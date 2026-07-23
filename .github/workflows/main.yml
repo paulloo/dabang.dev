@@ -70,16 +70,6 @@ jobs:
       - run: terraform fmt -check -recursive infra/
       # - run: terraform validate infra/environments/preview/
 
-      # Build Docker image (only on main branch pushes or manual triggers)
-      - run: docker build --tag api:${{ github.sha }} -f ./apps/api/Dockerfile .
-      - run: docker save api:${{ github.sha }} | gzip > api-image.tar.gz
-
-      # Upload build artifacts
-      - uses: actions/upload-artifact@v6
-        with:
-          name: "build"
-          path: "apps/web/dist\napps/app/dist\napps/api/dist\napi-image.tar.gz\n"
-
   deploy-preview:
     name: "Deploy"
     needs: [build]
