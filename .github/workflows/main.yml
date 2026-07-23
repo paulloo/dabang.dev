@@ -70,20 +70,6 @@ jobs:
       - run: terraform fmt -check -recursive infra/
       # - run: terraform validate infra/environments/preview/
 
-  deploy-preview:
-    name: "Deploy"
-    needs: [build]
-    if: github.event_name == 'pull_request'
-    uses: ./.github/workflows/deploy.yml
-    with:
-      name: Preview
-      environment: preview
-      url: https://{codename}.example.com
-    secrets: inherit
-    permissions:
-      deployments: write
-      pull-requests: read
-
   deploy-staging:
     name: "Deploy"
     needs: [build]
@@ -92,11 +78,10 @@ jobs:
     with:
       name: Staging
       environment: staging
-      url: https://staging.example.com
+      url: https://staging.dabang.dev
     secrets: inherit
     permissions:
       deployments: write
-      pull-requests: read
 
   deploy-prod:
     name: "Deploy"
@@ -106,8 +91,7 @@ jobs:
     with:
       name: Production
       environment: production
-      url: https://example.com
+      url: https://dabang.dev
     secrets: inherit
     permissions:
       deployments: write
-      pull-requests: read
