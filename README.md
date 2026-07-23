@@ -78,9 +78,13 @@ This starter kit uses a thoughtfully organized monorepo structure that promotes 
 - [`apps/web/`](./apps/web) — Astro marketing website for static site generation
 - [`apps/api/`](./apps/api) — tRPC API server powered by Hono framework for Cloudflare Workers
 - [`apps/email/`](./apps/email) — React Email templates for authentication and transactional emails
+- [`apps/studio/`](./apps/studio) — Dabang Local Studio: no-auth SPA hosting local-first, browser-only plugins
 - [`packages/core/`](./packages/core) — Shared TypeScript types and utilities
 - [`packages/ui/`](./packages/ui) — Shared UI components with shadcn/ui management utilities
 - [`packages/ws-protocol/`](./packages/ws-protocol) — WebSocket protocol template with type-safe messaging
+- [`packages/plugin-sdk/`](./packages/plugin-sdk) — Manifest schema and Worker protocol contract for Dabang Local Studio plugins
+- [`plugins/image-optimize/`](./plugins/image-optimize) — Rust/Wasm image resize + WebP plugin (Worker-isolated)
+- [`plugins/ai-chat/`](./plugins/ai-chat) — WebGPU/WebLLM local chat plugin
 - [`db/`](./db) — Database schemas, migrations, and seed data
 - [`docs/`](./docs) — VitePress documentation site
 - [`infra/`](./infra) — Terraform infrastructure configurations for multi-environment deployment
