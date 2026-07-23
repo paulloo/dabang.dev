@@ -1,0 +1,16 @@
+{
+  "extends": "../../packages/typescript-config/react.jsonc",
+  "compilerOptions": {
+    "composite": true,
+    "noEmit": true,
+    "tsBuildInfoFile": "../../.cache/tsconfig/plugin-ai-chat.tsbuildinfo",
+    "types": ["vite/client", "@webgpu/types"],
+    "paths": {
+      "@repo/plugin-sdk": ["../../packages/plugin-sdk"],
+      "@repo/plugin-sdk/*": ["../../packages/plugin-sdk/*"]
+    }
+  },
+  "include": ["**/*.ts", "**/*.tsx", "manifest.json"],
+  "exclude": ["**/node_modules/**/*", "dist"],
+  "references": [{ "path": "../../packages/plugin-sdk" }]
+}

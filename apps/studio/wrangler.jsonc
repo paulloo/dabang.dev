@@ -1,0 +1,17 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+
+  // [METADATA]
+  "name": "dabang-dev-studio",
+  "compatibility_date": "2025-08-15",
+  "compatibility_flags": [],
+  "workers_dev": false,
+
+  // [ASSETS]
+  // Serves the built SPA. studio.dabang.dev is a standalone subdomain,
+  // distinct from apps/app's app.dabang.dev.
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application"
+  }
+}

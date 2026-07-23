@@ -4,11 +4,15 @@
     { "path": "./apps/app" },
     { "path": "./apps/api" },
     { "path": "./apps/email" },
+    { "path": "./apps/studio" },
     { "path": "./apps/web" },
     { "path": "./db" },
     { "path": "./packages/core" },
+    { "path": "./packages/plugin-sdk" },
     { "path": "./packages/ui" },
     { "path": "./packages/ws-protocol" },
+    { "path": "./plugins/ai-chat" },
+    { "path": "./plugins/image-optimize" },
     { "path": "./scripts" }
   ]
 }

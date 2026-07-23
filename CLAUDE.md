@@ -8,8 +8,12 @@ Full-stack React application template optimized for Cloudflare Workers deploymen
 - `apps/app/` - Main application SPA
 - `apps/api/` - tRPC API server
 - `apps/email/` - React Email templates for authentication emails
+- `apps/studio/` - Dabang Local Studio: no-auth SPA hosting local-first, browser-only plugins (see `specs/004-dabang-local-studio/`)
 - `packages/core/` - Shared core utilities and WebSocket functionality
 - `packages/ui/` - Shared UI components and shadcn/ui management scripts
+- `packages/plugin-sdk/` - Manifest schema and Worker protocol contract for Dabang Local Studio plugins
+- `plugins/image-optimize/` - Rust/Wasm image resize + WebP plugin (Worker-isolated)
+- `plugins/ai-chat/` - WebGPU/WebLLM local chat plugin
 - `db/` - Drizzle ORM schemas and migrations
 - `infra/` - Terraform infrastructure configuration
 - `docs/` - VitePress documentation site
@@ -32,11 +36,13 @@ bun dev                        # Start web app dev server
 bun web:dev                    # Start web app (shortcut)
 bun api:dev                    # Start API server (shortcut)
 bun app:dev                    # Start main app (shortcut)
+bun studio:dev                 # Start Dabang Local Studio dev server
 
 # Building
 bun build                      # Build all apps
 bun web:build                  # Build web app (shortcut)
 bun app:build                  # Build main app (shortcut)
+bun studio:build                # Build Dabang Local Studio
 bun --filter @repo/api build   # Build API types
 
 # Testing

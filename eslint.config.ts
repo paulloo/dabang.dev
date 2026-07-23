@@ -60,8 +60,10 @@ export default defineConfig(
     files: [
       "apps/app/**/*.{ts,tsx}",
       "apps/email/**/*.tsx",
+      "apps/studio/**/*.{ts,tsx}",
       "apps/web/**/*.{ts,tsx}",
       "packages/ui/**/*.tsx",
+      "plugins/**/*.{ts,tsx}",
     ],
     rules: {
       ...react.configs["recommended-typescript"].rules,

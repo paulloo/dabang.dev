@@ -1,0 +1,24 @@
+{
+  "extends": "../../packages/typescript-config/react.jsonc",
+  "compilerOptions": {
+    "noEmit": true,
+    "tsBuildInfoFile": "../../.cache/tsconfig/studio.tsbuildinfo",
+    "paths": {
+      "@/*": ["./*"],
+      "@repo/plugin-ai-chat": ["../../plugins/ai-chat"],
+      "@repo/plugin-ai-chat/*": ["../../plugins/ai-chat/*"],
+      "@repo/plugin-image-optimize": ["../../plugins/image-optimize"],
+      "@repo/plugin-image-optimize/*": ["../../plugins/image-optimize/*"],
+      "@repo/plugin-sdk": ["../../packages/plugin-sdk"],
+      "@repo/plugin-sdk/*": ["../../packages/plugin-sdk/*"],
+      "@repo/ui": ["../../packages/ui"],
+      "@repo/ui/*": ["../../packages/ui/*"]
+    }
+  },
+  "include": ["**/*.ts", "**/*.tsx", "**/*.json", "./global.d.ts"],
+  "exclude": ["**/dist/**/*", "**/node_modules/**/*"],
+  "references": [
+    { "path": "../../packages/plugin-sdk" },
+    { "path": "../../packages/ui" }
+  ]
+}

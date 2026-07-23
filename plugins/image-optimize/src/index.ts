@@ -1,0 +1,1 @@
+export { ImageOptimizePlugin } from "./ImageOptimizePlugin";
