@@ -1,0 +1,12 @@
+{
+  "id": "dev.dabang.ai.chat",
+  "name": "AI Chat (Local)",
+  "version": "0.1.0",
+  "description": "Chat with a small language model entirely on-device via WebGPU. Requires a one-time model download; inference never leaves your browser.",
+  "entry": "./src/AiChatPlugin.tsx",
+  "permissions": [],
+  "network": "model-download-only",
+  "inputs": [],
+  "outputs": [],
+  "capabilities": ["chat", "streaming"]
+}
