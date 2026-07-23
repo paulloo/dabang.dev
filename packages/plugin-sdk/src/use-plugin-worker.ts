@@ -5,9 +5,18 @@ type ProgressHandler = (progress: number, message?: string) => void;
 
 export function usePluginWorker(createWorker: () => Worker) {
   const workerRef = useRef<Worker | null>(null);
+  const pendingRejectsRef = useRef(new Map<string, (reason: unknown) => void>());
 
   useEffect(() => {
+    const pendingRejects = pendingRejectsRef.current;
     return () => {
+      // Any caller still awaiting run() at unmount would otherwise hang forever:
+      // the worker is about to be terminated, so no "done"/"error" message will
+      // ever arrive to resolve/reject their promise. Reject them explicitly first.
+      for (const reject of pendingRejects.values()) {
+        reject(new Error("Worker terminated before request completed"));
+      }
+      pendingRejects.clear();
       workerRef.current?.terminate();
       workerRef.current = null;
     };
@@ -37,12 +46,14 @@ export function usePluginWorker(createWorker: () => Worker) {
           return;
         }
         worker.removeEventListener("message", handleMessage);
+        pendingRejectsRef.current.delete(requestId);
         if (message.status === "done") {
           resolve(message.result);
         } else {
           reject(new Error(message.message));
         }
       }
+      pendingRejectsRef.current.set(requestId, reject);
       worker.addEventListener("message", handleMessage);
       const request: PluginWorkerRequest<TPayload> = { requestId, type, payload };
       worker.postMessage(request);

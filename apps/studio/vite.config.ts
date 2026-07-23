@@ -36,7 +36,6 @@ export default defineProject({
   ],
 
   test: {
-    ...{ cache: { dir: "../../.cache/vitest" } },
     environment: "happy-dom",
   },
 });

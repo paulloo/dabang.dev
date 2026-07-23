@@ -127,10 +127,6 @@ export function ImageOptimizePlugin() {
     setItems((prev) =>
       prev.map((item) => (item.id === id ? { ...item, status: "processing", error: null } : item)),
     );
-    // Yield so React can paint the "processing" state before the synchronous,
-    // main-thread Wasm call briefly freezes the UI (Web Worker deferred to 0.2).
-    await paintDelay();
-
     const startedAt = performance.now();
     try {
       const fileBytes = await file.arrayBuffer();
@@ -523,12 +519,6 @@ function renderSubline(item: QueueItem) {
   }
   const dims = item.sourceDimensions ? `${item.sourceDimensions.width} × ${item.sourceDimensions.height} · ` : "";
   return `${dims}${formatBytes(item.file.size)}`;
-}
-
-function paintDelay(): Promise<void> {
-  return new Promise((resolve) => {
-    requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
-  });
 }
 
 function readImageDimensions(url: string): Promise<ImageDetails> {
