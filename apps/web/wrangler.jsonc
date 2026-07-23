@@ -24,7 +24,7 @@
   // [SERVICE BINDINGS]
   // Connect to other workers for dynamic routing.
   // NOTE: services is non-inheritable — must be specified per environment.
-  // Use naming convention: <worker>-<env> (e.g., example-app-staging)
+  // Use naming convention: <worker>-<env> (e.g., dabang-dev-app-staging)
   "services": [
     { "binding": "APP_SERVICE", "service": "dabang-dev-app" },
     { "binding": "API_SERVICE", "service": "dabang-dev-api" }
@@ -55,12 +55,12 @@
     // Command: bun wrangler deploy --env staging
     "staging": {
       "services": [
-        { "binding": "APP_SERVICE", "service": "example-app-staging" },
-        { "binding": "API_SERVICE", "service": "example-api-staging" }
+        { "binding": "APP_SERVICE", "service": "dabang-dev-app-staging" },
+        { "binding": "API_SERVICE", "service": "dabang-dev-api-staging" }
       ],
       "vars": {
         "ENVIRONMENT": "staging",
-        "API_ORIGIN": "http://localhost:8787"
+        "API_ORIGIN": "https://staging.dabang.dev/api"
       },
       // prettier-ignore
       "routes": [
@@ -77,7 +77,7 @@
       ],
       "vars": {
         "ENVIRONMENT": "preview",
-        "API_ORIGIN": "http://localhost:8787"
+        "API_ORIGIN": "https://preview.dabang.dev/api"
       },
       // prettier-ignore
       "routes": [
