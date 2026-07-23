@@ -15,6 +15,12 @@ variable "hostname" {
   default     = ""
 }
 
+variable "studio_hostname" {
+  type        = string
+  description = "Public hostname for the studio worker (e.g., studio.dabang.dev). Empty = studio not provisioned in this environment."
+  default     = ""
+}
+
 variable "project_slug" {
   type        = string
   description = "Short identifier for resource naming (e.g., myapp)"

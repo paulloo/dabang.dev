@@ -17,6 +17,11 @@ variable "hostname" {
   default = ""
 }
 
+variable "studio_hostname" {
+  type    = string
+  default = ""
+}
+
 variable "project_slug" {
   type = string
 }

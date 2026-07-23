@@ -4,6 +4,7 @@
 locals {
   worker_suffix     = var.environment == "prod" ? "" : "-${var.environment}"
   has_custom_domain = var.cloudflare_zone_id != "" && var.hostname != ""
+  has_studio        = var.cloudflare_zone_id != "" && var.studio_hostname != ""
 }
 
 # API Worker (tRPC, auth endpoints)
@@ -42,6 +43,19 @@ module "worker_web" {
   tags = [var.project_slug, var.environment]
 }
 
+# Studio Worker (standalone SPA, no auth/backend, its own subdomain)
+module "worker_studio" {
+  count  = local.has_studio ? 1 : 0
+  source = "../../modules/cloudflare/worker"
+
+  account_id            = var.cloudflare_account_id
+  name                  = "${var.project_slug}-studio${local.worker_suffix}"
+  observability_enabled = true
+  subdomain_enabled     = false
+
+  tags = [var.project_slug, var.environment, "studio"]
+}
+
 module "hyperdrive" {
   source = "../../modules/cloudflare/hyperdrive"
 
@@ -56,4 +70,13 @@ module "dns" {
 
   zone_id  = var.cloudflare_zone_id
   hostname = var.hostname
+}
+
+# Studio DNS — separate proxied record so studio.<domain> resolves for its route
+module "dns_studio" {
+  count  = local.has_studio ? 1 : 0
+  source = "../../modules/cloudflare/dns"
+
+  zone_id  = var.cloudflare_zone_id
+  hostname = var.studio_hostname
 }

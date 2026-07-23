@@ -14,6 +14,11 @@ output "worker_web_name" {
   description = "Web worker name for wrangler deploy"
 }
 
+output "worker_studio_name" {
+  value       = one(module.worker_studio[*].name)
+  description = "Studio worker name for wrangler deploy (null if not provisioned)"
+}
+
 # Hyperdrive ID for wrangler.jsonc
 output "hyperdrive_id" {
   value       = module.hyperdrive.id
