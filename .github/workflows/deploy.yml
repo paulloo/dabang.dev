@@ -1,4 +1,4 @@
-name: Deploy Preview (Reusable)
+name: Deploy (Reusable)
 
 on:
   workflow_call:
@@ -25,13 +25,37 @@ jobs:
     environment:
       name: ${{ inputs.environment }}
       url: ${{ steps.pr.outputs.formatted }}
+    env:
+      HUSKY: 0
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
       - uses: kriasoft/pr-codename@v1
         id: pr
         with:
           template: ${{ inputs.url }}
           token: ${{ github.token }}
-      # TODO: Add deployment steps
-      # - run: bun wrangler deploy --config apps/api/wrangler.jsonc --env=${{ inputs.environment }}
-      # - run: bun wrangler deploy --config apps/app/wrangler.jsonc --env=${{ inputs.environment }}
-      # - run: bun wrangler deploy --config apps/web/wrangler.jsonc --env=${{ inputs.environment }}
+
+      - uses: actions/checkout@v6
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - run: bun install
+
+      # Build (email templates first, then each deployable app)
+      - run: bun email:build
+      - run: bun --filter @repo/web build
+      - run: bun --filter @repo/api build
+      - run: bun --filter @repo/app build
+      - run: bun --filter @repo/studio build
+        if: ${{ inputs.environment == 'production' }}
+
+      # Deploy order: api + app first (web's service bindings target them), then web (ingress)
+      - run: bun wrangler deploy --config apps/api/wrangler.jsonc --env=${{ inputs.environment }}
+      - run: bun wrangler deploy --config apps/app/wrangler.jsonc --env=${{ inputs.environment }}
+      - run: bun wrangler deploy --config apps/web/wrangler.jsonc --env=${{ inputs.environment }}
+
+      # Studio: production only. Its wrangler.jsonc is flat (no env wrapper),
+      # so it has no --env flag and is never deployed for preview/staging.
+      - run: bun wrangler deploy --config apps/studio/wrangler.jsonc
+        if: ${{ inputs.environment == 'production' }}
