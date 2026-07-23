@@ -36,12 +36,12 @@ bun dev                        # Start web app dev server
 bun web:dev                    # Start web app (shortcut)
 bun api:dev                    # Start API server (shortcut)
 bun app:dev                    # Start main app (shortcut)
+bun studio:dev                 # Start Dabang Local Studio dev server
 
 # Building
 bun build                      # Build all apps
 bun web:build                  # Build web app (shortcut)
 bun app:build                  # Build main app (shortcut)
-bun studio:dev                 # Start Dabang Local Studio dev server
 bun studio:build                # Build Dabang Local Studio
 bun --filter @repo/api build   # Build API types
 
