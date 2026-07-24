@@ -5,6 +5,10 @@
 **/dist/
 **/*.tsbuildinfo
 
+# Git worktrees (agent scratch workspaces — never commit these; a committed
+# worktree becomes a bare gitlink with no .gitmodules and breaks CI checkout)
+.claude/worktrees/
+
 # Bun package manager
 # https://bun.sh/docs/install/lockfile
 node_modules/

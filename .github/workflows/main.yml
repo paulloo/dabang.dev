@@ -15,9 +15,12 @@ on:
   workflow_dispatch:
     inputs:
       environment:
-        description: "Environment"
-        type: environment
-        default: "test"
+        description: "Environment to deploy"
+        type: choice
+        options:
+          - staging
+          - production
+        default: staging
         required: true
 
 env:
@@ -73,7 +76,9 @@ jobs:
   deploy-staging:
     name: "Deploy"
     needs: [build]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_dispatch' && github.event.inputs.environment == 'staging')
     uses: ./.github/workflows/deploy.yml
     with:
       name: Staging
