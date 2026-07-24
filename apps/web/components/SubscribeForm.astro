@@ -60,7 +60,14 @@ const formattedCount =
   </div>
 </section>
 
-<script type="module">
+<!--
+  Do NOT add type="module" here. Astro only bundles bare script tags; adding
+  that attribute makes it emit the source verbatim, leaving the "@/" alias
+  unresolved so the browser throws "Failed to resolve module specifier" and this
+  form silently stops working. A bare tag is bundled (already a module) and the
+  alias resolves correctly.
+-->
+<script>
   import { submitSubscription } from "@/lib/subscription";
 
   const form = document.querySelector("#subscribe-form");

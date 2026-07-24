@@ -1,0 +1,62 @@
+# Cloudflare Workers Assets header rules.
+#
+# NOTE: this file must live in `public/` — Astro only copies `public/` into
+# `dist/`, and only files in `dist/` are deployed. It previously sat at the app
+# root, so NONE of these rules (security headers included) were ever applied.
+
+/*
+  Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  X-Frame-Options: DENY
+  # Report-Only for now, deliberately. Astro inlines small bundled scripts and
+  # offers no option to disable that, so `script-src 'self'` would block the
+  # subscribe form's script. Report-Only surfaces violations in the browser
+  # console without breaking the page — check it, then switch this key to
+  # `Content-Security-Policy` to enforce. Self-hosting the Google fonts would
+  # additionally let the two external font domains be dropped.
+  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; frame-ancestors 'none'; object-src 'none'; base-uri 'self'
+
+# Fingerprinted build output — safe to cache forever.
+/_astro/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Everything below is NOT content-hashed, so it must stay revalidatable.
+# (A blanket `/*.js: immutable` rule used to be here — that would have pinned
+# un-fingerprinted files like /yinrui/v1/support.js for a year.)
+/*.html
+  Cache-Control: public, max-age=0, must-revalidate
+
+/*.js
+  Cache-Control: public, max-age=3600
+
+/*.css
+  Cache-Control: public, max-age=3600
+
+/*.woff2
+  Cache-Control: public, max-age=31536000, immutable
+
+/*.woff
+  Cache-Control: public, max-age=31536000, immutable
+
+/*.ttf
+  Cache-Control: public, max-age=31536000, immutable
+
+/*.svg
+  Cache-Control: public, max-age=86400
+
+/*.jpg
+  Cache-Control: public, max-age=86400
+
+/*.jpeg
+  Cache-Control: public, max-age=86400
+
+/*.png
+  Cache-Control: public, max-age=86400
+
+/*.webp
+  Cache-Control: public, max-age=86400
+
+/*.ico
+  Cache-Control: public, max-age=86400

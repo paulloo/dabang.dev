@@ -8,7 +8,6 @@ import BaseLayout from "@/layouts/BaseLayout.astro";
 import { getLandingData } from "@/lib/landing";
 
 const data = await getLandingData();
-console.log("getLandingData : ",data)
 const companyName = data.companyProfile.name || "dabang.dev";
 const heroTitle =
   data.companyProfile.mission || "Build small. Launch fast. Share everything.";
