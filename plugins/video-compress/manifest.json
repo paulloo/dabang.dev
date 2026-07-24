@@ -1,0 +1,19 @@
+{
+  "id": "dev.dabang.video.compress",
+  "name": "Video Compress",
+  "version": "0.1.0",
+  "description": "Compress and convert MP4/MOV/AVI/MKV/WebM videos to browser-friendly WebM (VP9/VP8 + Opus) entirely in the browser using hardware-accelerated WebCodecs — no upload, no backend.",
+  "entry": "./src/VideoCompressPlugin.tsx",
+  "permissions": ["file:read"],
+  "network": false,
+  "inputs": [
+    "video/mp4",
+    "video/quicktime",
+    "video/webm",
+    "video/x-msvideo",
+    "video/x-matroska",
+    "video/mpeg"
+  ],
+  "outputs": ["video/webm"],
+  "capabilities": ["batch", "offline"]
+}

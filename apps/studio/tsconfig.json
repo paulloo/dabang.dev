@@ -9,6 +9,8 @@
       "@repo/plugin-ai-chat/*": ["../../plugins/ai-chat/*"],
       "@repo/plugin-image-optimize": ["../../plugins/image-optimize"],
       "@repo/plugin-image-optimize/*": ["../../plugins/image-optimize/*"],
+      "@repo/plugin-video-compress": ["../../plugins/video-compress"],
+      "@repo/plugin-video-compress/*": ["../../plugins/video-compress/*"],
       "@repo/plugin-sdk": ["../../packages/plugin-sdk"],
       "@repo/plugin-sdk/*": ["../../packages/plugin-sdk/*"],
       "@repo/ui": ["../../packages/ui"],

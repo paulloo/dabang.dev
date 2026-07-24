@@ -9,10 +9,16 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './../routes/__root'
+import { Route as VideoCompressRouteImport } from './../routes/video-compress'
 import { Route as ImageOptimizeRouteImport } from './../routes/image-optimize'
 import { Route as AiChatRouteImport } from './../routes/ai-chat'
 import { Route as IndexRouteImport } from './../routes/index'
 
+const VideoCompressRoute = VideoCompressRouteImport.update({
+  id: '/video-compress',
+  path: '/video-compress',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ImageOptimizeRoute = ImageOptimizeRouteImport.update({
   id: '/image-optimize',
   path: '/image-optimize',
@@ -33,34 +39,45 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/ai-chat': typeof AiChatRoute
   '/image-optimize': typeof ImageOptimizeRoute
+  '/video-compress': typeof VideoCompressRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/ai-chat': typeof AiChatRoute
   '/image-optimize': typeof ImageOptimizeRoute
+  '/video-compress': typeof VideoCompressRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/ai-chat': typeof AiChatRoute
   '/image-optimize': typeof ImageOptimizeRoute
+  '/video-compress': typeof VideoCompressRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/ai-chat' | '/image-optimize'
+  fullPaths: '/' | '/ai-chat' | '/image-optimize' | '/video-compress'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/ai-chat' | '/image-optimize'
-  id: '__root__' | '/' | '/ai-chat' | '/image-optimize'
+  to: '/' | '/ai-chat' | '/image-optimize' | '/video-compress'
+  id: '__root__' | '/' | '/ai-chat' | '/image-optimize' | '/video-compress'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AiChatRoute: typeof AiChatRoute
   ImageOptimizeRoute: typeof ImageOptimizeRoute
+  VideoCompressRoute: typeof VideoCompressRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/video-compress': {
+      id: '/video-compress'
+      path: '/video-compress'
+      fullPath: '/video-compress'
+      preLoaderRoute: typeof VideoCompressRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/image-optimize': {
       id: '/image-optimize'
       path: '/image-optimize'
@@ -89,6 +106,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AiChatRoute: AiChatRoute,
   ImageOptimizeRoute: ImageOptimizeRoute,
+  VideoCompressRoute: VideoCompressRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

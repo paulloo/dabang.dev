@@ -1,6 +1,7 @@
 import { parsePluginManifest, type PluginManifest } from "@repo/plugin-sdk";
 import aiChatManifestRaw from "@repo/plugin-ai-chat/manifest.json";
 import imageOptimizeManifestRaw from "@repo/plugin-image-optimize/manifest.json";
+import videoCompressManifestRaw from "@repo/plugin-video-compress/manifest.json";
 
 export function buildRegistry(rawManifests: unknown[]): PluginManifest[] {
   const manifests = rawManifests.map((entry) => parsePluginManifest(entry));
@@ -16,16 +17,19 @@ export function buildRegistry(rawManifests: unknown[]): PluginManifest[] {
 
 export const pluginRegistry: PluginManifest[] = buildRegistry([
   imageOptimizeManifestRaw,
+  videoCompressManifestRaw,
   aiChatManifestRaw,
 ]);
 
 export const pluginRoutes: Record<string, string> = {
   "dev.dabang.image.optimize": "/image-optimize",
+  "dev.dabang.video.compress": "/video-compress",
   "dev.dabang.ai.chat": "/ai-chat",
 };
 
 export function describeNetwork(network: PluginManifest["network"]): string {
-  if (network === false) return "No network access — files never leave this device.";
+  if (network === false)
+    return "No network access — files never leave this device.";
   if (network === "model-download-only")
     return "One-time model download, then fully on-device.";
   return "Requires network access.";
