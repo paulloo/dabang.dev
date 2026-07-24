@@ -92,18 +92,9 @@ export default defineProject(({ mode }) => {
             });
           },
         },
-        "/admin": {
-          target: env.API_ORIGIN,
-          changeOrigin: true,
-          configure(proxy) {
-            proxy.on("proxyReq", (proxyReq, req) => {
-              const proto = req.socket instanceof TLSSocket ? "https" : "http";
-              const host = req.headers.host || "";
-              const origin = req.headers.origin || `${proto}://${host}`;
-              proxyReq.setHeader("x-forwarded-origin", origin);
-            });
-          },
-        },
+        // NOTE: no `/admin` proxy. `/admin/*` is the app SPA's own route
+        // namespace (basepath) and must fall through to Vite's SPA fallback.
+        // Admin API calls go through `/api` above (they target `/api/admin/*`).
       },
     },
 

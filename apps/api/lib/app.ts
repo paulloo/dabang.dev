@@ -55,9 +55,14 @@ app.on(["GET", "POST"], "/api/auth/*", (c) => {
   return auth.handler(c.req.raw);
 });
 
-// Landing page routes (public + admin)
-app.route("/", landingRouter);
-app.route("/", landingAdminRouter);
+// Landing page routes (public + admin). Mounted under /api so they share the
+// same prefix as /api/auth and /api/trpc — this is what lets the edge worker
+// route ALL API traffic with one `/api/*` rule, and frees the `/admin/*`
+// namespace for the app SPA (which is served at basepath `/admin`). The routers'
+// internal paths (`/public/...`, `/admin/...`) become `/api/public/...` and
+// `/api/admin/...`; the `requireSuperAdmin` guard moves with them.
+app.route("/api", landingRouter);
+app.route("/api", landingAdminRouter);
 
 // tRPC API routes
 app.use("/api/trpc/*", (c) => {

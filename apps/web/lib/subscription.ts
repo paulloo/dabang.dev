@@ -7,7 +7,7 @@ export async function submitSubscription(
   apiUrl: string,
   email: string,
 ): Promise<SubscriptionResult> {
-  const response = await fetch(`${apiUrl}/public/subscriptions`, {
+  const response = await fetch(`${apiUrl}/api/public/subscriptions`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ email }),

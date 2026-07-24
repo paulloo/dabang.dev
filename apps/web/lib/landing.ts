@@ -63,7 +63,7 @@ export async function getLandingData(): Promise<LandingPageData> {
   }
 
   try {
-    const response = await fetch(`${baseUrl}/public/landing`, {
+    const response = await fetch(`${baseUrl}/api/public/landing`, {
       headers: {
         Accept: "application/json",
       },
