@@ -73,12 +73,16 @@ jobs:
       - run: terraform fmt -check -recursive infra/
       # - run: terraform validate infra/environments/preview/
 
+  # Manual-only. Staging is NOT wired to push-to-main: apps/api's staging
+  # Hyperdrive bindings are still placeholder IDs, so a staging deploy fails
+  # with "Invalid hyperdrive database ID". Create a staging Neon database +
+  # `wrangler hyperdrive create`, paste the real IDs into
+  # apps/api/wrangler.jsonc's env.staging, then re-enable a push trigger here
+  # if you want staging to deploy automatically.
   deploy-staging:
     name: "Deploy"
     needs: [build]
-    if: >-
-      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
-      (github.event_name == 'workflow_dispatch' && github.event.inputs.environment == 'staging')
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.environment == 'staging'
     uses: ./.github/workflows/deploy.yml
     with:
       name: Staging
