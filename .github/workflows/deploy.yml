@@ -44,10 +44,27 @@ jobs:
       - run: bun --filter @repo/studio build
         if: ${{ inputs.environment == 'production' }}
 
+      # Production lives in each wrangler.jsonc's TOP-LEVEL block, not in a named
+      # env (the configs document this as "[ENV:PRODUCTION] Command: bun wrangler
+      # deploy"). Only staging/preview are named envs. Passing --env=production
+      # therefore fails with: No environment found in configuration with name
+      # "production".
+      - name: Resolve wrangler env flag
+        env:
+          # Passed via env rather than interpolated into the script body, so the
+          # value is never spliced into the shell command.
+          TARGET_ENV: ${{ inputs.environment }}
+        run: |
+          if [ "$TARGET_ENV" = "production" ]; then
+            echo "ENV_FLAG=" >> "$GITHUB_ENV"
+          else
+            echo "ENV_FLAG=--env=$TARGET_ENV" >> "$GITHUB_ENV"
+          fi
+
       # Deploy order: api + app first (web's service bindings target them), then web (ingress)
-      - run: bun wrangler deploy --config apps/api/wrangler.jsonc --env=${{ inputs.environment }}
-      - run: bun wrangler deploy --config apps/app/wrangler.jsonc --env=${{ inputs.environment }}
-      - run: bun wrangler deploy --config apps/web/wrangler.jsonc --env=${{ inputs.environment }}
+      - run: bun wrangler deploy --config apps/api/wrangler.jsonc $ENV_FLAG
+      - run: bun wrangler deploy --config apps/app/wrangler.jsonc $ENV_FLAG
+      - run: bun wrangler deploy --config apps/web/wrangler.jsonc $ENV_FLAG
 
       # Studio: production only. Its wrangler.jsonc is flat (no env wrapper),
       # so it has no --env flag and is never deployed for preview/staging.
