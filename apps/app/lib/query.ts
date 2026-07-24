@@ -1,6 +1,7 @@
 import type { AppRouter } from "@repo/api";
 import { QueryClient } from "@tanstack/react-query";
 import { TRPCClientError } from "@trpc/client";
+import { LOGIN_PATH } from "./config";
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -32,7 +33,7 @@ export const queryClient = new QueryClient({
         if (error instanceof TRPCClientError) {
           const trpcError = error as TRPCClientError<AppRouter>;
           if (trpcError.data?.code === "UNAUTHORIZED") {
-            window.location.href = "/login";
+            window.location.href = LOGIN_PATH;
             return;
           }
         }

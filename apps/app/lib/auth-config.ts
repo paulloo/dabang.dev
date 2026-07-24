@@ -1,8 +1,12 @@
+import { LOGIN_PATH } from "./config";
+
 // All durations in milliseconds. Providers must match server-side config.
 // Changing api.basePath requires updating server routing.
 export const authConfig = {
   oauth: {
-    defaultCallbackUrl: "/login",
+    // Browser-absolute OAuth return URL — must include the app basepath, or the
+    // post-login redirect lands on the marketing site and 404s.
+    defaultCallbackUrl: LOGIN_PATH,
     providers: ["google"] as const,
   },
 

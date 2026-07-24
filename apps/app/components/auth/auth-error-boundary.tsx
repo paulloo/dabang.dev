@@ -1,3 +1,4 @@
+import { LOGIN_PATH } from "@/lib/config";
 import { sessionQueryKey } from "@/lib/queries/session";
 import { queryClient } from "@/lib/query";
 import { Button } from "@repo/ui";
@@ -55,7 +56,7 @@ function AuthErrorFallback({
     // Using window.location.href (not router navigation) ensures full page reload,
     // clearing all React state that might hold stale auth tokens
     queryClient.removeQueries({ queryKey: ["auth"] });
-    window.location.href = "/login";
+    window.location.href = LOGIN_PATH;
   };
 
   return (

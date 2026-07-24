@@ -6,6 +6,7 @@
  */
 
 import type { QueryClient } from "@tanstack/react-query";
+import { LOGIN_PATH } from "@/lib/config";
 import {
   queryOptions,
   useQuery,
@@ -95,7 +96,7 @@ export async function signOut(
   await queryClient.invalidateQueries({ queryKey: ["auth"] });
 
   if (options?.redirect !== false) {
-    window.location.href = "/login";
+    window.location.href = LOGIN_PATH;
   }
 }
 

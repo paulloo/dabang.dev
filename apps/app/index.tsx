@@ -4,13 +4,14 @@ import { createRouter, RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { auth } from "./lib/auth";
+import { BASE_PATH } from "./lib/config";
 import { queryClient } from "./lib/query";
 import { routeTree } from "./lib/routeTree.gen";
 import "./styles/globals.css";
 
 const router = createRouter({
   routeTree,
-  basepath: "/admin",
+  basepath: BASE_PATH,
   context: {
     auth,
     queryClient,
