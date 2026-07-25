@@ -34,20 +34,49 @@ function stripJpeg(input: Uint8Array): Uint8Array {
       ranges.push([i, input.length]);
       break;
     }
-    const marker = input[i + 1];
+    // JPEG Annex B.1.1.2 permits one or more 0xFF fill bytes before a marker
+    // code. Skip the run so `markerPos` is the FF byte immediately paired
+    // with the marker code (fill bytes stay part of [i, markerPos)).
+    let markerPos = i;
+    while (markerPos + 1 < input.length && input[markerPos + 1] === 0xff) {
+      markerPos++;
+    }
+    if (markerPos + 1 >= input.length) {
+      // Trailing fill byte(s) with no marker code following; malformed
+      // stream. Never fabricate or drop bytes: copy remainder verbatim.
+      ranges.push([i, input.length]);
+      break;
+    }
+    const marker = input[markerPos + 1];
     if (marker === 0xda) {
-      // Start of Scan: entropy-coded data runs to EOI; copy remainder verbatim.
+      // Start of Scan: entropy-coded data runs to EOI; copy remainder
+      // verbatim, including any fill bytes immediately preceding it.
       ranges.push([i, input.length]);
       break;
     }
     if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) {
-      // Standalone markers (TEM, RSTn): no length payload.
-      ranges.push([i, i + 2]);
-      i += 2;
+      // Standalone markers (TEM, RSTn): no length payload. Keep any
+      // preceding fill bytes together with the marker.
+      ranges.push([i, markerPos + 2]);
+      i = markerPos + 2;
       continue;
     }
-    const length = (input[i + 2] << 8) | input[i + 3]; // includes these 2 bytes
-    const segmentEnd = i + 2 + length;
+    if (markerPos + 3 >= input.length) {
+      // Not enough bytes left for a length field; malformed stream. Copy
+      // remainder verbatim rather than reading past the end.
+      ranges.push([i, input.length]);
+      break;
+    }
+    const length = (input[markerPos + 2] << 8) | input[markerPos + 3]; // includes these 2 bytes
+    const segmentEnd = markerPos + 2 + length;
+    if (segmentEnd > input.length) {
+      // Garbage/malformed length: never drop or fabricate bytes when in
+      // doubt. Copy the remainder verbatim and stop.
+      ranges.push([i, input.length]);
+      break;
+    }
+    // Kept/standalone segments retain their fill bytes; dropped segments
+    // (APP1-15, COM) drop the fill bytes right along with the segment.
     if (!JPEG_DROP_MARKERS.has(marker)) ranges.push([i, segmentEnd]);
     i = segmentEnd;
   }

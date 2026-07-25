@@ -13,6 +13,19 @@ function makeJpeg(): Uint8Array {
   ]);
 }
 
+// Same as makeJpeg() but with an extra 0xFF fill byte (JPEG Annex B.1.1.2)
+// immediately before the APP1 marker: ... 0xff, 0xff, 0xe1, ...
+function makeJpegWithFillByte(): Uint8Array {
+  return new Uint8Array([
+    0xff, 0xd8, // SOI
+    0xff, 0xff, 0xe1, 0x00, 0x08, 0x45, 0x78, 0x69, 0x66, 0x00, 0x00, // fill byte + APP1 "Exif\0\0"
+    0xff, 0xdb, 0x00, 0x04, 0x11, 0x22, // DQT (keep)
+    0xff, 0xda, 0x00, 0x03, 0x00, // SOS header
+    0xaa, 0xbb, // scan data
+    0xff, 0xd9, // EOI
+  ]);
+}
+
 describe("stripMetadata (JPEG)", () => {
   it("removes APP1/Exif but keeps DQT and scan data intact", () => {
     const out = stripMetadata(makeJpeg(), "image/jpeg");
@@ -27,8 +40,17 @@ describe("stripMetadata (JPEG)", () => {
     expect(out[1]).toBe(0xd8);
     expect(out[out.length - 2]).toBe(0xff);
     expect(out[out.length - 1]).toBe(0xd9);
-    // DQT segment preserved verbatim
-    expect(Array.from(out)).toContain(0xdb);
+    // DQT segment preserved verbatim as a contiguous subsequence
+    const dqtBytes = [0xff, 0xdb, 0x00, 0x04, 0x11, 0x22];
+    const outArr = Array.from(out);
+    let dqtFound = false;
+    for (let i = 0; i + dqtBytes.length <= outArr.length; i++) {
+      if (dqtBytes.every((b, j) => outArr[i + j] === b)) {
+        dqtFound = true;
+        break;
+      }
+    }
+    expect(dqtFound).toBe(true);
     expect(Array.from(out.subarray(-4))).toEqual([0xaa, 0xbb, 0xff, 0xd9]);
     // Exactly the 10-byte APP1 segment was removed
     expect(out.length).toBe(makeJpeg().length - 10);
@@ -42,5 +64,23 @@ describe("stripMetadata (JPEG)", () => {
 
   it("throws on unsupported/undetectable input", () => {
     expect(() => stripMetadata(new Uint8Array([1, 2, 3]), "application/pdf")).toThrow();
+  });
+
+  it("skips JPEG fill bytes (0xFF run) before a marker and stays lossless", () => {
+    const withFill = stripMetadata(makeJpegWithFillByte(), "image/jpeg");
+    const withoutFill = stripMetadata(makeJpeg(), "image/jpeg");
+
+    // APP1/Exif segment must still be removed
+    let hasApp1 = false;
+    for (let i = 0; i + 1 < withFill.length; i++) {
+      if (withFill[i] === 0xff && withFill[i + 1] === 0xe1) hasApp1 = true;
+    }
+    expect(hasApp1).toBe(false);
+
+    // Lossless & correct: identical to stripping the fill-free fixture
+    expect(Array.from(withFill)).toEqual(Array.from(withoutFill));
+
+    // Still ends with scan data + EOI
+    expect(Array.from(withFill.subarray(-4))).toEqual([0xaa, 0xbb, 0xff, 0xd9]);
   });
 });
