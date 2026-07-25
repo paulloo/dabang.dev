@@ -10,6 +10,23 @@ import {
 } from "./lib/privacy-batch";
 import type { StripRequestPayload, StripResult } from "./protocol";
 
+// De-dupes a proposed zip entry name against names already used in this zip,
+// appending a numeric suffix before the extension on collision (e.g.
+// "IMG_0001-clean.jpg" -> "IMG_0001-clean-2.jpg" -> "IMG_0001-clean-3.jpg").
+function uniqueZipEntryName(name: string, used: ReadonlySet<string>): string {
+  if (!used.has(name)) return name;
+  const dot = name.lastIndexOf(".");
+  const base = dot > 0 ? name.slice(0, dot) : name;
+  const ext = dot > 0 ? name.slice(dot) : "";
+  let counter = 2;
+  let candidate = `${base}-${counter}${ext}`;
+  while (used.has(candidate)) {
+    counter += 1;
+    candidate = `${base}-${counter}${ext}`;
+  }
+  return candidate;
+}
+
 function badgeClass(item: QueueItem): { cls: string; label: string } {
   if (!item.report || !item.report.readable) {
     return { cls: "is-unknown", label: "无法读取，可剥离" };
@@ -126,9 +143,12 @@ export function ImagePrivacyPlugin() {
   function downloadZip() {
     const done = itemsRef.current.filter((item) => item.clean);
     if (done.length === 0) return;
+    const usedNames = new Set<string>();
     const entries: Record<string, Uint8Array> = {};
     for (const item of done) {
-      entries[buildOutputName(item.file.name)] = item.clean!.bytes;
+      const name = uniqueZipEntryName(buildOutputName(item.file.name), usedNames);
+      usedNames.add(name);
+      entries[name] = item.clean!.bytes;
     }
     const zipped = zipSync(entries);
     const url = URL.createObjectURL(
@@ -137,8 +157,12 @@ export function ImagePrivacyPlugin() {
     const anchor = document.createElement("a");
     anchor.href = url;
     anchor.download = "image-privacy-clean.zip";
+    // Anchor must be in the DOM and the blob URL kept alive past the click
+    // for the browser to reliably start the download (esp. larger zips).
+    document.body.appendChild(anchor);
     anchor.click();
-    URL.revokeObjectURL(url);
+    document.body.removeChild(anchor);
+    setTimeout(() => URL.revokeObjectURL(url), 0);
   }
 
   const summary = buildSummary(items);
@@ -152,7 +176,16 @@ export function ImagePrivacyPlugin() {
 
       <div
         className={`image-privacy-dropzone${isDragging ? " is-dragging" : ""}`}
+        role="button"
+        tabIndex={0}
+        aria-label="选择或拖入 JPEG / PNG / WebP 图片"
         onClick={() => inputRef.current?.click()}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            if (event.key === " ") event.preventDefault();
+            inputRef.current?.click();
+          }
+        }}
         onDragOver={(event) => {
           event.preventDefault();
           setIsDragging(true);
