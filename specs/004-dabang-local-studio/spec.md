@@ -47,7 +47,7 @@ A privacy-conscious user opens the AI Chat plugin, is shown a WebGPU/device capa
 
 ### User Story 3 - Discover plugins from one home screen (Priority: P3)
 
-A first-time visitor to `studio.dabang.dev` sees a small set of plugin cards (not a cluttered tool-directory page), each showing what it does and whether it needs network access, and can launch any of them without an account.
+A first-time visitor to `app.dabang.dev` sees a small set of plugin cards (not a cluttered tool-directory page), each showing what it does and whether it needs network access, and can launch any of them without an account.
 
 **Why this priority**: This is the minimal "workspace" framing the strategy doc insists on (not a SEO tool-directory site) — it's the shell that makes the plugin manifests meaningful to a human, but it's the thinnest possible version (no workflow chaining, no AI orchestration).
 
@@ -81,7 +81,7 @@ A first-time visitor to `studio.dabang.dev` sees a small set of plugin cards (no
 - **FR-007**: `apps/studio` MUST render a home screen listing all registered plugins as cards sourced from each plugin's manifest (name, description, network/permission flags), with no hardcoded duplicate copy.
 - **FR-008**: The system MUST NOT implement cross-plugin workflow chaining, scenario templates (e.g., TikTok/Amazon product image presets), a plugin marketplace/Hub, user accounts, or payments in this slice — these remain explicitly out of scope per the strategy doc's phasing.
 - **FR-009**: The system MUST NOT implement an Image Privacy (EXIF viewing/clearing) plugin in this slice, since it does not exist in the ported source project; this MUST be recorded as a documented roadmap gap, not silently omitted.
-- **FR-010**: `apps/studio` MUST deploy via Cloudflare Workers static assets using the same `wrangler.jsonc` pattern as `apps/app` (SPA fallback via `not_found_handling`), on a distinct subdomain (`studio.dabang.dev`) that does not collide with the existing `app.dabang.dev`.
+- **FR-010**: `apps/studio` MUST deploy via Cloudflare Workers static assets using the same `wrangler.jsonc` pattern as `apps/app` (SPA fallback via `not_found_handling`) at `app.dabang.dev`. The admin SPA remains available at `dabang.dev/admin` through the web Worker's service binding.
 - **FR-011**: The root `package.json` MUST add `plugins/*` to `workspaces` and add `studio:dev` / `studio:build` / `studio:test` / `studio:deploy` scripts following the existing `app:*` / `web:*` naming convention.
 - **FR-012**: The system MUST record this decision as an ADR at `docs/adr/002-dabang-local-studio-platform.md`, covering: why this lives inside the current repo, why the wasm artifact is vendored prebuilt instead of built in CI, and the explicit list of deferred capabilities.
 

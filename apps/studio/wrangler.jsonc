@@ -8,8 +8,8 @@
   "workers_dev": false,
 
   // [ASSETS]
-  // Serves the built SPA. studio.dabang.dev is a standalone subdomain,
-  // distinct from apps/app's app.dabang.dev.
+  // Serves the built local-tools SPA at app.dabang.dev. The admin SPA remains
+  // available through the web worker at dabang.dev/admin via a service binding.
   "assets": {
     "directory": "./dist",
     "not_found_handling": "single-page-application"
@@ -17,9 +17,9 @@
 
   // [ENV:PRODUCTION]
   // Command: bun wrangler deploy
-  // studio.dabang.dev — standalone, not routed through apps/web (spec FR-010).
+  // app.dabang.dev — standalone local-tools hostname (spec FR-010).
   // prettier-ignore
   "routes": [
-    { "pattern": "studio.dabang.dev/*", "zone_name": "dabang.dev" }
+    { "pattern": "app.dabang.dev/*", "zone_name": "dabang.dev" }
   ]
 }

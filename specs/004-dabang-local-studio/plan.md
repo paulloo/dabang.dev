@@ -15,7 +15,7 @@
 - No Rust/`wasm-pack` toolchain is available in this environment — `plugins/image-optimize` MUST vendor the prebuilt `wasm-bindgen` output; `bun install && bun studio:dev/build/test` MUST NOT require Rust to be installed. (spec FR-005, SC-002)
 - `apps/studio` MUST have no authentication and no server-side rendering. (spec FR-001)
 - Any Wasm processing MUST run inside a Web Worker, never on the main thread. (spec FR-004)
-- `apps/studio` MUST deploy via Cloudflare Workers static assets (same pattern as `apps/app`), on subdomain `studio.dabang.dev`, distinct from `app.dabang.dev`. (spec FR-010)
+- `apps/studio` MUST deploy via Cloudflare Workers static assets (same pattern as `apps/app`) at `app.dabang.dev`; the admin SPA remains at `dabang.dev/admin` through the web Worker service binding. (spec FR-010)
 - No cross-plugin workflow chaining, scenario templates, marketplace/Hub, accounts, or payments in this slice. (spec FR-008)
 - No Image Privacy/EXIF plugin in this slice — it does not exist in the ported source and is a documented gap, not a silent omission. (spec FR-009)
 - `apps/studio` MUST reuse `packages/ui` (shadcn/ui) components and Tailwind v4 design tokens already used by `apps/app`/`apps/web`, not a parallel design system. (spec UX-001)
@@ -1624,8 +1624,8 @@ export default defineProject({
   "workers_dev": false,
 
   // [ASSETS]
-  // Serves the built SPA. studio.dabang.dev is a standalone subdomain,
-  // distinct from apps/app's app.dabang.dev.
+  // Serves the built local-tools SPA at app.dabang.dev. The admin SPA remains
+  // available through the web worker at dabang.dev/admin via a service binding.
   "assets": {
     "directory": "./dist",
     "not_found_handling": "single-page-application"
