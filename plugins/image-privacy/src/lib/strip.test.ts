@@ -1,0 +1,46 @@
+import { describe, expect, it } from "vitest";
+import { stripMetadata } from "./strip";
+
+// Minimal valid-enough JPEG: SOI + APP1(Exif) + DQT + SOS + scan + EOI.
+function makeJpeg(): Uint8Array {
+  return new Uint8Array([
+    0xff, 0xd8, // SOI
+    0xff, 0xe1, 0x00, 0x08, 0x45, 0x78, 0x69, 0x66, 0x00, 0x00, // APP1 "Exif\0\0"
+    0xff, 0xdb, 0x00, 0x04, 0x11, 0x22, // DQT (keep)
+    0xff, 0xda, 0x00, 0x03, 0x00, // SOS header
+    0xaa, 0xbb, // scan data
+    0xff, 0xd9, // EOI
+  ]);
+}
+
+describe("stripMetadata (JPEG)", () => {
+  it("removes APP1/Exif but keeps DQT and scan data intact", () => {
+    const out = stripMetadata(makeJpeg(), "image/jpeg");
+    // APP1 marker 0xFFE1 must be gone
+    let hasApp1 = false;
+    for (let i = 0; i + 1 < out.length; i++) {
+      if (out[i] === 0xff && out[i + 1] === 0xe1) hasApp1 = true;
+    }
+    expect(hasApp1).toBe(false);
+    // Still a JPEG
+    expect(out[0]).toBe(0xff);
+    expect(out[1]).toBe(0xd8);
+    expect(out[out.length - 2]).toBe(0xff);
+    expect(out[out.length - 1]).toBe(0xd9);
+    // DQT segment preserved verbatim
+    expect(Array.from(out)).toContain(0xdb);
+    expect(Array.from(out.subarray(-4))).toEqual([0xaa, 0xbb, 0xff, 0xd9]);
+    // Exactly the 10-byte APP1 segment was removed
+    expect(out.length).toBe(makeJpeg().length - 10);
+  });
+
+  it("is idempotent on already-clean JPEG", () => {
+    const once = stripMetadata(makeJpeg(), "image/jpeg");
+    const twice = stripMetadata(once, "image/jpeg");
+    expect(Array.from(twice)).toEqual(Array.from(once));
+  });
+
+  it("throws on unsupported/undetectable input", () => {
+    expect(() => stripMetadata(new Uint8Array([1, 2, 3]), "application/pdf")).toThrow();
+  });
+});

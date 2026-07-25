@@ -1,0 +1,12 @@
+{
+  "id": "dev.dabang.image.privacy",
+  "name": "Image Privacy",
+  "version": "0.1.0",
+  "description": "View and losslessly strip EXIF/GPS/XMP metadata from JPEG/PNG/WebP images entirely in the browser, single or batch, with ZIP export.",
+  "entry": "./src/ImagePrivacyPlugin.tsx",
+  "permissions": ["file:read"],
+  "network": false,
+  "inputs": ["image/jpeg", "image/png", "image/webp"],
+  "outputs": ["image/jpeg", "image/png", "image/webp", "application/zip"],
+  "capabilities": ["batch", "offline"]
+}
