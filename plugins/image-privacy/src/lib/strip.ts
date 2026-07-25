@@ -111,6 +111,53 @@ function stripPng(input: Uint8Array): Uint8Array {
   return assemble(input, ranges);
 }
 
+const WEBP_DROP_CHUNKS = new Set(["EXIF", "XMP "]); // note the trailing space
+
+function stripWebp(input: Uint8Array): Uint8Array {
+  if (
+    latin1.decode(input.subarray(0, 4)) !== "RIFF" ||
+    latin1.decode(input.subarray(8, 12)) !== "WEBP"
+  ) {
+    throw new Error("Not a WebP");
+  }
+  const bodyRanges: Range[] = [];
+  let i = 12;
+  while (i + 8 <= input.length) {
+    const fourcc = latin1.decode(input.subarray(i, i + 4));
+    const size =
+      (input[i + 4] |
+        (input[i + 5] << 8) |
+        (input[i + 6] << 16) |
+        (input[i + 7] << 24)) >>>
+      0;
+    const padded = size + (size & 1); // chunks are padded to an even size
+    const chunkEnd = i + 8 + padded;
+    if (chunkEnd > input.length) {
+      // Garbage/malformed size: never drop or fabricate bytes when in
+      // doubt. Copy the remainder verbatim and stop.
+      bodyRanges.push([i, input.length]);
+      break;
+    }
+    if (!WEBP_DROP_CHUNKS.has(fourcc)) bodyRanges.push([i, chunkEnd]);
+    i = chunkEnd;
+  }
+  let bodyLen = 0;
+  for (const [s, e] of bodyRanges) bodyLen += e - s;
+  const out = new Uint8Array(12 + bodyLen);
+  out.set(input.subarray(0, 12), 0); // RIFF + size + WEBP
+  const riffSize = 4 + bodyLen; // "WEBP" + body
+  out[4] = riffSize & 0xff;
+  out[5] = (riffSize >>> 8) & 0xff;
+  out[6] = (riffSize >>> 16) & 0xff;
+  out[7] = (riffSize >>> 24) & 0xff;
+  let offset = 12;
+  for (const [s, e] of bodyRanges) {
+    out.set(input.subarray(s, e), offset);
+    offset += e - s;
+  }
+  return out;
+}
+
 export function detectFormat(
   input: Uint8Array,
   mime: string,
@@ -138,7 +185,7 @@ export function stripMetadata(input: Uint8Array, mime: string): Uint8Array {
     case "png":
       return stripPng(input);
     case "webp":
-      throw new Error("WebP stripping not implemented");
+      return stripWebp(input);
     default:
       throw new Error(`Unsupported format: ${mime || "unknown"}`);
   }

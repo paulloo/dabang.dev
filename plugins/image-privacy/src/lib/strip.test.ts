@@ -147,3 +147,72 @@ describe("stripMetadata (PNG) malformed input", () => {
     expect(Array.from(out)).toEqual(Array.from(input));
   });
 });
+
+function webpChunk(fourcc: string, data: number[]): number[] {
+  const size = data.length;
+  const cc = [...fourcc].map((c) => c.charCodeAt(0));
+  const padded = size % 2 === 1 ? [...data, 0x00] : data;
+  return [
+    ...cc,
+    size & 0xff, (size >>> 8) & 0xff, (size >>> 16) & 0xff, (size >>> 24) & 0xff, // LE
+    ...padded,
+  ];
+}
+
+function makeWebp(): Uint8Array {
+  const body = [
+    ...webpChunk("VP8L", [0x2f, 0x00, 0x00, 0x00]), // keep (image data)
+    ...webpChunk("EXIF", [0x01, 0x02, 0x03, 0x04]), // drop
+  ];
+  const riffSize = 4 + body.length; // "WEBP" + body
+  return new Uint8Array([
+    0x52, 0x49, 0x46, 0x46, // RIFF
+    riffSize & 0xff, (riffSize >>> 8) & 0xff, (riffSize >>> 16) & 0xff, (riffSize >>> 24) & 0xff,
+    0x57, 0x45, 0x42, 0x50, // WEBP
+    ...body,
+  ]);
+}
+
+describe("stripMetadata (WebP)", () => {
+  it("removes EXIF chunk, keeps VP8L, and fixes the RIFF size", () => {
+    const out = stripMetadata(makeWebp(), "image/webp");
+    const text = new TextDecoder("latin1").decode(out);
+    expect(text.includes("EXIF")).toBe(false);
+    expect(text.includes("VP8L")).toBe(true);
+    expect(new TextDecoder("latin1").decode(out.subarray(0, 4))).toBe("RIFF");
+    expect(new TextDecoder("latin1").decode(out.subarray(8, 12))).toBe("WEBP");
+    // RIFF size field == total length - 8
+    const riffSize =
+      out[4] | (out[5] << 8) | (out[6] << 16) | (out[7] << 24);
+    expect(riffSize >>> 0).toBe(out.length - 8);
+  });
+});
+
+// A chunk header declaring a size well past the end of the buffer, followed
+// by only a couple of garbage/truncated bytes (no complete chunk body).
+function makeTruncatedWebp(): Uint8Array {
+  const body = [
+    ...webpChunk("VP8L", [0x2f, 0x00, 0x00, 0x00]), // keep (valid chunk)
+    0x45, 0x58, 0x49, 0x46, // fourcc "EXIF"
+    0x00, 0x10, 0x00, 0x00, // declared size = 4096 (LE), far beyond remaining bytes
+    0xaa, 0xbb, // truncated garbage data, buffer ends abruptly
+  ];
+  const riffSize = 4 + body.length; // "WEBP" + body
+  return new Uint8Array([
+    0x52, 0x49, 0x46, 0x46, // RIFF
+    riffSize & 0xff, (riffSize >>> 8) & 0xff, (riffSize >>> 16) & 0xff, (riffSize >>> 24) & 0xff,
+    0x57, 0x45, 0x42, 0x50, // WEBP
+    ...body,
+  ]);
+}
+
+describe("stripMetadata (WebP) malformed input", () => {
+  it("copies a truncated/garbage-size chunk verbatim instead of corrupting the buffer", () => {
+    const input = makeTruncatedWebp();
+    const out = stripMetadata(input, "image/webp");
+    // Never fabricate or drop bytes on malformed input, even for a chunk
+    // fourcc that would normally be stripped (EXIF): fall back to a
+    // verbatim copy of the remainder rather than reading out of bounds.
+    expect(Array.from(out)).toEqual(Array.from(input));
+  });
+});
