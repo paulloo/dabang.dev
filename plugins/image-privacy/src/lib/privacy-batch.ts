@@ -29,8 +29,14 @@ export type BatchSummary = {
   gpsCount: number;
 };
 
+const SUPPORTED_EXTENSION_PATTERN = /\.(jpe?g|png|webp)$/i;
+
 export function validateFile(file: File): string | null {
-  if (!SUPPORTED_MIME_TYPES.includes(file.type as (typeof SUPPORTED_MIME_TYPES)[number])) {
+  const hasSupportedType = SUPPORTED_MIME_TYPES.includes(
+    file.type as (typeof SUPPORTED_MIME_TYPES)[number],
+  );
+  const hasSupportedExtension = SUPPORTED_EXTENSION_PATTERN.test(file.name);
+  if (!hasSupportedType && !hasSupportedExtension) {
     return "仅支持 JPEG、PNG、WebP";
   }
   if (file.size > MAX_FILE_BYTES) {

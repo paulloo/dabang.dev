@@ -27,6 +27,13 @@ function uniqueZipEntryName(name: string, used: ReadonlySet<string>): string {
   return candidate;
 }
 
+// Renders a raw metadata value for the expandable field list; keeps the
+// contract simple (no per-type formatting) since these are debug-facing.
+function formatRawValue(value: unknown): string {
+  if (value instanceof Date) return value.toISOString();
+  return String(value);
+}
+
 function badgeClass(item: QueueItem): { cls: string; label: string } {
   if (!item.report || !item.report.readable) {
     return { cls: "is-unknown", label: "无法读取，可剥离" };
@@ -240,7 +247,34 @@ export function ImagePrivacyPlugin() {
                         {item.report.gps.lng.toFixed(4)}
                       </small>
                     )}
+                    {item.report?.readable && item.report.camera && (
+                      <small> 相机：{item.report.camera}</small>
+                    )}
+                    {item.report?.readable && item.report.takenAt && (
+                      <small> 拍摄时间：{item.report.takenAt}</small>
+                    )}
+                    {item.report?.readable && item.report.software && (
+                      <small> 软件：{item.report.software}</small>
+                    )}
+                    {item.report?.readable && item.report.tagCount > 0 && (
+                      <small> {item.report.tagCount} 项元数据</small>
+                    )}
                     {item.error && <small role="alert"> {item.error}</small>}
+                    {item.report?.readable &&
+                      Object.keys(item.report.raw).length > 0 && (
+                        <details>
+                          <summary>查看全部元数据</summary>
+                          <ul>
+                            {Object.entries(item.report.raw).map(
+                              ([key, value]) => (
+                                <li key={key}>
+                                  {key}: {formatRawValue(value)}
+                                </li>
+                              ),
+                            )}
+                          </ul>
+                        </details>
+                      )}
                   </div>
                   <div>
                     {item.status === "done" && item.clean ? (

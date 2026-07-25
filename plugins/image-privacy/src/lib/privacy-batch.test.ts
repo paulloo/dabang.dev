@@ -27,6 +27,16 @@ describe("validateFile", () => {
   it("rejects files over 100MB", () => {
     expect(validateFile(file("a.jpg", "image/jpeg", 101 * 1024 * 1024))).not.toBeNull();
   });
+
+  it("accepts a supported extension even when MIME type is empty", () => {
+    expect(validateFile(file("a.jpg", "", 1000))).toBeNull();
+    expect(validateFile(file("a.PNG", "", 1000))).toBeNull();
+  });
+
+  it("rejects files with unsupported type AND unsupported extension", () => {
+    expect(validateFile(file("a.gif", "image/gif", 1000))).not.toBeNull();
+    expect(validateFile(file("a.txt", "", 1000))).not.toBeNull();
+  });
 });
 
 describe("buildOutputName", () => {
