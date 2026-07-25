@@ -83,6 +83,33 @@
   --sidebar-ring: oklch(0.556 0 0);
 }
 
+/**
+ * Marketing brand tokens.
+ *
+ * Deliberately NOT the shadcn grayscale used by the app UI. This palette is
+ * lifted from the actual Local Studio tools (warm paper, forest green, ember)
+ * so the marketing site and the products it showcases read as one identity.
+ * Space Grotesk carries the display/body; JetBrains Mono is reserved for
+ * structural labels and metrics — the "engineering / on-device" voice.
+ */
+:root {
+  --ink: #17201b;
+  --ink-soft: #3f4a43;
+  --paper: #faf7f0;
+  --panel: #f2eee3;
+  --panel-2: #ece7da;
+  --line: #e0dbcd;
+  --line-strong: #cfc9b8;
+  --forest: #1f6b45;
+  --forest-700: #175134;
+  --forest-deep: #134529;
+  --forest-soft: #e4efe7;
+  --ember: #c9622f;
+  --brand-muted: #6c7269;
+  --brand-font-display: "Space Grotesk", "Segoe UI", sans-serif;
+  --brand-font-mono: "JetBrains Mono", "SFMono-Regular", "Menlo", monospace;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -93,39 +120,42 @@
   }
 }
 
-@layer utilities {
-  .bg-grid {
-    background-image: linear-gradient(
-        to right,
-        color-mix(in oklch, var(--foreground) 6%, transparent) 1px,
-        transparent 1px
-      ),
-      linear-gradient(
-        to bottom,
-        color-mix(in oklch, var(--foreground) 6%, transparent) 1px,
-        transparent 1px
-      );
-    background-size: 32px 32px;
-  }
+/* Global layout container. Must be global (not Astro-scoped) because it is used
+   by both the layout shell and the page sections in separate components. */
+.shell {
+  width: min(1120px, 100% - 2.5rem);
+  margin-inline: auto;
 }
 
-@keyframes float {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0);
-  }
-  50% {
-    transform: translate3d(0, -8px, 0);
-  }
+/* Shared mono caption/label used across the shell and page sections. */
+.mono-label {
+  margin: 0 0 0.35rem;
+  font-family: var(--brand-font-mono);
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--brand-muted);
 }
 
+/* Load-in reveal, used sparingly and disabled under reduced-motion. */
 @keyframes rise {
-  0% {
+  from {
     opacity: 0;
-    transform: translateY(14px);
+    transform: translateY(16px);
   }
-  100% {
+  to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
   }
 }

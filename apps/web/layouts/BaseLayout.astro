@@ -1,5 +1,5 @@
 ---
-import '@/styles/globals.css';
+import "@/styles/globals.css";
 
 export interface Props {
   title?: string;
@@ -9,12 +9,19 @@ export interface Props {
 }
 
 const {
-  title = "Dabang.dev - Independent Product Studio",
+  title = "dabang.dev — Independent Product Studio",
   description =
-    "Dabang.dev is an independent studio exploring AI tools, product experiments, and ecommerce ventures. Follow the journey and discover what is being built next.",
+    "A one-person studio that builds fast, private, browser-native tools and products. Files stay on your device — no servers, no uploads.",
   image = "/og-image.png",
-  companyName = "Dabang.dev",
+  companyName = "dabang.dev",
 } = Astro.props;
+
+const nav = [
+  { label: "Work", href: "#work" },
+  { label: "Approach", href: "#approach" },
+  { label: "About", href: "#about" },
+  { label: "Contact", href: "#contact" },
+];
 ---
 
 <!doctype html>
@@ -30,20 +37,17 @@ const {
       href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    
-    <!-- Primary Meta Tags -->
+
     <title>{title}</title>
     <meta name="title" content={title} />
     <meta name="description" content={description} />
-    
-    <!-- Open Graph / Facebook -->
+
     <meta property="og:type" content="website" />
     <meta property="og:url" content={Astro.url} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:image" content={new URL(image, Astro.url)} />
-    
-    <!-- Twitter -->
+
     <meta property="twitter:card" content="summary_large_image" />
     <meta property="twitter:url" content={Astro.url} />
     <meta property="twitter:title" content={title} />
@@ -51,128 +55,302 @@ const {
     <meta property="twitter:image" content={new URL(image, Astro.url)} />
   </head>
   <body>
-    <div class="min-h-screen flex flex-col">
-      <!-- Header -->
-      <header class="border-b bg-background/90 backdrop-blur supports-[backdrop-filter]:bg-background/70">
-        <div class="container mx-auto px-4 sm:px-6 lg:px-8">
-          <div class="flex h-16 items-center justify-between">
-            <div class="flex items-center space-x-4">
-              <a href="/" class="text-xl font-semibold tracking-tight text-foreground">
-                {companyName}
-              </a>
-            </div>
-            <nav class="hidden md:flex items-center space-x-6">
-              <a href="#mission" class="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">
-                Mission
-              </a>
-              <a href="#focus" class="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">
-                Focus
-              </a>
-              <a href="#projects" class="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">
-                Projects
-              </a>
-              <a href="#metrics" class="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">
-                Metrics
-              </a>
-              <a href="#community" class="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">
-                Community
-              </a>
-            </nav>
-            <div class="flex items-center space-x-2">
-              <a 
-                href="#subscribe" 
-                class="inline-flex items-center justify-center gap-2 whitespace-nowrap text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 hover:bg-accent hover:text-accent-foreground h-8 rounded-md px-3"
-              >
-                Subscribe
-              </a>
-              <a 
-                href="mailto:hello@dabang.dev"
-                class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground shadow hover:bg-primary/90 h-8 px-3"
-              >
-                Contact
-              </a>
-            </div>
-          </div>
-        </div>
-      </header>
+    <a class="skip-link" href="#main">Skip to content</a>
 
-      <!-- Main Content -->
-      <main class="flex-1">
-        <slot />
-      </main>
+    <header class="site-header">
+      <div class="shell header-inner">
+        <a class="wordmark" href="/" aria-label={`${companyName} home`}>
+          <span class="wordmark-name">dabang</span><span class="wordmark-tld"
+            >.dev</span
+          >
+        </a>
 
-      <!-- Footer -->
-      <footer class="border-t bg-background/95">
-        <div class="container mx-auto px-4 sm:px-6 lg:px-8 py-8">
-          <div class="grid grid-cols-1 md:grid-cols-4 gap-8">
-            <div class="space-y-3">
-              <h3 class="font-semibold">{companyName}</h3>
-              <p class="text-sm text-muted-foreground">{description}</p>
-            </div>
-            <div class="space-y-3">
-              <h4 class="font-medium">Focus</h4>
-              <ul class="space-y-2 text-sm text-muted-foreground">
-                <li>
-                  <a href="#focus" class="hover:text-foreground transition-colors">
-                    Focus Areas
-                  </a>
-                </li>
-                <li>
-                  <a href="#projects" class="hover:text-foreground transition-colors">
-                    Projects
-                  </a>
-                </li>
-                <li>
-                  <a href="#metrics" class="hover:text-foreground transition-colors">
-                    Metrics
-                  </a>
-                </li>
-              </ul>
-            </div>
-            <div class="space-y-3">
-              <h4 class="font-medium">Community</h4>
-              <ul class="space-y-2 text-sm text-muted-foreground">
-                <li>
-                  <a href="#community" class="hover:text-foreground transition-colors">
-                    Social Channels
-                  </a>
-                </li>
-                <li>
-                  <a href="#subscribe" class="hover:text-foreground transition-colors">
-                    Subscribe
-                  </a>
-                </li>
-                <li>
-                  <a href="mailto:hello@dabang.dev" class="hover:text-foreground transition-colors">
-                    Contact
-                  </a>
-                </li>
-              </ul>
-            </div>
-            <div class="space-y-3">
-              <h4 class="font-medium">Location</h4>
-              <ul class="space-y-2 text-sm text-muted-foreground">
-                <li>
-                  <span>Wujiang, Suzhou</span>
-                </li>
-                <li>
-                  <span>Independent studio</span>
-                </li>
-              </ul>
-            </div>
-          </div>
-          <div class="border-t mt-6 pt-6">
-            <div class="flex flex-col sm:flex-row justify-between items-center">
-              <p class="text-sm text-muted-foreground">
-                © 2026 {companyName}. All rights reserved.
-              </p>
-              <p class="text-sm text-muted-foreground">
-                Built with Astro, TypeScript, and a builder-first mindset
-              </p>
-            </div>
-          </div>
+        <nav class="nav-desktop" aria-label="Primary">
+          {nav.map((item) => <a href={item.href}>{item.label}</a>)}
+          <a class="nav-cta" href="mailto:hello@dabang.dev">Start a project</a>
+        </nav>
+
+        <details class="nav-mobile">
+          <summary aria-label="Menu">
+            <span class="bars" aria-hidden="true"></span>
+            <span class="menu-word">Menu</span>
+          </summary>
+          <nav aria-label="Primary mobile">
+            {nav.map((item) => <a href={item.href}>{item.label}</a>)}
+            <a class="nav-cta" href="mailto:hello@dabang.dev"
+              >Start a project</a
+            >
+          </nav>
+        </details>
+      </div>
+    </header>
+
+    <main id="main">
+      <slot />
+    </main>
+
+    <footer class="site-footer">
+      <div class="shell footer-inner">
+        <div class="footer-brand">
+          <a class="wordmark" href="/">
+            <span class="wordmark-name">dabang</span><span class="wordmark-tld"
+              >.dev</span
+            >
+          </a>
+          <p>{description}</p>
         </div>
-      </footer>
-    </div>
+        <div class="footer-links">
+          <p class="footer-label">Site</p>
+          <a href="#work">Work</a>
+          <a href="#approach">Approach</a>
+          <a href="#about">About</a>
+        </div>
+        <div class="footer-links">
+          <p class="footer-label">Contact</p>
+          <a href="mailto:hello@dabang.dev">hello@dabang.dev</a>
+          <a href="#subscribe">Build notes</a>
+          <span class="footer-note">Wujiang, Suzhou · remote-friendly</span>
+        </div>
+      </div>
+      <div class="shell footer-base">
+        <span>© {new Date().getFullYear()} {companyName}</span>
+        <span class="mono">built local-first · Astro · Cloudflare</span>
+      </div>
+    </footer>
+
+    <style>
+      :root {
+        color-scheme: light;
+      }
+      html {
+        scroll-behavior: smooth;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background: var(--paper);
+        color: var(--ink);
+        font-family: var(--brand-font-display);
+        -webkit-font-smoothing: antialiased;
+        text-rendering: optimizeLegibility;
+      }
+      a {
+        color: inherit;
+      }
+
+      .skip-link {
+        position: absolute;
+        left: -9999px;
+        top: 0;
+        z-index: 100;
+        padding: 0.6rem 1rem;
+        background: var(--ink);
+        color: var(--paper);
+        border-radius: 0 0 0.5rem 0;
+        text-decoration: none;
+      }
+      .skip-link:focus {
+        left: 0;
+      }
+
+      .wordmark {
+        display: inline-flex;
+        align-items: baseline;
+        font-weight: 700;
+        font-size: 1.15rem;
+        letter-spacing: -0.02em;
+        text-decoration: none;
+        color: var(--ink);
+      }
+      .wordmark-tld {
+        font-family: var(--brand-font-mono);
+        font-weight: 500;
+        color: var(--forest);
+      }
+
+      .site-header {
+        position: sticky;
+        top: 0;
+        z-index: 40;
+        background: color-mix(in srgb, var(--paper) 88%, transparent);
+        backdrop-filter: saturate(1.1) blur(10px);
+        border-bottom: 1px solid var(--line);
+      }
+      .header-inner {
+        height: 68px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .nav-desktop {
+        display: flex;
+        align-items: center;
+        gap: 1.75rem;
+      }
+      .nav-desktop a {
+        font-size: 0.9rem;
+        font-weight: 500;
+        color: var(--ink-soft);
+        text-decoration: none;
+        transition: color 0.15s ease;
+      }
+      .nav-desktop a:hover {
+        color: var(--ink);
+      }
+      .nav-cta,
+      .nav-mobile .nav-cta {
+        padding: 0.5rem 0.95rem;
+        border-radius: 999px;
+        background: var(--forest);
+        color: var(--paper) !important;
+        font-weight: 600;
+      }
+      .nav-cta:hover {
+        background: var(--forest-deep);
+      }
+
+      .nav-mobile {
+        display: none;
+        position: relative;
+      }
+      .nav-mobile summary {
+        list-style: none;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.5rem 0.75rem;
+        border: 1px solid var(--line-strong);
+        border-radius: 0.6rem;
+        font-size: 0.85rem;
+        font-weight: 600;
+      }
+      .nav-mobile summary::-webkit-details-marker {
+        display: none;
+      }
+      .bars,
+      .bars::before,
+      .bars::after {
+        display: block;
+        width: 16px;
+        height: 2px;
+        background: var(--ink);
+        content: "";
+      }
+      .bars {
+        position: relative;
+      }
+      .bars::before {
+        position: absolute;
+        top: -5px;
+      }
+      .bars::after {
+        position: absolute;
+        top: 5px;
+      }
+      .nav-mobile[open] > nav {
+        position: absolute;
+        right: 0;
+        top: calc(100% + 0.5rem);
+        min-width: 210px;
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+        padding: 0.6rem;
+        background: var(--paper);
+        border: 1px solid var(--line-strong);
+        border-radius: 0.8rem;
+        box-shadow: 0 20px 45px -25px rgba(23, 32, 27, 0.4);
+      }
+      .nav-mobile nav a {
+        padding: 0.6rem 0.7rem;
+        border-radius: 0.55rem;
+        text-decoration: none;
+        font-weight: 500;
+        color: var(--ink-soft);
+      }
+      .nav-mobile nav a:hover {
+        background: var(--panel);
+        color: var(--ink);
+      }
+      .nav-mobile nav .nav-cta {
+        text-align: center;
+        margin-top: 0.25rem;
+      }
+
+      .site-footer {
+        margin-top: 6rem;
+        border-top: 1px solid var(--line);
+        background: var(--panel);
+      }
+      .footer-inner {
+        display: grid;
+        grid-template-columns: 1.6fr 1fr 1fr;
+        gap: 2.5rem;
+        padding: 3.5rem 0 2.5rem;
+      }
+      .footer-brand p {
+        margin: 0.9rem 0 0;
+        max-width: 34ch;
+        color: var(--brand-muted);
+        font-size: 0.9rem;
+        line-height: 1.6;
+      }
+      .footer-links {
+        display: flex;
+        flex-direction: column;
+        gap: 0.55rem;
+      }
+      .footer-links a {
+        color: var(--ink-soft);
+        text-decoration: none;
+        font-size: 0.9rem;
+      }
+      .footer-links a:hover {
+        color: var(--forest);
+      }
+      .footer-label {
+        margin: 0 0 0.35rem;
+        font-family: var(--brand-font-mono);
+        font-size: 0.72rem;
+        text-transform: uppercase;
+        letter-spacing: 0.12em;
+        color: var(--brand-muted);
+      }
+      .footer-note {
+        color: var(--brand-muted);
+        font-size: 0.82rem;
+      }
+      .footer-base {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 1rem;
+        padding: 1.25rem 0 2rem;
+        border-top: 1px solid var(--line);
+        color: var(--brand-muted);
+        font-size: 0.8rem;
+      }
+      .mono {
+        font-family: var(--brand-font-mono);
+      }
+
+      @media (max-width: 760px) {
+        .nav-desktop {
+          display: none;
+        }
+        .nav-mobile {
+          display: block;
+        }
+        .footer-inner {
+          grid-template-columns: 1fr;
+          gap: 2rem;
+        }
+        .footer-base {
+          flex-direction: column;
+          align-items: flex-start;
+        }
+      }
+    </style>
   </body>
 </html>

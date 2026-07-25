@@ -202,44 +202,36 @@ export function VideoCompressPlugin() {
   ).length;
 
   return (
-    <div className="app-shell">
-      <header className="site-header">
-        <a className="brand" href="#top" aria-label="Dabang Local Video 首页">
-          <span className="brand-mark" aria-hidden="true">
-            <LogoIcon />
-          </span>
-          <span>Dabang Local Video</span>
-        </a>
-        <div className="privacy-chip">
-          <LockIcon />
-          100% 浏览器本地处理
-        </div>
-      </header>
-
+    <div className="app-shell tool-page video-tool">
       <main id="top">
         <section className="hero">
-          <p className="eyebrow">LOCAL-FIRST VIDEO TOOL</p>
-          <h1>
-            视频变小，
-            <br />
-            隐私不离开电脑。
-          </h1>
-          <p className="hero-copy">
-            使用浏览器原生 WebCodecs
-            硬件加速编码，把视频压缩并转换为适合网页播放的 WebM（VP9/VP8 +
-            Opus）。 文件不经过上传，也不依赖后端服务。
-          </p>
+          <div className="hero-copy-group">
+            <p className="eyebrow">LOCAL-FIRST VIDEO TOOL</p>
+            <h1>
+              视频变小，
+              <br />
+              隐私不离开电脑。
+            </h1>
+            <p className="hero-copy">
+              使用浏览器原生 WebCodecs 硬件加速编码，把视频转换为适合网页播放的
+              WebM。无需上传，也不依赖后端服务。
+            </p>
+          </div>
           <div className="hero-facts" aria-label="产品特点">
             <span>
               <BoltIcon />
-              硬件加速
+              <b>硬件加速</b>
+              <small>WebCodecs</small>
             </span>
             <span>
-              <FilmIcon />转 WebM 格式
+              <FilmIcon />
+              <b>转 WebM 格式</b>
+              <small>VP9 / VP8 + Opus</small>
             </span>
             <span>
               <ShieldIcon />
-              无上传请求
+              <b>无上传请求</b>
+              <small>文件留在设备</small>
             </span>
           </div>
         </section>
@@ -591,30 +583,6 @@ function renderSubline(item: QueueItem) {
 function normalizeError(error: unknown): string {
   if (error instanceof Error) return error.message;
   return typeof error === "string" ? error : "视频处理失败，请更换文件重试。";
-}
-
-type IconProps = { className?: string };
-
-function LogoIcon({ className }: IconProps) {
-  return (
-    <svg
-      className={className}
-      viewBox="0 0 28 28"
-      fill="none"
-      aria-hidden="true"
-    >
-      <rect
-        x="4"
-        y="6.5"
-        width="20"
-        height="15"
-        rx="3"
-        stroke="currentColor"
-        strokeWidth="2.2"
-      />
-      <path d="m12 11 5 3-5 3v-6Z" fill="currentColor" />
-    </svg>
-  );
 }
 
 function LockIcon() {

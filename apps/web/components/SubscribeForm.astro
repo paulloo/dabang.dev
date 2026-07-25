@@ -4,6 +4,8 @@ interface Props {
 }
 
 const { subscriptionCount = 0 } = Astro.props;
+// Empty in production (API_ORIGIN unset at build) → the client posts to the
+// same-origin relative path, which the edge worker proxies to the API.
 const apiUrl = import.meta.env.API_ORIGIN || process.env.API_ORIGIN || "";
 const formattedCount =
   subscriptionCount > 0
@@ -11,95 +13,177 @@ const formattedCount =
     : null;
 ---
 
-<section id="subscribe" class="py-20 px-4 sm:px-6 lg:px-8">
-  <div class="container mx-auto">
-    <div class="rounded-3xl border bg-gradient-to-br from-background via-muted/10 to-muted/40 p-8 md:p-12">
-      <div class="grid gap-8 lg:grid-cols-[1.1fr_0.9fr] lg:items-center">
-        <div>
-          <p class="text-sm uppercase tracking-[0.2em] text-muted-foreground">
-            Subscribe
-          </p>
-          <h2 class="mt-3 text-3xl md:text-4xl font-semibold tracking-tight">
-            Get the build notes, metrics, and launches
-          </h2>
-          <p class="mt-4 text-muted-foreground">
-            Monthly updates on experiments, product launches, and the systems
-            behind a one-person company.
-          </p>
-          {formattedCount ? (
-            <p class="mt-2 text-sm text-muted-foreground">
-              Join {formattedCount} subscribers already following the journey.
-            </p>
-          ) : null}
-        </div>
-
-        <form class="space-y-4" data-api-url={apiUrl} id="subscribe-form">
-          <label class="block text-sm font-medium text-muted-foreground" for="email">
-            Email address
-          </label>
-          <div class="flex flex-col gap-3 sm:flex-row">
-            <input
-              id="email"
-              name="email"
-              type="email"
-              required
-              placeholder="you@example.com"
-              class="w-full rounded-lg border bg-background px-4 py-3 text-sm"
-            />
-            <button
-              type="submit"
-              class="rounded-lg bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground shadow hover:bg-primary/90"
-            >
-              Join the list
-            </button>
-          </div>
-          <p class="text-xs text-muted-foreground" data-status></p>
-        </form>
-      </div>
+<section id="subscribe" class="subscribe">
+  <div class="shell sub-panel">
+    <div class="sub-copy">
+      <p class="sub-label">Build notes</p>
+      <h2>The systems behind a one-person studio</h2>
+      <p class="sub-lede">
+        An occasional email on what I'm shipping and what I learned doing it. No
+        noise.
+      </p>
+      {
+        formattedCount ? (
+          <p class="sub-count">{formattedCount} people already reading.</p>
+        ) : null
+      }
     </div>
+
+    <form class="sub-form" data-api-url={apiUrl} id="subscribe-form">
+      <label class="sr-only" for="email">Email address</label>
+      <div class="sub-row">
+        <input
+          id="email"
+          name="email"
+          type="email"
+          required
+          placeholder="you@example.com"
+          autocomplete="email"
+        />
+        <button type="submit">Subscribe</button>
+      </div>
+      <p class="sub-status" data-status role="status" aria-live="polite"></p>
+    </form>
   </div>
+
+  <style>
+    .subscribe {
+      padding: 1rem 0 5.5rem;
+    }
+    .sub-panel {
+      display: grid;
+      grid-template-columns: 1.1fr 0.9fr;
+      gap: 2.5rem;
+      align-items: center;
+      padding: 2.75rem;
+      background: var(--forest-soft);
+      border: 1px solid color-mix(in srgb, var(--forest) 22%, transparent);
+      border-radius: 1.4rem;
+    }
+    .sub-label {
+      margin: 0 0 0.6rem;
+      font-family: var(--brand-font-mono);
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.16em;
+      color: var(--forest-deep);
+    }
+    .sub-copy h2 {
+      margin: 0;
+      font-size: clamp(1.5rem, 2.6vw, 2rem);
+      font-weight: 600;
+      letter-spacing: -0.03em;
+      line-height: 1.1;
+    }
+    .sub-lede {
+      margin: 0.85rem 0 0;
+      max-width: 34ch;
+      color: var(--ink-soft);
+      font-size: 0.98rem;
+      line-height: 1.6;
+    }
+    .sub-count {
+      margin: 0.6rem 0 0;
+      font-size: 0.85rem;
+      color: var(--forest-deep);
+    }
+    .sub-row {
+      display: flex;
+      gap: 0.6rem;
+    }
+    .sub-row input {
+      flex: 1;
+      min-width: 0;
+      padding: 0.8rem 1rem;
+      border: 1px solid color-mix(in srgb, var(--forest) 30%, transparent);
+      border-radius: 0.7rem;
+      background: var(--paper);
+      color: var(--ink);
+      font: inherit;
+    }
+    .sub-row input:focus-visible {
+      outline: 2px solid var(--forest);
+      outline-offset: 1px;
+    }
+    .sub-row button {
+      padding: 0.8rem 1.4rem;
+      border: 0;
+      border-radius: 0.7rem;
+      background: var(--forest);
+      color: var(--paper);
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+    .sub-row button:hover {
+      background: var(--forest-deep);
+    }
+    .sub-status {
+      min-height: 1.2em;
+      margin: 0.7rem 0 0;
+      font-size: 0.85rem;
+      color: var(--forest-deep);
+    }
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+    @media (max-width: 760px) {
+      .sub-panel {
+        grid-template-columns: 1fr;
+        gap: 1.75rem;
+        padding: 2rem;
+      }
+      .sub-row {
+        flex-direction: column;
+      }
+    }
+  </style>
+
+  <!--
+    Do NOT add type="module" here. Astro only bundles bare script tags; adding
+    that attribute makes it emit the source verbatim, leaving the "@/" alias
+    unresolved so the browser throws "Failed to resolve module specifier" and
+    this form silently stops working.
+  -->
+  <script>
+    import { submitSubscription } from "@/lib/subscription";
+
+    const form = document.querySelector("#subscribe-form");
+    const status = form?.querySelector("[data-status]");
+
+    if (form && status) {
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        status.textContent = "Submitting…";
+
+        // Empty base is valid: it means "same origin" (production). Passing it
+        // straight through makes the fetch relative, which the edge worker
+        // proxies to the API.
+        const apiUrl = form.dataset.apiUrl ?? "";
+        const formData = new FormData(form);
+        const email = String(formData.get("email") ?? "");
+
+        const result = await submitSubscription(apiUrl, email);
+        if (result.status === "exists") {
+          status.textContent = "You're already on the list.";
+          return;
+        }
+        if (result.status === "error") {
+          status.textContent = "Couldn't subscribe just now — try again shortly.";
+          return;
+        }
+
+        status.textContent = "You're in. Talk soon.";
+        form.reset();
+      });
+    }
+  </script>
 </section>
-
-<!--
-  Do NOT add type="module" here. Astro only bundles bare script tags; adding
-  that attribute makes it emit the source verbatim, leaving the "@/" alias
-  unresolved so the browser throws "Failed to resolve module specifier" and this
-  form silently stops working. A bare tag is bundled (already a module) and the
-  alias resolves correctly.
--->
-<script>
-  import { submitSubscription } from "@/lib/subscription";
-
-  const form = document.querySelector("#subscribe-form");
-  const status = form?.querySelector("[data-status]");
-
-  if (form && status) {
-    form.addEventListener("submit", async (event) => {
-      event.preventDefault();
-      status.textContent = "Submitting...";
-
-      const apiUrl = form.dataset.apiUrl;
-      if (!apiUrl) {
-        status.textContent = "Subscription is not available yet.";
-        return;
-      }
-
-      const formData = new FormData(form);
-      const email = String(formData.get("email") ?? "");
-
-      const result = await submitSubscription(apiUrl, email);
-      if (result.status === "exists") {
-        status.textContent = "You are already subscribed.";
-        return;
-      }
-
-      if (result.status === "error") {
-        status.textContent = "Unable to subscribe. Please try again later.";
-        return;
-      }
-
-      status.textContent = "You are subscribed. Welcome aboard.";
-      form.reset();
-    });
-  }
-</script>

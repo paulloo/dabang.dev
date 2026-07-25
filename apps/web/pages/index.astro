@@ -1,24 +1,23 @@
 ---
-import FocusAreas from "@/components/FocusAreas.astro";
-import Projects from "@/components/Projects.astro";
-import SocialLinks from "@/components/SocialLinks.astro";
 import SubscribeForm from "@/components/SubscribeForm.astro";
-import Updates from "@/components/Updates.astro";
+import HeroWorkbench from "@/components/HeroWorkbench.astro";
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import { getLandingData } from "@/lib/landing";
 
 const data = await getLandingData();
-const companyName = data.companyProfile.name || "dabang.dev";
-const heroTitle =
-  data.companyProfile.mission || "Build small. Launch fast. Share everything.";
+const { companyProfile: profile, focusAreas, projects } = data;
+
+const companyName = profile.name || "dabang.dev";
+const heroTitle = profile.mission || "I build fast, private tools for the web.";
 const heroSummary =
-  data.companyProfile.vision ||
-  "An independent studio exploring AI tools, product experiments, and ecommerce ventures. Discover the projects and the workflow behind Dabang.dev.";
-const description =
-  data.companyProfile.mission && data.companyProfile.vision
-    ? `${data.companyProfile.mission} ${data.companyProfile.vision}`
-    : data.companyProfile.mission || heroSummary;
-const metrics = data.projects.flatMap((project) =>
+  profile.vision ||
+  "A one-person studio shipping browser-native products that run where your files are.";
+
+// Only surface areas that are live to a prospective client.
+const services = focusAreas.filter((area) => area.status !== "paused");
+
+// Flatten metrics across projects for the trust band; hide the band if empty.
+const metrics = projects.flatMap((project) =>
   project.metrics.map((metric) => ({
     project: project.name,
     label: metric.metricLabel,
@@ -26,146 +25,519 @@ const metrics = data.projects.flatMap((project) =>
     unit: metric.unit,
   })),
 );
-const formatMetric = new Intl.NumberFormat("en-US", {
+
+const compact = new Intl.NumberFormat("en-US", {
   notation: "compact",
   maximumFractionDigits: 1,
 });
+
+const statusLabel: Record<string, string> = {
+  active: "shipping",
+  concept: "in progress",
+  paused: "paused",
+};
+
 ---
 
 <BaseLayout
-  title={`${companyName} - Independent Product Studio`}
-  description={description}
+  title={`${companyName} — Independent Product Studio`}
+  description={`${heroTitle} ${heroSummary}`}
   companyName={companyName}
 >
-  <section class="relative overflow-hidden px-4 sm:px-6 lg:px-8 py-24">
-    <div class="absolute inset-0 bg-grid opacity-40"></div>
-    <div class="absolute -top-32 -right-32 h-72 w-72 rounded-full bg-[oklch(0.92_0.07_80)] blur-3xl animate-[float_14s_ease-in-out_infinite]"></div>
-    <div class="absolute bottom-0 left-0 h-64 w-64 rounded-full bg-[oklch(0.9_0.05_200)] blur-3xl animate-[float_18s_ease-in-out_infinite]"></div>
-    <div class="relative container mx-auto">
-      <div class="max-w-3xl animate-[rise_0.8s_ease-out]">
-        <p class="text-sm uppercase tracking-[0.3em] text-muted-foreground">
-          Independent Product Studio
+  <HeroWorkbench
+    heroTitle={heroTitle}
+    heroSummary={heroSummary}
+    stage={profile.stage}
+  />
+
+  <!-- APPROACH / SERVICES -->
+  <section id="approach" class="section">
+    <div class="shell">
+      <header class="section-head">
+        <p class="label">Approach</p>
+        <h2 class="section-title">What I can build for you</h2>
+        <p class="section-lede">
+          Small, sharp scopes shipped end to end — from the data model to the
+          pixels — with a bias toward tools that are fast, private, and genuinely
+          useful.
         </p>
-        <h1 class="mt-4 text-4xl sm:text-5xl lg:text-6xl font-semibold tracking-tight">
-          {heroTitle}
-        </h1>
-        <p class="mt-6 text-lg text-muted-foreground">
-          {heroSummary}
-        </p>
-        <div class="mt-8 flex flex-col gap-4 sm:flex-row">
-          <a
-            href="#projects"
-            class="inline-flex items-center justify-center rounded-lg bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground shadow hover:bg-primary/90"
-          >
-            View projects
-          </a>
-          <a
-            href="#subscribe"
-            class="inline-flex items-center justify-center rounded-lg border px-6 py-3 text-sm font-semibold text-foreground hover:bg-muted/60"
-          >
-            Get updates
-          </a>
-        </div>
-        <div class="mt-10 grid gap-4 sm:grid-cols-3">
-          <div class="rounded-xl border bg-background/90 p-4 shadow-sm">
-            <p class="text-xs uppercase tracking-[0.2em] text-muted-foreground">
-              Stage
-            </p>
-            <p class="mt-2 text-lg font-semibold">{data.companyProfile.stage}</p>
-          </div>
-          <div class="rounded-xl border bg-background/90 p-4 shadow-sm">
-            <p class="text-xs uppercase tracking-[0.2em] text-muted-foreground">
-              Focus
-            </p>
-            <p class="mt-2 text-lg font-semibold">
-              {data.focusAreas.length} active tracks
-            </p>
-          </div>
-          <div class="rounded-xl border bg-background/90 p-4 shadow-sm">
-            <p class="text-xs uppercase tracking-[0.2em] text-muted-foreground">
-              Portfolio
-            </p>
-            <p class="mt-2 text-lg font-semibold">
-              {data.projects.length} projects tracked
-            </p>
-          </div>
-        </div>
+      </header>
+
+      <div class="service-grid">
+        {
+          services.map((area) => (
+            <article class="service">
+              <span class={`dot dot-${area.status}`} aria-hidden="true" />
+              <h3>{area.title}</h3>
+              <p>{area.summary}</p>
+            </article>
+          ))
+        }
       </div>
     </div>
   </section>
 
-  <section id="mission" class="py-20 px-4 sm:px-6 lg:px-8">
-    <div class="container mx-auto grid gap-10 lg:grid-cols-[1.1fr_0.9fr] lg:items-center">
-      <div>
-        <p class="text-sm uppercase tracking-[0.2em] text-muted-foreground">
-          Mission
+  <!-- WORK -->
+  <section id="work" class="section section-work">
+    <div class="shell">
+      <header class="section-head">
+        <p class="label">Selected work</p>
+        <h2 class="section-title">Things I've actually shipped</h2>
+        <p class="section-lede">
+          Each of these runs in production. The proof is that you can open them.
         </p>
-        <h2 class="mt-4 text-3xl md:text-4xl font-semibold tracking-tight">
-          {data.companyProfile.mission}
-        </h2>
-        <p class="mt-4 text-muted-foreground">
-          {data.companyProfile.vision}
-        </p>
-      </div>
-      <div class="rounded-2xl border bg-background p-6 shadow-sm">
-        <p class="text-xs uppercase tracking-[0.2em] text-muted-foreground">
-          Founder
-        </p>
-        <p class="mt-4 text-sm text-muted-foreground">
-          {data.companyProfile.founderBio}
-        </p>
-        <div class="mt-6 text-sm text-muted-foreground">
-          Based in Wujiang, Suzhou. Building for a global developer audience.
-        </div>
-      </div>
+      </header>
+
+      {
+        projects.length === 0 ? (
+          <div class="empty">
+            <p>The first case studies are being written up. In the meantime,</p>
+            <a class="btn btn-primary" href="mailto:hello@dabang.dev">
+              tell me what you're building
+            </a>
+          </div>
+        ) : (
+          <div class="work-grid">
+            {projects.map((project) => (
+              <article class="work-card">
+                <div class="win-bar">
+                  <span class="win-dots" aria-hidden="true">
+                    <i /> <i /> <i />
+                  </span>
+                  <span class={`win-status win-${project.status}`}>
+                    {statusLabel[project.status] ?? project.status}
+                  </span>
+                </div>
+                <div class="work-body">
+                  <h3>{project.name}</h3>
+                  {project.summary && <p>{project.summary}</p>}
+                  {project.platforms.length > 0 && (
+                    <ul class="tags">
+                      {project.platforms.map((p) => (
+                        <li>{p}</li>
+                      ))}
+                    </ul>
+                  )}
+                  {project.metrics.length > 0 && (
+                    <dl class="work-metrics">
+                      {project.metrics.slice(0, 3).map((m) => (
+                        <div>
+                          <dt>
+                            {compact.format(m.value)}
+                            <span>{m.unit}</span>
+                          </dt>
+                          <dd>{m.metricLabel}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  )}
+                </div>
+              </article>
+            ))}
+          </div>
+        )
+      }
     </div>
   </section>
 
-  <FocusAreas focusAreas={data.focusAreas} />
-  <Projects projects={data.projects} />
-
-  <section id="metrics" class="py-20 px-4 sm:px-6 lg:px-8">
-    <div class="container mx-auto">
-      <div class="flex flex-col gap-4 md:flex-row md:items-end md:justify-between mb-12">
-        <div>
-          <p class="text-sm uppercase tracking-[0.2em] text-muted-foreground">
-            Metrics
-          </p>
-          <h2 class="text-3xl md:text-4xl font-semibold tracking-tight">
-            Evidence that experiments turn into outcomes
-          </h2>
-        </div>
-        <p class="text-muted-foreground max-w-md">
-          Key numbers are gathered via a shared SDK so every project reports
-          progress in the same language.
-        </p>
-      </div>
-
-      {metrics.length === 0 ? (
-        <div class="rounded-2xl border border-dashed p-10 text-center text-muted-foreground">
-          Metrics will appear here once the first projects report results.
-        </div>
-      ) : (
-        <div class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {metrics.map((metric) => (
-            <div class="rounded-2xl border bg-background p-5 shadow-sm">
-              <div class="text-xs uppercase tracking-[0.2em] text-muted-foreground">
-                {metric.project}
-              </div>
-              <div class="mt-3 text-2xl font-semibold">
-                {formatMetric.format(metric.value)} {metric.unit}
-              </div>
-              <div class="mt-2 text-sm text-muted-foreground">
-                {metric.label}
-              </div>
+  <!-- METRICS BAND -->
+  {
+    metrics.length > 0 && (
+      <section class="metrics-band">
+        <div class="shell metrics-inner">
+          {metrics.slice(0, 4).map((m) => (
+            <div class="metric">
+              <span class="metric-value">
+                {compact.format(m.value)}
+                <span class="metric-unit">{m.unit}</span>
+              </span>
+              <span class="metric-label">{m.label}</span>
+              <span class="metric-project">{m.project}</span>
             </div>
           ))}
         </div>
-      )}
+      </section>
+    )
+  }
+
+  <!-- ABOUT -->
+  <section id="about" class="section">
+    <div class="shell about-grid">
+      <div>
+        <p class="label">About</p>
+        <h2 class="section-title">One person, whole stack</h2>
+        <p class="about-body">{profile.founderBio}</p>
+        <p class="about-body">{heroSummary}</p>
+      </div>
+      <aside class="about-card">
+        <p class="mono-label">Based</p>
+        <p>Wujiang, Suzhou — building for a global audience.</p>
+        <p class="mono-label">Working with</p>
+        <p>Founders and teams who need something built well, and quickly.</p>
+        <a class="link-arrow" href="mailto:hello@dabang.dev">hello@dabang.dev →</a>
+      </aside>
     </div>
   </section>
 
-  <Updates />
-  <SocialLinks socialChannels={data.socialChannels} />
+  <!-- CONTACT -->
+  <section id="contact" class="section">
+    <div class="shell contact">
+      <p class="label">Contact</p>
+      <h2 class="contact-title">Have something to build?</h2>
+      <p class="contact-lede">
+        Tell me the problem in a couple of sentences. If it's a fit, you'll hear
+        back within a day or two.
+      </p>
+      <a class="btn btn-primary btn-lg" href="mailto:hello@dabang.dev"
+        >hello@dabang.dev</a
+      >
+    </div>
+  </section>
+
   <SubscribeForm subscriptionCount={data.subscriptionCount} />
+
+  <style>
+    .section {
+      padding: 5.5rem 0;
+    }
+    .label {
+      margin: 0 0 0.75rem;
+      font-family: var(--brand-font-mono);
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.16em;
+      color: var(--forest);
+    }
+    .section-head {
+      max-width: 46rem;
+      margin-bottom: 2.75rem;
+    }
+    .section-title {
+      margin: 0;
+      font-size: clamp(1.9rem, 3.4vw, 2.75rem);
+      font-weight: 600;
+      letter-spacing: -0.03em;
+      line-height: 1.05;
+    }
+    .section-lede {
+      margin: 1rem 0 0;
+      max-width: 40rem;
+      color: var(--brand-muted);
+      font-size: 1.02rem;
+      line-height: 1.7;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      padding: 0.75rem 1.35rem;
+      border-radius: 999px;
+      font-weight: 600;
+      font-size: 0.95rem;
+      text-decoration: none;
+      transition:
+        transform 0.15s ease,
+        background 0.15s ease;
+    }
+    .btn-primary {
+      background: var(--forest);
+      color: var(--paper);
+      box-shadow: 0 14px 30px -18px rgba(31, 107, 69, 0.85);
+    }
+    .btn-primary:hover {
+      background: var(--forest-deep);
+      transform: translateY(-1px);
+    }
+    .btn-ghost {
+      color: var(--ink);
+      border: 1px solid var(--line-strong);
+    }
+    .btn-ghost:hover {
+      background: var(--panel);
+    }
+    .btn-lg {
+      padding: 0.95rem 1.9rem;
+      font-size: 1.05rem;
+      font-family: var(--brand-font-mono);
+    }
+
+    /* APPROACH */
+    .service-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1.1rem;
+    }
+    .service {
+      padding: 1.6rem;
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 1rem;
+    }
+    .service h3 {
+      margin: 0.9rem 0 0.5rem;
+      font-size: 1.2rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+    .service p {
+      margin: 0;
+      color: var(--brand-muted);
+      font-size: 0.94rem;
+      line-height: 1.65;
+    }
+    .dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      background: var(--forest);
+    }
+    .dot-active {
+      background: var(--forest);
+    }
+    .dot-concept {
+      background: var(--ember);
+    }
+    .dot-paused {
+      background: var(--brand-muted);
+    }
+
+    /* WORK */
+    .section-work {
+      background: var(--panel);
+      border-block: 1px solid var(--line);
+    }
+    .work-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 1.25rem;
+    }
+    .work-card {
+      background: var(--paper);
+      border: 1px solid var(--line-strong);
+      border-radius: 0.9rem;
+      overflow: hidden;
+      transition:
+        transform 0.18s ease,
+        box-shadow 0.18s ease;
+    }
+    .work-card:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 26px 50px -32px rgba(23, 32, 27, 0.5);
+    }
+    .win-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.6rem 0.9rem;
+      background: var(--panel-2);
+      border-bottom: 1px solid var(--line);
+    }
+    .win-dots {
+      display: inline-flex;
+      gap: 6px;
+    }
+    .win-dots i {
+      width: 9px;
+      height: 9px;
+      border-radius: 999px;
+      background: var(--line-strong);
+    }
+    .win-status {
+      font-family: var(--brand-font-mono);
+      font-size: 0.7rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--brand-muted);
+    }
+    .win-active {
+      color: var(--forest);
+    }
+    .win-concept {
+      color: var(--ember);
+    }
+    .work-body {
+      padding: 1.4rem 1.5rem 1.6rem;
+    }
+    .work-body h3 {
+      margin: 0;
+      font-size: 1.35rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+    .work-body p {
+      margin: 0.6rem 0 0;
+      color: var(--ink-soft);
+      font-size: 0.96rem;
+      line-height: 1.65;
+    }
+    .tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      margin: 1.1rem 0 0;
+      padding: 0;
+      list-style: none;
+    }
+    .tags li {
+      font-family: var(--brand-font-mono);
+      font-size: 0.72rem;
+      padding: 0.28rem 0.6rem;
+      border-radius: 999px;
+      background: var(--forest-soft);
+      color: var(--forest-deep);
+    }
+    .work-metrics {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1.75rem;
+      margin: 1.35rem 0 0;
+      padding-top: 1.2rem;
+      border-top: 1px solid var(--line);
+    }
+    .work-metrics dt {
+      font-size: 1.35rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .work-metrics dt span {
+      font-size: 0.85rem;
+      margin-left: 2px;
+      color: var(--brand-muted);
+    }
+    .work-metrics dd {
+      margin: 0.15rem 0 0;
+      font-size: 0.78rem;
+      color: var(--brand-muted);
+    }
+    .empty {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 1.25rem;
+      padding: 2.5rem;
+      border: 1px dashed var(--line-strong);
+      border-radius: 1rem;
+      color: var(--ink-soft);
+    }
+
+    /* METRICS BAND */
+    .metrics-band {
+      background: var(--ink);
+      color: var(--paper);
+    }
+    .metrics-inner {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1.5rem;
+      padding: 3rem 0;
+    }
+    .metric {
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+    }
+    .metric-value {
+      font-size: clamp(1.8rem, 3vw, 2.5rem);
+      font-weight: 700;
+      letter-spacing: -0.03em;
+    }
+    .metric-unit {
+      font-size: 0.9rem;
+      margin-left: 3px;
+      color: color-mix(in srgb, var(--paper) 65%, transparent);
+    }
+    .metric-label {
+      font-size: 0.85rem;
+      color: color-mix(in srgb, var(--paper) 78%, transparent);
+    }
+    .metric-project {
+      font-family: var(--brand-font-mono);
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--forest-soft);
+    }
+
+    /* ABOUT */
+    .about-grid {
+      display: grid;
+      grid-template-columns: 1.4fr 0.9fr;
+      gap: 3rem;
+      align-items: start;
+    }
+    .about-body {
+      margin: 1.1rem 0 0;
+      max-width: 44ch;
+      color: var(--ink-soft);
+      font-size: 1.02rem;
+      line-height: 1.75;
+    }
+    .about-card {
+      padding: 1.75rem;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 1rem;
+    }
+    .about-card p {
+      margin: 0 0 1.1rem;
+      font-size: 0.95rem;
+      color: var(--ink-soft);
+    }
+    .about-card .mono-label {
+      margin-top: 0.4rem;
+    }
+    .link-arrow {
+      display: inline-block;
+      margin-top: 0.4rem;
+      font-family: var(--brand-font-mono);
+      font-size: 0.9rem;
+      color: var(--forest);
+      text-decoration: none;
+    }
+    .link-arrow:hover {
+      color: var(--forest-deep);
+    }
+
+    /* CONTACT */
+    .contact {
+      text-align: center;
+      max-width: 42rem;
+      margin-inline: auto;
+    }
+    .contact-title {
+      margin: 0.5rem 0 0;
+      font-size: clamp(2rem, 4vw, 3rem);
+      font-weight: 700;
+      letter-spacing: -0.035em;
+    }
+    .contact-lede {
+      margin: 1rem auto 2rem;
+      max-width: 34rem;
+      color: var(--brand-muted);
+      font-size: 1.05rem;
+      line-height: 1.7;
+    }
+
+    @media (max-width: 860px) {
+      .about-grid {
+        grid-template-columns: 1fr;
+      }
+      .metrics-inner {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 2rem 1.5rem;
+      }
+    }
+    @media (max-width: 760px) {
+      .section {
+        padding: 4rem 0;
+      }
+      .service-grid,
+      .work-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
 </BaseLayout>

@@ -25,7 +25,8 @@ export function ImageOptimizePlugin() {
   const [isDragging, setIsDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const { run } = usePluginWorker(
-    () => new Worker(new URL("./worker.ts", import.meta.url), { type: "module" }),
+    () =>
+      new Worker(new URL("./worker.ts", import.meta.url), { type: "module" }),
   );
 
   // Keep the latest items for the unmount-only revoke below without re-running
@@ -60,7 +61,9 @@ export function ImageOptimizePlugin() {
       // native <img>, so we can't read their dimensions here. That only affects
       // the source thumbnail — the Wasm core still decodes them — so a failed
       // read is non-fatal: accept the file, skip the preview thumbnail.
-      const sourceDimensions = await readImageDimensions(sourceUrl).catch(() => null);
+      const sourceDimensions = await readImageDimensions(sourceUrl).catch(
+        () => null,
+      );
       accepted.push({
         id: crypto.randomUUID(),
         file,
@@ -81,7 +84,9 @@ export function ImageOptimizePlugin() {
             (max, item) => Math.max(max, item.sourceDimensions?.width ?? 0),
             0,
           );
-          setTargetWidth(widest > 0 ? Math.min(widest, DEFAULT_WIDTH) : DEFAULT_WIDTH);
+          setTargetWidth(
+            widest > 0 ? Math.min(widest, DEFAULT_WIDTH) : DEFAULT_WIDTH,
+          );
         }
         return [...prev, ...accepted];
       });
@@ -117,7 +122,11 @@ export function ImageOptimizePlugin() {
   }
 
   function settingsError(): string | null {
-    if (!Number.isInteger(targetWidth) || targetWidth < 1 || targetWidth > 8192) {
+    if (
+      !Number.isInteger(targetWidth) ||
+      targetWidth < 1 ||
+      targetWidth > 8192
+    ) {
       return "目标宽度必须是 1 到 8192 之间的整数。";
     }
     return null;
@@ -125,20 +134,27 @@ export function ImageOptimizePlugin() {
 
   async function processItem(id: string, file: File) {
     setItems((prev) =>
-      prev.map((item) => (item.id === id ? { ...item, status: "processing", error: null } : item)),
+      prev.map((item) =>
+        item.id === id ? { ...item, status: "processing", error: null } : item,
+      ),
     );
     const startedAt = performance.now();
     try {
       const fileBytes = await file.arrayBuffer();
-      const { bytes } = await run<ResizeRequestPayload, ResizeResult>("resize", {
-        fileBytes,
-        targetWidth,
-        quality,
-      });
+      const { bytes } = await run<ResizeRequestPayload, ResizeResult>(
+        "resize",
+        {
+          fileBytes,
+          targetWidth,
+          quality,
+        },
+      );
       // ResizeResult#bytes is typed as plain Uint8Array (ArrayBufferLike-backed);
       // it's always allocated fresh in worker.ts, so it's safe to narrow to
       // Uint8Array<ArrayBuffer> for the DOM Blob constructor's BlobPart type.
-      const blob = new Blob([bytes as Uint8Array<ArrayBuffer>], { type: "image/webp" });
+      const blob = new Blob([bytes as Uint8Array<ArrayBuffer>], {
+        type: "image/webp",
+      });
       const url = URL.createObjectURL(blob);
       const dimensions = await readImageDimensions(url);
       const result: ProcessedResult = {
@@ -239,32 +255,37 @@ export function ImageOptimizePlugin() {
   ).length;
 
   return (
-    <div className="app-shell">
-      <header className="site-header">
-        <a className="brand" href="#top" aria-label="Dabang Local Image 首页">
-          <span className="brand-mark" aria-hidden="true">
-            <LogoIcon />
-          </span>
-          <span>Dabang Local Image</span>
-        </a>
-        <div className="privacy-chip">
-          <LockIcon />
-          100% 浏览器本地处理
-        </div>
-      </header>
-
+    <div className="app-shell tool-page image-tool">
       <main id="top">
         <section className="hero">
-          <p className="eyebrow">LOCAL-FIRST IMAGE TOOL</p>
-          <h1>商品图变轻，<br />隐私不离开电脑。</h1>
-          <p className="hero-copy">
-            使用 Rust 与 WebAssembly 在你的浏览器中批量缩放常用位图并转换为 WebP。
-            文件不经过上传，也不依赖后端服务。
-          </p>
+          <div className="hero-copy-group">
+            <p className="eyebrow">LOCAL-FIRST IMAGE TOOL</p>
+            <h1>
+              商品图变轻，
+              <br />
+              隐私不离开电脑。
+            </h1>
+            <p className="hero-copy">
+              使用 Rust 与 WebAssembly 在浏览器中批量缩放常用位图并转换为
+              WebP。无需上传，也不依赖后端服务。
+            </p>
+          </div>
           <div className="hero-facts" aria-label="产品特点">
-            <span><BoltIcon />本地高速处理</span>
-            <span><ImageIcon />7 种输入格式</span>
-            <span><ShieldIcon />无上传请求</span>
+            <span>
+              <BoltIcon />
+              <b>本地高速处理</b>
+              <small>Rust + Wasm</small>
+            </span>
+            <span>
+              <ImageIcon />
+              <b>7 种输入格式</b>
+              <small>支持批量队列</small>
+            </span>
+            <span>
+              <ShieldIcon />
+              <b>无上传请求</b>
+              <small>文件留在设备</small>
+            </span>
           </div>
         </section>
 
@@ -278,7 +299,9 @@ export function ImageOptimizePlugin() {
               }}
               onDragOver={(event) => event.preventDefault()}
               onDragLeave={(event) => {
-                if (!event.currentTarget.contains(event.relatedTarget as Node)) {
+                if (
+                  !event.currentTarget.contains(event.relatedTarget as Node)
+                ) {
                   setIsDragging(false);
                 }
               }}
@@ -293,7 +316,9 @@ export function ImageOptimizePlugin() {
                 type="button"
                 onClick={() => inputRef.current?.click()}
               >
-                <span className="upload-icon"><UploadIcon /></span>
+                <span className="upload-icon">
+                  <UploadIcon />
+                </span>
                 {items.length > 0 ? (
                   <>
                     <strong>继续添加图片</strong>
@@ -302,7 +327,10 @@ export function ImageOptimizePlugin() {
                 ) : (
                   <>
                     <strong>拖入商品图片，可一次多张</strong>
-                    <span>支持 JPG / PNG / BMP / WebP / GIF / TIFF / ICO，单张最大 100 MB</span>
+                    <span>
+                      支持 JPG / PNG / BMP / WebP / GIF / TIFF / ICO，单张最大
+                      100 MB
+                    </span>
                     <span className="choose-button">选择图片</span>
                   </>
                 )}
@@ -320,17 +348,46 @@ export function ImageOptimizePlugin() {
               />
             </div>
 
-            {error && <div className="error-message" role="alert">{error}</div>}
+            {error && (
+              <div className="error-message" role="alert">
+                {error}
+              </div>
+            )}
 
             {(summary.doneCount > 0 || summary.errorCount > 0) && (
               <div className="batch-summary" aria-live="polite">
                 <div className="summary-metrics">
-                  <div><span>成功</span><strong>{summary.doneCount}/{items.length}</strong></div>
-                  <div><span>处理前</span><strong>{formatBytes(summary.totalBefore)}</strong></div>
-                  <div><span>处理后</span><strong>{formatBytes(summary.totalAfter)}</strong></div>
-                  <div className={summary.savings !== null && summary.savings >= 0 ? "positive" : ""}>
-                    <span>{summary.savings !== null && summary.savings >= 0 ? "节省" : "增加"}</span>
-                    <strong>{summary.savings === null ? "—" : `${Math.abs(summary.savings).toFixed(1)}%`}</strong>
+                  <div>
+                    <span>成功</span>
+                    <strong>
+                      {summary.doneCount}/{items.length}
+                    </strong>
+                  </div>
+                  <div>
+                    <span>处理前</span>
+                    <strong>{formatBytes(summary.totalBefore)}</strong>
+                  </div>
+                  <div>
+                    <span>处理后</span>
+                    <strong>{formatBytes(summary.totalAfter)}</strong>
+                  </div>
+                  <div
+                    className={
+                      summary.savings !== null && summary.savings >= 0
+                        ? "positive"
+                        : ""
+                    }
+                  >
+                    <span>
+                      {summary.savings !== null && summary.savings >= 0
+                        ? "节省"
+                        : "增加"}
+                    </span>
+                    <strong>
+                      {summary.savings === null
+                        ? "—"
+                        : `${Math.abs(summary.savings).toFixed(1)}%`}
+                    </strong>
                   </div>
                 </div>
                 <button
@@ -339,10 +396,13 @@ export function ImageOptimizePlugin() {
                   onClick={downloadZip}
                   disabled={doneCount === 0 || isProcessing}
                 >
-                  <DownloadIcon />下载全部 ZIP（{doneCount}）
+                  <DownloadIcon />
+                  下载全部 ZIP（{doneCount}）
                 </button>
                 {summary.errorCount > 0 && (
-                  <p className="summary-note">{summary.errorCount} 张处理失败，可单独重试。</p>
+                  <p className="summary-note">
+                    {summary.errorCount} 张处理失败，可单独重试。
+                  </p>
                 )}
               </div>
             )}
@@ -350,7 +410,10 @@ export function ImageOptimizePlugin() {
             {items.length > 0 && (
               <ul className="queue-list">
                 {items.map((item) => (
-                  <li key={item.id} className={`queue-item status-${item.status}`}>
+                  <li
+                    key={item.id}
+                    className={`queue-item status-${item.status}`}
+                  >
                     <div className="queue-thumb">
                       {item.result ? (
                         <img src={item.result.url} alt="" />
@@ -364,13 +427,18 @@ export function ImageOptimizePlugin() {
                       <strong title={item.file.name}>
                         {item.result ? item.result.filename : item.file.name}
                       </strong>
-                      <span className={`queue-sub${item.status === "error" ? " is-error" : ""}`}>
+                      <span
+                        className={`queue-sub${item.status === "error" ? " is-error" : ""}`}
+                      >
                         {renderSubline(item)}
                       </span>
                     </div>
                     <div className="queue-actions">
                       {item.status === "processing" && (
-                        <span className="status-chip"><SpinnerIcon />处理中</span>
+                        <span className="status-chip">
+                          <SpinnerIcon />
+                          处理中
+                        </span>
                       )}
                       {item.status === "done" && item.result && (
                         <a
@@ -420,7 +488,9 @@ export function ImageOptimizePlugin() {
               <span className="format-badge">WEBP</span>
             </div>
 
-            <label className="field-label" htmlFor="target-width">目标宽度</label>
+            <label className="field-label" htmlFor="target-width">
+              目标宽度
+            </label>
             <div className="number-control">
               <input
                 id="target-width"
@@ -433,10 +503,14 @@ export function ImageOptimizePlugin() {
               />
               <span>px</span>
             </div>
-            <p className="field-help">应用于队列中的每一张图，高度按各自比例自动计算。</p>
+            <p className="field-help">
+              应用于队列中的每一张图，高度按各自比例自动计算。
+            </p>
 
             <div className="slider-heading">
-              <label className="field-label" htmlFor="quality">图片质量</label>
+              <label className="field-label" htmlFor="quality">
+                图片质量
+              </label>
               <output htmlFor="quality">{quality}%</output>
             </div>
             <input
@@ -448,7 +522,10 @@ export function ImageOptimizePlugin() {
               value={quality}
               onChange={(event) => setQuality(Number(event.target.value))}
             />
-            <div className="slider-scale"><span>更小</span><span>更清晰</span></div>
+            <div className="slider-scale">
+              <span>更小</span>
+              <span>更清晰</span>
+            </div>
 
             <div className="local-note">
               <LockIcon />
@@ -465,9 +542,15 @@ export function ImageOptimizePlugin() {
               onClick={() => void processQueue()}
             >
               {isProcessing ? (
-                <><SpinnerIcon />正在处理 {processedCount}/{items.length}</>
+                <>
+                  <SpinnerIcon />
+                  正在处理 {processedCount}/{items.length}
+                </>
               ) : (
-                <><SparkIcon />开始处理{items.length > 0 ? `（${items.length}）` : ""}</>
+                <>
+                  <SparkIcon />
+                  开始处理{items.length > 0 ? `（${items.length}）` : ""}
+                </>
               )}
             </button>
             {items.length > 0 && (
@@ -489,9 +572,21 @@ export function ImageOptimizePlugin() {
             <h2 id="how-it-works">只有三步，没有服务器。</h2>
           </div>
           <ol>
-            <li><span>01</span><strong>读取</strong><p>浏览器读取本地文件为二进制数据。</p></li>
-            <li><span>02</span><strong>计算</strong><p>Rust Wasm 逐张完成解码、缩放和编码。</p></li>
-            <li><span>03</span><strong>下载</strong><p>浏览器生成临时链接供你单张或打包保存。</p></li>
+            <li>
+              <span>01</span>
+              <strong>读取</strong>
+              <p>浏览器读取本地文件为二进制数据。</p>
+            </li>
+            <li>
+              <span>02</span>
+              <strong>计算</strong>
+              <p>Rust Wasm 逐张完成解码、缩放和编码。</p>
+            </li>
+            <li>
+              <span>03</span>
+              <strong>下载</strong>
+              <p>浏览器生成临时链接供你单张或打包保存。</p>
+            </li>
           </ol>
         </section>
       </main>
@@ -512,19 +607,25 @@ function renderSubline(item: QueueItem) {
     return "处理中…";
   }
   if (item.status === "done" && item.result) {
-    const savings = item.file.size > 0 ? (1 - item.result.size / item.file.size) * 100 : null;
+    const savings =
+      item.file.size > 0 ? (1 - item.result.size / item.file.size) * 100 : null;
     const change =
-      savings === null ? "" : ` · ${savings >= 0 ? "节省" : "增加"} ${Math.abs(savings).toFixed(1)}%`;
+      savings === null
+        ? ""
+        : ` · ${savings >= 0 ? "节省" : "增加"} ${Math.abs(savings).toFixed(1)}%`;
     return `${formatBytes(item.file.size)} → ${formatBytes(item.result.size)}${change} · ${item.result.dimensions.width} × ${item.result.dimensions.height}`;
   }
-  const dims = item.sourceDimensions ? `${item.sourceDimensions.width} × ${item.sourceDimensions.height} · ` : "";
+  const dims = item.sourceDimensions
+    ? `${item.sourceDimensions.width} × ${item.sourceDimensions.height} · `
+    : "";
   return `${dims}${formatBytes(item.file.size)}`;
 }
 
 function readImageDimensions(url: string): Promise<ImageDetails> {
   return new Promise((resolve, reject) => {
     const image = new Image();
-    image.onload = () => resolve({ width: image.naturalWidth, height: image.naturalHeight });
+    image.onload = () =>
+      resolve({ width: image.naturalWidth, height: image.naturalHeight });
     image.onerror = () => reject(new Error("Image decode failed"));
     image.src = url;
   });
@@ -535,49 +636,177 @@ function normalizeError(error: unknown): string {
   return typeof error === "string" ? error : "图片处理失败，请换一张图片重试。";
 }
 
-type IconProps = { className?: string };
-
-function LogoIcon({ className }: IconProps) {
-  return <svg className={className} viewBox="0 0 28 28" fill="none" aria-hidden="true"><path d="M7 4.5h9.4a5.1 5.1 0 0 1 0 10.2H7V4.5Z" stroke="currentColor" strokeWidth="2.2"/><path d="M7 14.7h11a4.4 4.4 0 0 1 0 8.8H7v-8.8Z" stroke="currentColor" strokeWidth="2.2"/><path d="m10.5 10.2 2.2-2.3 2.4 2.5 1.6-1.6 2.4 2.5" stroke="currentColor" strokeWidth="1.5"/></svg>;
-}
-
 function LockIcon() {
-  return <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="4" y="8" width="12" height="9" rx="2" stroke="currentColor" strokeWidth="1.6"/><path d="M7 8V6a3 3 0 0 1 6 0v2" stroke="currentColor" strokeWidth="1.6"/></svg>;
+  return (
+    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+      <rect
+        x="4"
+        y="8"
+        width="12"
+        height="9"
+        rx="2"
+        stroke="currentColor"
+        strokeWidth="1.6"
+      />
+      <path
+        d="M7 8V6a3 3 0 0 1 6 0v2"
+        stroke="currentColor"
+        strokeWidth="1.6"
+      />
+    </svg>
+  );
 }
 
 function UploadIcon() {
-  return <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 16V5m0 0L8 9m4-4 4 4M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>;
+  return (
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M12 16V5m0 0L8 9m4-4 4 4M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
 }
 
 function DownloadIcon() {
-  return <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 3v9m0 0 3.5-3.5M10 12 6.5 8.5M4 14v2a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-2" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/></svg>;
+  return (
+    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+      <path
+        d="M10 3v9m0 0 3.5-3.5M10 12 6.5 8.5M4 14v2a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-2"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
 }
 
 function RetryIcon() {
-  return <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M15.5 6.5A6 6 0 1 0 16.5 11" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/><path d="M16.5 3.5V7H13" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/></svg>;
+  return (
+    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+      <path
+        d="M15.5 6.5A6 6 0 1 0 16.5 11"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      />
+      <path
+        d="M16.5 3.5V7H13"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
 }
 
 function CloseIcon() {
-  return <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M6 6l8 8M14 6l-8 8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/></svg>;
+  return (
+    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+      <path
+        d="M6 6l8 8M14 6l-8 8"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
 }
 
 function BoltIcon() {
-  return <svg viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="m10.3 1.8-6 8h4l-.6 6.4 6-8h-4l.6-6.4Z" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round"/></svg>;
+  return (
+    <svg viewBox="0 0 18 18" fill="none" aria-hidden="true">
+      <path
+        d="m10.3 1.8-6 8h4l-.6 6.4 6-8h-4l.6-6.4Z"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
 }
 
 function ImageIcon() {
-  return <svg viewBox="0 0 18 18" fill="none" aria-hidden="true"><rect x="2.2" y="3" width="13.6" height="12" rx="2" stroke="currentColor" strokeWidth="1.4"/><path d="m4.5 12 3-3 2.3 2.2 1.6-1.6 2.2 2.4" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round"/><circle cx="11.8" cy="6.7" r="1.1" fill="currentColor"/></svg>;
+  return (
+    <svg viewBox="0 0 18 18" fill="none" aria-hidden="true">
+      <rect
+        x="2.2"
+        y="3"
+        width="13.6"
+        height="12"
+        rx="2"
+        stroke="currentColor"
+        strokeWidth="1.4"
+      />
+      <path
+        d="m4.5 12 3-3 2.3 2.2 1.6-1.6 2.2 2.4"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinejoin="round"
+      />
+      <circle cx="11.8" cy="6.7" r="1.1" fill="currentColor" />
+    </svg>
+  );
 }
 
 function ShieldIcon() {
-  return <svg viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M9 1.8 14.5 4v4.2c0 3.5-2.2 6.3-5.5 8-3.3-1.7-5.5-4.5-5.5-8V4L9 1.8Z" stroke="currentColor" strokeWidth="1.4"/><path d="m6.5 8.8 1.6 1.6 3.4-3.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"/></svg>;
+  return (
+    <svg viewBox="0 0 18 18" fill="none" aria-hidden="true">
+      <path
+        d="M9 1.8 14.5 4v4.2c0 3.5-2.2 6.3-5.5 8-3.3-1.7-5.5-4.5-5.5-8V4L9 1.8Z"
+        stroke="currentColor"
+        strokeWidth="1.4"
+      />
+      <path
+        d="m6.5 8.8 1.6 1.6 3.4-3.5"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
 }
 
 function SparkIcon() {
-  return <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 2.5c.5 3.3 2.2 5 5.5 5.5-3.3.5-5 2.2-5.5 5.5C9.5 10.2 7.8 8.5 4.5 8 7.8 7.5 9.5 5.8 10 2.5Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round"/><path d="M15.5 12.5c.2 1.4 1 2.2 2.4 2.4-1.4.2-2.2 1-2.4 2.4-.2-1.4-1-2.2-2.4-2.4 1.4-.2 2.2-1 2.4-2.4Z" fill="currentColor"/></svg>;
+  return (
+    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+      <path
+        d="M10 2.5c.5 3.3 2.2 5 5.5 5.5-3.3.5-5 2.2-5.5 5.5C9.5 10.2 7.8 8.5 4.5 8 7.8 7.5 9.5 5.8 10 2.5Z"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M15.5 12.5c.2 1.4 1 2.2 2.4 2.4-1.4.2-2.2 1-2.4 2.4-.2-1.4-1-2.2-2.4-2.4 1.4-.2 2.2-1 2.4-2.4Z"
+        fill="currentColor"
+      />
+    </svg>
+  );
 }
 
 function SpinnerIcon() {
-  return <svg className="spinner" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="7" stroke="currentColor" strokeOpacity=".28" strokeWidth="2"/><path d="M10 3a7 7 0 0 1 7 7" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/></svg>;
+  return (
+    <svg className="spinner" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+      <circle
+        cx="10"
+        cy="10"
+        r="7"
+        stroke="currentColor"
+        strokeOpacity=".28"
+        strokeWidth="2"
+      />
+      <path
+        d="M10 3a7 7 0 0 1 7 7"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
 }
-
