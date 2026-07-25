@@ -83,6 +83,34 @@ function stripJpeg(input: Uint8Array): Uint8Array {
   return assemble(input, ranges);
 }
 
+// Ancillary chunks that can carry personal metadata.
+const PNG_DROP_CHUNKS = new Set(["eXIf", "tEXt", "iTXt", "zTXt", "tIME"]);
+
+function stripPng(input: Uint8Array): Uint8Array {
+  const ranges: Range[] = [[0, 8]]; // 8-byte signature
+  let i = 8;
+  while (i + 8 <= input.length) {
+    const length =
+      ((input[i] << 24) |
+        (input[i + 1] << 16) |
+        (input[i + 2] << 8) |
+        input[i + 3]) >>>
+      0;
+    const type = latin1.decode(input.subarray(i + 4, i + 8));
+    const chunkEnd = i + 12 + length; // 4 len + 4 type + data + 4 CRC
+    if (chunkEnd > input.length) {
+      // Garbage/malformed length: never drop or fabricate bytes when in
+      // doubt. Copy the remainder verbatim and stop.
+      ranges.push([i, input.length]);
+      break;
+    }
+    if (!PNG_DROP_CHUNKS.has(type)) ranges.push([i, chunkEnd]);
+    i = chunkEnd;
+    if (type === "IEND") break;
+  }
+  return assemble(input, ranges);
+}
+
 export function detectFormat(
   input: Uint8Array,
   mime: string,
@@ -108,7 +136,7 @@ export function stripMetadata(input: Uint8Array, mime: string): Uint8Array {
     case "jpeg":
       return stripJpeg(input);
     case "png":
-      throw new Error("PNG stripping not implemented");
+      return stripPng(input);
     case "webp":
       throw new Error("WebP stripping not implemented");
     default:

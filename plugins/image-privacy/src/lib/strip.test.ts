@@ -84,3 +84,66 @@ describe("stripMetadata (JPEG)", () => {
     expect(Array.from(withFill.subarray(-4))).toEqual([0xaa, 0xbb, 0xff, 0xd9]);
   });
 });
+
+function chunk(type: string, data: number[]): number[] {
+  const len = data.length;
+  const t = [...type].map((c) => c.charCodeAt(0));
+  // 4-byte length (big-endian), type, data, 4-byte CRC (dummy — we don't verify).
+  return [
+    (len >>> 24) & 0xff, (len >>> 16) & 0xff, (len >>> 8) & 0xff, len & 0xff,
+    ...t, ...data, 0x00, 0x00, 0x00, 0x00,
+  ];
+}
+
+function makePng(): Uint8Array {
+  return new Uint8Array([
+    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, // signature
+    ...chunk("IHDR", [1, 2, 3, 4]),
+    ...chunk("tEXt", [5, 6, 7, 8, 9]), // drop
+    ...chunk("eXIf", [10, 11, 12, 13, 14, 15]), // drop
+    ...chunk("IDAT", [0x42, 0x43, 0x44]), // keep
+    ...chunk("IEND", []), // keep
+  ]);
+}
+
+describe("stripMetadata (PNG)", () => {
+  it("removes tEXt/eXIf chunks but keeps IHDR/IDAT/IEND", () => {
+    const out = stripMetadata(makePng(), "image/png");
+    const text = latin1Decode(out);
+    expect(text.includes("tEXt")).toBe(false);
+    expect(text.includes("eXIf")).toBe(false);
+    expect(text.includes("IHDR")).toBe(true);
+    expect(text.includes("IDAT")).toBe(true);
+    expect(text.includes("IEND")).toBe(true);
+    // Signature preserved
+    expect(Array.from(out.subarray(0, 8))).toEqual([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+    ]);
+  });
+});
+
+function latin1Decode(bytes: Uint8Array): string {
+  return new TextDecoder("latin1").decode(bytes);
+}
+
+// A tEXt chunk header that declares a length running well past the end of
+// the buffer, followed by only a couple of garbage/truncated bytes (no CRC).
+function makeTruncatedPng(): Uint8Array {
+  return new Uint8Array([
+    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, // signature
+    ...chunk("IHDR", [1, 2, 3, 4]),
+    0x00, 0x00, 0x10, 0x00, // declared length = 4096 (far beyond remaining bytes)
+    0x74, 0x45, 0x58, 0x74, // type "tEXt"
+    0xaa, 0xbb, // truncated garbage data, buffer ends abruptly
+  ]);
+}
+
+describe("stripMetadata (PNG) malformed input", () => {
+  it("copies a truncated/garbage-length chunk verbatim instead of corrupting the buffer", () => {
+    const input = makeTruncatedPng();
+    const out = stripMetadata(input, "image/png");
+    // Never fabricate or drop bytes on malformed input: fall back to a
+    // verbatim copy of the remainder rather than reading out of bounds.
+    expect(Array.from(out)).toEqual(Array.from(input));
+  });
+});
