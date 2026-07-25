@@ -102,12 +102,17 @@ function stripPng(input: Uint8Array): Uint8Array {
       // Garbage/malformed length: never drop or fabricate bytes when in
       // doubt. Copy the remainder verbatim and stop.
       ranges.push([i, input.length]);
+      i = input.length;
       break;
     }
     if (!PNG_DROP_CHUNKS.has(type)) ranges.push([i, chunkEnd]);
     i = chunkEnd;
     if (type === "IEND") break;
   }
+  // Any bytes left over — whether the loop ran out of header room or broke
+  // on IEND with trailing garbage still present — must be preserved
+  // verbatim rather than silently dropped.
+  if (i < input.length) ranges.push([i, input.length]);
   return assemble(input, ranges);
 }
 
@@ -136,11 +141,16 @@ function stripWebp(input: Uint8Array): Uint8Array {
       // Garbage/malformed size: never drop or fabricate bytes when in
       // doubt. Copy the remainder verbatim and stop.
       bodyRanges.push([i, input.length]);
+      i = input.length;
       break;
     }
     if (!WEBP_DROP_CHUNKS.has(fourcc)) bodyRanges.push([i, chunkEnd]);
     i = chunkEnd;
   }
+  // Any bytes left over (fewer than a full 8-byte chunk header) must be
+  // preserved verbatim rather than silently dropped. This runs before the
+  // RIFF size is recomputed below, so the size still tracks output length.
+  if (i < input.length) bodyRanges.push([i, input.length]);
   let bodyLen = 0;
   for (const [s, e] of bodyRanges) bodyLen += e - s;
   const out = new Uint8Array(12 + bodyLen);

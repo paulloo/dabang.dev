@@ -148,6 +148,31 @@ describe("stripMetadata (PNG) malformed input", () => {
   });
 });
 
+// A well-formed PNG followed by 3 arbitrary trailing bytes after IEND (not a
+// full 8-byte chunk header). Real-world files sometimes carry trailing
+// garbage; it must never be silently dropped.
+function makePngWithTrailingBytes(): Uint8Array {
+  const base = makePng();
+  const trailing = [0xde, 0xad, 0xbe];
+  const out = new Uint8Array(base.length + trailing.length);
+  out.set(base, 0);
+  out.set(trailing, base.length);
+  return out;
+}
+
+describe("stripMetadata (PNG) trailing bytes after IEND", () => {
+  it("preserves trailing bytes after IEND instead of dropping them", () => {
+    const input = makePngWithTrailingBytes();
+    const out = stripMetadata(input, "image/png");
+    const text = latin1Decode(out);
+    // Metadata chunks still stripped.
+    expect(text.includes("tEXt")).toBe(false);
+    expect(text.includes("eXIf")).toBe(false);
+    // Trailing bytes preserved verbatim at the end of the output.
+    expect(Array.from(out.subarray(-3))).toEqual([0xde, 0xad, 0xbe]);
+  });
+});
+
 function webpChunk(fourcc: string, data: number[]): number[] {
   const size = data.length;
   const cc = [...fourcc].map((c) => c.charCodeAt(0));
@@ -214,5 +239,31 @@ describe("stripMetadata (WebP) malformed input", () => {
     // fourcc that would normally be stripped (EXIF): fall back to a
     // verbatim copy of the remainder rather than reading out of bounds.
     expect(Array.from(out)).toEqual(Array.from(input));
+  });
+});
+
+// A well-formed WebP followed by 3 arbitrary trailing bytes (fewer than a
+// full 8-byte chunk header). Trailing garbage after the last chunk must be
+// preserved, not dropped, even though it changes the recomputed RIFF size.
+function makeWebpWithTrailingBytes(): Uint8Array {
+  const base = makeWebp();
+  const trailing = [0xca, 0xfe, 0x00];
+  const out = new Uint8Array(base.length + trailing.length);
+  out.set(base, 0);
+  out.set(trailing, base.length);
+  return out;
+}
+
+describe("stripMetadata (WebP) trailing bytes after last chunk", () => {
+  it("preserves trailing bytes and keeps the RIFF size consistent with output length", () => {
+    const input = makeWebpWithTrailingBytes();
+    const out = stripMetadata(input, "image/webp");
+    // Trailing bytes preserved verbatim at the end of the output.
+    expect(Array.from(out.subarray(-3))).toEqual([0xca, 0xfe, 0x00]);
+    // RIFF size field must still equal total length - 8, even though it now
+    // includes the trailing bytes.
+    const riffSize =
+      out[4] | (out[5] << 8) | (out[6] << 16) | (out[7] << 24);
+    expect(riffSize >>> 0).toBe(out.length - 8);
   });
 });
