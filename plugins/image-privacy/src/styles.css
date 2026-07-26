@@ -1,0 +1,48 @@
+.image-privacy {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.image-privacy-dropzone {
+  border: 1px dashed var(--border, #d4d4d8);
+  border-radius: 0.75rem;
+  padding: 2rem;
+  text-align: center;
+  cursor: pointer;
+}
+
+.image-privacy-dropzone.is-dragging {
+  border-color: var(--primary, #6366f1);
+}
+
+.image-privacy-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.image-privacy-row {
+  display: grid;
+  grid-template-columns: 48px 1fr auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid var(--border, #e4e4e7);
+  border-radius: 0.5rem;
+}
+
+.image-privacy-badge {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+}
+
+.image-privacy-badge.is-gps { background: #fee2e2; color: #b91c1c; }
+.image-privacy-badge.is-fingerprint { background: #fef9c3; color: #a16207; }
+.image-privacy-badge.is-clean { background: #dcfce7; color: #15803d; }
+.image-privacy-badge.is-unknown { background: #e5e7eb; color: #374151; }

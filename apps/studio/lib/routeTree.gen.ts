@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './../routes/__root'
 import { Route as VideoCompressRouteImport } from './../routes/video-compress'
+import { Route as ImagePrivacyRouteImport } from './../routes/image-privacy'
 import { Route as ImageOptimizeRouteImport } from './../routes/image-optimize'
 import { Route as AiChatRouteImport } from './../routes/ai-chat'
 import { Route as IndexRouteImport } from './../routes/index'
@@ -17,6 +18,11 @@ import { Route as IndexRouteImport } from './../routes/index'
 const VideoCompressRoute = VideoCompressRouteImport.update({
   id: '/video-compress',
   path: '/video-compress',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ImagePrivacyRoute = ImagePrivacyRouteImport.update({
+  id: '/image-privacy',
+  path: '/image-privacy',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ImageOptimizeRoute = ImageOptimizeRouteImport.update({
@@ -39,12 +45,14 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/ai-chat': typeof AiChatRoute
   '/image-optimize': typeof ImageOptimizeRoute
+  '/image-privacy': typeof ImagePrivacyRoute
   '/video-compress': typeof VideoCompressRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/ai-chat': typeof AiChatRoute
   '/image-optimize': typeof ImageOptimizeRoute
+  '/image-privacy': typeof ImagePrivacyRoute
   '/video-compress': typeof VideoCompressRoute
 }
 export interface FileRoutesById {
@@ -52,20 +60,38 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/ai-chat': typeof AiChatRoute
   '/image-optimize': typeof ImageOptimizeRoute
+  '/image-privacy': typeof ImagePrivacyRoute
   '/video-compress': typeof VideoCompressRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/ai-chat' | '/image-optimize' | '/video-compress'
+  fullPaths:
+    | '/'
+    | '/ai-chat'
+    | '/image-optimize'
+    | '/image-privacy'
+    | '/video-compress'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/ai-chat' | '/image-optimize' | '/video-compress'
-  id: '__root__' | '/' | '/ai-chat' | '/image-optimize' | '/video-compress'
+  to:
+    | '/'
+    | '/ai-chat'
+    | '/image-optimize'
+    | '/image-privacy'
+    | '/video-compress'
+  id:
+    | '__root__'
+    | '/'
+    | '/ai-chat'
+    | '/image-optimize'
+    | '/image-privacy'
+    | '/video-compress'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AiChatRoute: typeof AiChatRoute
   ImageOptimizeRoute: typeof ImageOptimizeRoute
+  ImagePrivacyRoute: typeof ImagePrivacyRoute
   VideoCompressRoute: typeof VideoCompressRoute
 }
 
@@ -76,6 +102,13 @@ declare module '@tanstack/react-router' {
       path: '/video-compress'
       fullPath: '/video-compress'
       preLoaderRoute: typeof VideoCompressRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/image-privacy': {
+      id: '/image-privacy'
+      path: '/image-privacy'
+      fullPath: '/image-privacy'
+      preLoaderRoute: typeof ImagePrivacyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/image-optimize': {
@@ -106,6 +139,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AiChatRoute: AiChatRoute,
   ImageOptimizeRoute: ImageOptimizeRoute,
+  ImagePrivacyRoute: ImagePrivacyRoute,
   VideoCompressRoute: VideoCompressRoute,
 }
 export const routeTree = rootRouteImport

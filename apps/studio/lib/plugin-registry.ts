@@ -1,6 +1,7 @@
 import { parsePluginManifest, type PluginManifest } from "@repo/plugin-sdk";
 import aiChatManifestRaw from "@repo/plugin-ai-chat/manifest.json";
 import imageOptimizeManifestRaw from "@repo/plugin-image-optimize/manifest.json";
+import imagePrivacyManifestRaw from "@repo/plugin-image-privacy/manifest.json";
 import videoCompressManifestRaw from "@repo/plugin-video-compress/manifest.json";
 
 export function buildRegistry(rawManifests: unknown[]): PluginManifest[] {
@@ -17,12 +18,14 @@ export function buildRegistry(rawManifests: unknown[]): PluginManifest[] {
 
 export const pluginRegistry: PluginManifest[] = buildRegistry([
   imageOptimizeManifestRaw,
+  imagePrivacyManifestRaw,
   videoCompressManifestRaw,
   aiChatManifestRaw,
 ]);
 
 export const pluginRoutes: Record<string, string> = {
   "dev.dabang.image.optimize": "/image-optimize",
+  "dev.dabang.image.privacy": "/image-privacy",
   "dev.dabang.video.compress": "/video-compress",
   "dev.dabang.ai.chat": "/ai-chat",
 };
