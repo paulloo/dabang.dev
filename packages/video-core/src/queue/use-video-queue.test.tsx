@@ -197,6 +197,85 @@ describe("useVideoQueue: processing", () => {
     });
     expect(queue.current.error).toBe("请先选择视频。");
   });
+
+  it("ignores retry() while a process() batch is still in flight", async () => {
+    const convertCalls: string[] = [];
+    const releases: Array<() => void> = [];
+    const convert = (file: File) => {
+      convertCalls.push(file.name);
+      return new Promise<ConversionOutput>((resolve) => {
+        releases.push(() => resolve(okOutput));
+      });
+    };
+
+    const queue = mountQueue({ convert });
+    act(() => {
+      queue.current.addFiles([fakeFile("a.mp4"), fakeFile("b.mp4")]);
+    });
+
+    let pending: Promise<void>;
+    act(() => {
+      pending = queue.current.process();
+    });
+
+    expect(convertCalls).toEqual(["a.mp4"]);
+    expect(queue.current.isProcessing).toBe(true);
+
+    await act(async () => {
+      await queue.current.retry(queue.current.items[0].id);
+    });
+
+    // retry() must be a no-op while process() is still running — no extra
+    // convert() call for the item it targeted.
+    expect(convertCalls).toEqual(["a.mp4"]);
+
+    await act(async () => {
+      releases[0]();
+    });
+    await act(async () => {
+      releases[1]();
+      await pending;
+    });
+
+    expect(convertCalls).toEqual(["a.mp4", "b.mp4"]);
+    expect(queue.current.isProcessing).toBe(false);
+  });
+
+  it("skips files that are still probing", async () => {
+    const convertCalls: string[] = [];
+    const convert = async (file: File): Promise<ConversionOutput> => {
+      convertCalls.push(file.name);
+      return okOutput;
+    };
+    let releaseProbe: (() => void) | null = null;
+    const probe = (file: File): Promise<SourceInfo> =>
+      file.name === "slow.mp4"
+        ? new Promise((resolve) => {
+            releaseProbe = () => resolve(decodableSource);
+          })
+        : Promise.resolve(decodableSource);
+
+    const queue = mountQueue({ convert, probe });
+    await act(async () => {
+      queue.current.addFiles([fakeFile("slow.mp4"), fakeFile("fast.mp4")]);
+    });
+
+    expect(queue.current.items[0].status).toBe("probing");
+    expect(queue.current.items[1].status).toBe("pending");
+
+    await act(async () => {
+      await queue.current.process();
+    });
+
+    expect(convertCalls).toEqual(["fast.mp4"]);
+    expect(queue.current.items[0].status).toBe("probing");
+    expect(queue.current.items[1].status).toBe("done");
+
+    // Release the still-pending probe so it doesn't leak past the test.
+    await act(async () => {
+      releaseProbe?.();
+    });
+  });
 });
 
 describe("useVideoQueue: object URL lifecycle", () => {

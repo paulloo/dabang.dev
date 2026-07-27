@@ -113,6 +113,12 @@ export function useVideoQueue({
   const itemsRef = useRef(items);
   itemsRef.current = items;
 
+  // retry() reads this instead of closing over `isProcessing` directly, so the
+  // guard below always sees the latest value without retry needing to be
+  // recreated (and re-passed to consumers) on every processing toggle.
+  const isProcessingRef = useRef(isProcessing);
+  isProcessingRef.current = isProcessing;
+
   useEffect(() => {
     return () => {
       for (const item of itemsRef.current) {
@@ -255,6 +261,9 @@ export function useVideoQueue({
 
   const retry = useCallback(
     async (id: string) => {
+      // Mirrors the pre-refactor guard: retry() is a no-op while a process()
+      // batch is already running, so only one conversion is ever in flight.
+      if (isProcessingRef.current) return;
       const target = itemsRef.current.find((item) => item.id === id);
       if (!target) return;
       setError(null);
