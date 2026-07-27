@@ -284,6 +284,26 @@
         "react-dom": ">=19.2.3",
       },
     },
+    "packages/video-core": {
+      "name": "@repo/video-core",
+      "version": "0.0.0",
+      "dependencies": {
+        "mediabunny": "^1.0.0",
+      },
+      "devDependencies": {
+        "@repo/typescript-config": "workspace:*",
+        "@types/react": "^19.2.7",
+        "@types/react-dom": "^19.2.3",
+        "happy-dom": "^20.0.11",
+        "react": "^19.2.3",
+        "react-dom": "^19.2.3",
+        "typescript": "~6.0.2",
+        "vitest": "~4.0.16",
+      },
+      "peerDependencies": {
+        "react": ">=19.2.3",
+      },
+    },
     "packages/ws-protocol": {
       "name": "@repo/ws-protocol",
       "version": "0.0.0",
@@ -955,6 +975,8 @@
     "@repo/typescript-config": ["@repo/typescript-config@workspace:packages/typescript-config"],
 
     "@repo/ui": ["@repo/ui@workspace:packages/ui"],
+
+    "@repo/video-core": ["@repo/video-core@workspace:packages/video-core"],
 
     "@repo/web": ["@repo/web@workspace:apps/web"],
 
