@@ -32,3 +32,8 @@ export {
   pickOutputPlan,
   sourceContainer,
 } from "./src/convert/plan";
+export {
+  EXTENSION_BY_CONTAINER,
+  MIME_BY_CONTAINER,
+  convertVideo,
+} from "./src/convert/convert";
