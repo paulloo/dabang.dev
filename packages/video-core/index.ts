@@ -56,3 +56,9 @@ export {
 } from "./src/ui/icons";
 export { VideoDropZone } from "./src/ui/VideoDropZone";
 export type { VideoDropZoneProps } from "./src/ui/VideoDropZone";
+export { BatchSummaryPanel } from "./src/ui/BatchSummaryPanel";
+export type { BatchSummaryPanelProps } from "./src/ui/BatchSummaryPanel";
+export { LogPanel } from "./src/ui/LogPanel";
+export type { LogPanelProps } from "./src/ui/LogPanel";
+export { VideoQueueList } from "./src/ui/VideoQueueList";
+export type { VideoQueueListProps } from "./src/ui/VideoQueueList";
