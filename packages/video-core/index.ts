@@ -37,3 +37,8 @@ export {
   MIME_BY_CONTAINER,
   convertVideo,
 } from "./src/convert/convert";
+export type {
+  UseVideoQueueOptions,
+  VideoQueue,
+} from "./src/queue/use-video-queue";
+export { useVideoQueue } from "./src/queue/use-video-queue";
