@@ -240,14 +240,35 @@ export function useVideoQueue({
       setError("请先选择视频。");
       return;
     }
+    // Files still being probed can't be converted yet — their source/canDecode
+    // isn't known until the probe resolves, so they're excluded from this
+    // click's batch. That exclusion must never be silent: a click landing
+    // before probes settle is what makes the button look dead (see below) or
+    // makes files vanish from the batch with no explanation.
+    const probingCount = itemsRef.current.filter(
+      (item) => item.status === "probing",
+    ).length;
     // Mirrors the pre-refactor behaviour: pressing the main button also retries
-    // failed items. Files still being probed are skipped.
+    // failed items.
     const snapshot = itemsRef.current
       .filter((item) => item.status !== "done" && item.status !== "probing")
       .map((item) => ({ id: item.id, file: item.file }));
-    if (snapshot.length === 0) return;
 
-    setError(null);
+    if (snapshot.length === 0) {
+      // Nothing is ready to run. If that's because every file is still being
+      // probed, say so — silently doing nothing here is what made the button
+      // look dead with no error, no spinner, no state change.
+      if (probingCount > 0) {
+        setError("视频信息读取中，请稍候再试。");
+      }
+      return;
+    }
+
+    setError(
+      probingCount > 0
+        ? `已跳过 ${probingCount} 个仍在读取信息的文件，读取完成后请重新点击「开始压缩」。`
+        : null,
+    );
     setLogs([]);
     setIsProcessing(true);
     try {
