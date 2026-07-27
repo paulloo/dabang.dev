@@ -15,6 +15,7 @@
     { "path": "./plugins/ai-chat" },
     { "path": "./plugins/image-optimize" },
     { "path": "./plugins/video-compress" },
+    { "path": "./plugins/video-resize" },
     { "path": "./scripts" }
   ]
 }

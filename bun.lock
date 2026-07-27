@@ -396,6 +396,24 @@
         "vitest": "~4.0.16",
       },
     },
+    "plugins/video-resize": {
+      "name": "@repo/plugin-video-resize",
+      "version": "0.1.0",
+      "dependencies": {
+        "@repo/plugin-sdk": "workspace:*",
+        "@repo/video-core": "workspace:*",
+        "react": "^19.2.3",
+        "react-dom": "^19.2.3",
+      },
+      "devDependencies": {
+        "@repo/typescript-config": "workspace:*",
+        "@types/react": "^19.2.7",
+        "@types/react-dom": "^19.2.3",
+        "happy-dom": "^20.0.11",
+        "typescript": "~6.0.2",
+        "vitest": "~4.0.16",
+      },
+    },
     "scripts": {
       "name": "@repo/scripts",
       "version": "0.0.0",
@@ -967,6 +985,8 @@
     "@repo/plugin-sdk": ["@repo/plugin-sdk@workspace:packages/plugin-sdk"],
 
     "@repo/plugin-video-compress": ["@repo/plugin-video-compress@workspace:plugins/video-compress"],
+
+    "@repo/plugin-video-resize": ["@repo/plugin-video-resize@workspace:plugins/video-resize"],
 
     "@repo/scripts": ["@repo/scripts@workspace:scripts"],
 
