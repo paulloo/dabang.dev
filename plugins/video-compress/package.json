@@ -14,7 +14,7 @@
   },
   "dependencies": {
     "@repo/plugin-sdk": "workspace:*",
-    "mediabunny": "^1.0.0",
+    "@repo/video-core": "workspace:*",
     "react": "^19.2.3",
     "react-dom": "^19.2.3"
   },

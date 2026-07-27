@@ -2,7 +2,10 @@
   "extends": "../typescript-config/react.jsonc",
   "compilerOptions": {
     "composite": true,
-    "noEmit": true,
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "outDir": "./dist",
+    "rootDir": "./",
     "tsBuildInfoFile": "../../.cache/tsconfig/video-core.tsbuildinfo"
   },
   "include": ["**/*.ts", "**/*.tsx"],
