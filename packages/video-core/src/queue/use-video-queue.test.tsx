@@ -241,7 +241,7 @@ describe("useVideoQueue: processing", () => {
     expect(queue.current.isProcessing).toBe(false);
   });
 
-  it("skips files that are still probing", async () => {
+  it("waits for in-flight probes before processing, and drops nothing", async () => {
     const convertCalls: string[] = [];
     const convert = async (file: File): Promise<ConversionOutput> => {
       convertCalls.push(file.name);
@@ -263,95 +263,28 @@ describe("useVideoQueue: processing", () => {
     expect(queue.current.items[0].status).toBe("probing");
     expect(queue.current.items[1].status).toBe("pending");
 
-    await act(async () => {
-      await queue.current.process();
+    let pending: Promise<void> = Promise.resolve();
+    act(() => {
+      pending = queue.current.process();
     });
 
-    expect(convertCalls).toEqual(["fast.mp4"]);
-    expect(queue.current.items[0].status).toBe("probing");
-    expect(queue.current.items[1].status).toBe("done");
-
-    // Release the still-pending probe so it doesn't leak past the test.
-    await act(async () => {
-      releaseProbe?.();
-    });
-  });
-
-  it("tells the user instead of doing nothing when every file is still probing", async () => {
-    const convertCalls: string[] = [];
-    const convert = async (file: File): Promise<ConversionOutput> => {
-      convertCalls.push(file.name);
-      return okOutput;
-    };
-    let releaseProbe: (() => void) | null = null;
-    const probe = (): Promise<SourceInfo> =>
-      new Promise((resolve) => {
-        releaseProbe = () => resolve(decodableSource);
-      });
-
-    const queue = mountQueue({ convert, probe });
-    await act(async () => {
-      queue.current.addFiles([fakeFile("slow.mp4")]);
-    });
-
-    expect(queue.current.items[0].status).toBe("probing");
-
-    // The whole batch is still probing: pressing 开始压缩 has nothing ready
-    // to run. Before the fix this was a silent no-op — no error, no spinner,
-    // no state change, i.e. a dead-looking button. The file must not be
-    // silently dropped: the queue still holds it, and the user gets told why
-    // nothing happened instead of guessing.
-    await act(async () => {
-      await queue.current.process();
-    });
-
+    // process() must genuinely wait for the outstanding probe rather than
+    // racing ahead and converting the ready file while slow.mp4 is still
+    // unresolved — this is what "process everything I dropped" requires.
     expect(convertCalls).toEqual([]);
-    expect(queue.current.isProcessing).toBe(false);
-    expect(queue.current.error).not.toBeNull();
-    expect(queue.current.items).toHaveLength(1);
-    expect(queue.current.items[0].status).toBe("probing");
+    expect(queue.current.isProcessing).toBe(true);
 
-    // Release the still-pending probe so it doesn't leak past the test.
     await act(async () => {
       releaseProbe?.();
-    });
-  });
-
-  it("surfaces which files were skipped for still probing in a mixed batch", async () => {
-    const convertCalls: string[] = [];
-    const convert = async (file: File): Promise<ConversionOutput> => {
-      convertCalls.push(file.name);
-      return okOutput;
-    };
-    let releaseProbe: (() => void) | null = null;
-    const probe = (file: File): Promise<SourceInfo> =>
-      file.name === "slow.mp4"
-        ? new Promise((resolve) => {
-            releaseProbe = () => resolve(decodableSource);
-          })
-        : Promise.resolve(decodableSource);
-
-    const queue = mountQueue({ convert, probe });
-    await act(async () => {
-      queue.current.addFiles([fakeFile("slow.mp4"), fakeFile("fast.mp4")]);
+      await pending;
     });
 
-    await act(async () => {
-      await queue.current.process();
-    });
-
-    // The ready file still processes normally — this branch must not
-    // regress the case already covered above — but the still-probing file
-    // is not silently excluded: it stays in the queue and the user is told
-    // one file was skipped, instead of the batch quietly shrinking.
-    expect(convertCalls).toEqual(["fast.mp4"]);
-    expect(queue.current.items[0].status).toBe("probing");
+    // Both files were converted once probing settled. Nothing was dropped
+    // from the batch, and nothing is left silently stuck in "probing".
+    expect(convertCalls).toEqual(["slow.mp4", "fast.mp4"]);
+    expect(queue.current.items[0].status).toBe("done");
     expect(queue.current.items[1].status).toBe("done");
-    expect(queue.current.error).toContain("1");
-
-    await act(async () => {
-      releaseProbe?.();
-    });
+    expect(queue.current.isProcessing).toBe(false);
   });
 });
 

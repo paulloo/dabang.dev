@@ -75,12 +75,40 @@ function partitionIncomingFiles(
   return { accepted, rejected };
 }
 
-// Builds the QueueItem update for a probe outcome — decodable sources become
+type ProbeOutcome = Pick<QueueItem, "status" | "source" | "error">;
+
+// The fields a probe result changes on a QueueItem — decodable sources become
 // pending, undecodable ones fail immediately with a Chinese explanation.
-function applyProbeResult(item: QueueItem, source: SourceInfo): QueueItem {
+// Split from the full item merge so process() can also apply this same
+// outcome directly against a possibly-stale snapshot (see probeOutcomesRef).
+function probeOutcome(source: SourceInfo): ProbeOutcome {
   return source.canDecode
-    ? { ...item, status: "pending", source }
-    : { ...item, status: "error", source, error: describeUndecodable(source) };
+    ? { status: "pending", source, error: null }
+    : { status: "error", source, error: describeUndecodable(source) };
+}
+
+function applyProbeResult(item: QueueItem, source: SourceInfo): QueueItem {
+  return { ...item, ...probeOutcome(source) };
+}
+
+// Corrects items that still read "probing" against outcomes that have
+// already settled but haven't made it into a render yet (see
+// probeOutcomesRef in the hook below). `outcomes` is a private ref's
+// bookkeeping Map — draining it here is the same mutable-ref idiom already
+// used for pendingProbesRef elsewhere in this file, not domain state.
+function mergeProbeOutcomes(
+  items: QueueItem[],
+  outcomes: Map<string, ProbeOutcome>,
+): QueueItem[] {
+  if (outcomes.size === 0) return items;
+  const merged = items.map((item) => {
+    const outcome = outcomes.get(item.id);
+    return outcome && item.status === "probing"
+      ? { ...item, ...outcome }
+      : item;
+  });
+  outcomes.clear();
+  return merged;
 }
 
 function buildConversionResult(
@@ -119,11 +147,30 @@ export function useVideoQueue({
   const isProcessingRef = useRef(isProcessing);
   isProcessingRef.current = isProcessing;
 
+  // process() awaits these before snapshotting, so a click landing while
+  // files are still probing still processes everything the user dropped
+  // instead of silently excluding whatever hadn't resolved yet. Keyed by
+  // item id so a settled probe removes only itself. A ref, not module state,
+  // so it's scoped to this hook instance and never leaks between mounts.
+  const pendingProbesRef = useRef<Map<string, Promise<void>>>(new Map());
+
+  // The instant a probe settles, its result is recorded here — synchronously,
+  // plain JS, independent of React's render/commit timing. process() needs
+  // this: it awaits pendingProbesRef above and then immediately reads
+  // itemsRef.current, but `itemsRef.current = items` only updates on this
+  // hook's next render, which is not guaranteed to have happened yet by the
+  // time the awaited probe promises settle. Consulting this ref lets
+  // process() correct a still-stale "probing" status without waiting on a
+  // render that may not have landed. Cleared once consumed (see process()).
+  const probeOutcomesRef = useRef<Map<string, ProbeOutcome>>(new Map());
+
   useEffect(() => {
     return () => {
       for (const item of itemsRef.current) {
         if (item.result) URL.revokeObjectURL(item.result.url);
       }
+      pendingProbesRef.current.clear();
+      probeOutcomesRef.current.clear();
     };
   }, []);
 
@@ -132,16 +179,20 @@ export function useVideoQueue({
       if (!probe) return;
       try {
         const source = await probe(file);
+        const outcome = probeOutcome(source);
+        probeOutcomesRef.current.set(id, outcome);
         setItems((prev) =>
-          prev.map((item) => (item.id === id ? applyProbeResult(item, source) : item)),
+          prev.map((item) => (item.id === id ? { ...item, ...outcome } : item)),
         );
       } catch (caught) {
+        const outcome: ProbeOutcome = {
+          status: "error",
+          source: null,
+          error: normalizeError(caught),
+        };
+        probeOutcomesRef.current.set(id, outcome);
         setItems((prev) =>
-          prev.map((item) =>
-            item.id === id
-              ? { ...item, status: "error", error: normalizeError(caught) }
-              : item,
-          ),
+          prev.map((item) => (item.id === id ? { ...item, ...outcome } : item)),
         );
       }
     },
@@ -169,7 +220,12 @@ export function useVideoQueue({
       );
 
       for (const item of accepted) {
-        void runProbe(item.id, item.file);
+        if (!probe) continue; // no probe configured: runProbe() is a no-op
+        const probing = runProbe(item.id, item.file);
+        pendingProbesRef.current.set(item.id, probing);
+        void probing.finally(() => {
+          pendingProbesRef.current.delete(item.id);
+        });
       }
     },
     [probe, runProbe, validate],
@@ -240,38 +296,44 @@ export function useVideoQueue({
       setError("请先选择视频。");
       return;
     }
-    // Files still being probed can't be converted yet — their source/canDecode
-    // isn't known until the probe resolves, so they're excluded from this
-    // click's batch. That exclusion must never be silent: a click landing
-    // before probes settle is what makes the button look dead (see below) or
-    // makes files vanish from the batch with no explanation.
-    const probingCount = itemsRef.current.filter(
-      (item) => item.status === "probing",
-    ).length;
-    // Mirrors the pre-refactor behaviour: pressing the main button also retries
-    // failed items.
-    const snapshot = itemsRef.current
-      .filter((item) => item.status !== "done" && item.status !== "probing")
-      .map((item) => ({ id: item.id, file: item.file }));
 
-    if (snapshot.length === 0) {
-      // Nothing is ready to run. If that's because every file is still being
-      // probed, say so — silently doing nothing here is what made the button
-      // look dead with no error, no spinner, no state change.
-      if (probingCount > 0) {
-        setError("视频信息读取中，请稍候再试。");
-      }
-      return;
-    }
-
-    setError(
-      probingCount > 0
-        ? `已跳过 ${probingCount} 个仍在读取信息的文件，读取完成后请重新点击「开始压缩」。`
-        : null,
-    );
-    setLogs([]);
+    // isProcessing flips on before the probe wait below, not after, so a
+    // click that lands mid-probe shows busy feedback immediately instead of
+    // looking inert while it waits.
     setIsProcessing(true);
     try {
+      // Wait for every in-flight probe to settle before snapshotting, so the
+      // batch this click processes is everything the user actually dropped —
+      // matching the pre-refactor behaviour, where every file went straight
+      // to `pending` and was always included. allSettled (never `all`): a
+      // rejected probe must not hang this — and it can't anyway, because
+      // runProbe() already catches probe failures and resolves them into an
+      // `error` status, so every tracked promise settles one way or another.
+      if (pendingProbesRef.current.size > 0) {
+        await Promise.allSettled(
+          Array.from(pendingProbesRef.current.values()),
+        );
+      }
+
+      // itemsRef.current can still read "probing" here even though every
+      // awaited probe above has settled — this hook's next render isn't
+      // guaranteed to have landed yet. mergeProbeOutcomes corrects that from
+      // probeOutcomesRef before filtering. What's left as "probing" after
+      // this is a genuine safety net (e.g. a file dropped after this
+      // snapshot began), not the primary mechanism — mirrors the
+      // pre-refactor behaviour otherwise: pressing the main button also
+      // retries failed items.
+      const freshItems = mergeProbeOutcomes(
+        itemsRef.current,
+        probeOutcomesRef.current,
+      );
+      const snapshot = freshItems
+        .filter((item) => item.status !== "done" && item.status !== "probing")
+        .map((item) => ({ id: item.id, file: item.file }));
+      if (snapshot.length === 0) return;
+
+      setError(null);
+      setLogs([]);
       for (const { id, file } of snapshot) {
         await runItem(id, file);
       }
