@@ -18,3 +18,17 @@ export {
   toEven,
 } from "./src/convert/geometry";
 export { describeUndecodable, probeVideo } from "./src/convert/probe";
+export type {
+  Container,
+  ConversionPlan,
+  ConversionRequest,
+  EncodeProbe,
+  PlanOutcome,
+  QualityLevel,
+} from "./src/convert/plan";
+export {
+  H264_FALLBACK_NOTICE,
+  browserEncodeProbe,
+  pickOutputPlan,
+  sourceContainer,
+} from "./src/convert/plan";

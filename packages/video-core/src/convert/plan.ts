@@ -1,0 +1,147 @@
+import {
+  QUALITY_HIGH,
+  QUALITY_LOW,
+  QUALITY_MEDIUM,
+  canEncodeAudio,
+  canEncodeVideo,
+  type AudioCodec,
+  type Quality,
+  type VideoCodec,
+} from "mediabunny";
+import type { SourceInfo } from "../queue/types";
+import type { Dimensions, FitMode } from "./geometry";
+
+export type Container = "mp4" | "webm";
+export type QualityLevel = "low" | "medium" | "high";
+
+// What a plugin asks for. `container: "source"` means "keep whatever the input
+// was"; the plugin does not need to know the extension→container mapping.
+export type ConversionRequest = {
+  container: Container | "source";
+  quality: QualityLevel;
+  target: (Dimensions & { fit: FitMode }) | null;
+};
+
+// The settled decision. convertVideo() executes this without second-guessing it.
+export type ConversionPlan = {
+  container: Container;
+  video: {
+    codec: VideoCodec;
+    bitrate: Quality;
+    width?: number;
+    height?: number;
+    fit?: FitMode;
+  };
+  audio: {
+    codec: AudioCodec;
+    bitrate: Quality;
+  };
+};
+
+export type PlanOutcome = {
+  plan: ConversionPlan;
+  fallbackNotice: string | null;
+};
+
+// Injected so the browser capability check is testable.
+export type EncodeProbe = {
+  video: (
+    codec: VideoCodec,
+    config: { width: number; height: number; bitrate: Quality },
+  ) => Promise<boolean>;
+  audio: (codec: AudioCodec, config: { bitrate: Quality }) => Promise<boolean>;
+};
+
+export const browserEncodeProbe: EncodeProbe = {
+  video: (codec, config) => canEncodeVideo(codec, config),
+  audio: (codec, config) => canEncodeAudio(codec, config),
+};
+
+export const H264_FALLBACK_NOTICE =
+  "此浏览器无法编码 H.264，将改为输出 WebM（VP9/VP8 + Opus）。";
+
+const QUALITY_BY_LEVEL: Record<QualityLevel, Quality> = {
+  low: QUALITY_LOW,
+  medium: QUALITY_MEDIUM,
+  high: QUALITY_HIGH,
+};
+
+const CONTAINER_BY_EXTENSION: Record<string, Container> = {
+  webm: "webm",
+  ogv: "webm",
+};
+
+// Everything that is not a WebM-family file lands in MP4: it is the widest
+// interchange container, and MOV/MKV/AVI users expect something playable.
+export function sourceContainer(filename: string): Container {
+  const extension = filename.split(".").pop()?.toLowerCase() ?? "";
+  return CONTAINER_BY_EXTENSION[extension] ?? "mp4";
+}
+
+async function pickWebmCodec(
+  probe: EncodeProbe,
+  config: { width: number; height: number; bitrate: Quality },
+): Promise<VideoCodec> {
+  if (await probe.video("vp9", config)) return "vp9";
+  if (await probe.video("vp8", config)) return "vp8";
+  throw new Error(
+    "当前浏览器无法编码任何受支持的视频格式（VP9/VP8），请更换浏览器。",
+  );
+}
+
+export async function pickOutputPlan(
+  request: ConversionRequest,
+  source: SourceInfo,
+  filename: string,
+  probe: EncodeProbe = browserEncodeProbe,
+): Promise<PlanOutcome> {
+  const bitrate = QUALITY_BY_LEVEL[request.quality];
+  const width = request.target?.width ?? source.width;
+  const height = request.target?.height ?? source.height;
+  const config = { width, height, bitrate };
+
+  const desired =
+    request.container === "source"
+      ? sourceContainer(filename)
+      : request.container;
+
+  const dimensions = request.target
+    ? {
+        width: request.target.width,
+        height: request.target.height,
+        fit: request.target.fit,
+      }
+    : {};
+
+  if (desired === "mp4") {
+    const canAvc = await probe.video("avc", config);
+    const canAac = await probe.audio("aac", { bitrate });
+    if (canAvc && canAac) {
+      return {
+        plan: {
+          container: "mp4",
+          video: { codec: "avc", bitrate, ...dimensions },
+          audio: { codec: "aac", bitrate },
+        },
+        fallbackNotice: null,
+      };
+    }
+    return {
+      plan: {
+        container: "webm",
+        video: { codec: await pickWebmCodec(probe, config), bitrate, ...dimensions },
+        audio: { codec: "opus", bitrate },
+      },
+      fallbackNotice: H264_FALLBACK_NOTICE,
+    };
+  }
+
+  return {
+    plan: {
+      container: "webm",
+      video: { codec: await pickWebmCodec(probe, config), bitrate, ...dimensions },
+      audio: { codec: "opus", bitrate },
+    },
+    fallbackNotice: null,
+  };
+}
