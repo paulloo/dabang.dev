@@ -42,3 +42,17 @@ export type {
   VideoQueue,
 } from "./src/queue/use-video-queue";
 export { useVideoQueue } from "./src/queue/use-video-queue";
+export {
+  BoltIcon,
+  CloseIcon,
+  DownloadIcon,
+  FilmIcon,
+  LockIcon,
+  RetryIcon,
+  ShieldIcon,
+  SparkIcon,
+  SpinnerIcon,
+  UploadIcon,
+} from "./src/ui/icons";
+export { VideoDropZone } from "./src/ui/VideoDropZone";
+export type { VideoDropZoneProps } from "./src/ui/VideoDropZone";
