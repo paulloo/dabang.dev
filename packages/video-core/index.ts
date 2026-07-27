@@ -17,3 +17,4 @@ export {
   scaleDimensions,
   toEven,
 } from "./src/convert/geometry";
+export { describeUndecodable, probeVideo } from "./src/convert/probe";
