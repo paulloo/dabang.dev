@@ -37,6 +37,30 @@ function describeDiscarded(conversion: Conversion): string {
     .join("、");
 }
 
+function buildOutputLog(plan: ConversionPlan): string {
+  return (
+    `输出：${plan.container.toUpperCase()}（${plan.video.codec} + ${plan.audio.codec}）` +
+    (plan.video.width && plan.video.height
+      ? ` · ${plan.video.width}×${plan.video.height}（${plan.video.fit}）`
+      : " · 保持源尺寸")
+  );
+}
+
+function validateConversion(
+  conversion: Conversion,
+  discardedTracksDesc: string,
+  onLog?: (line: string) => void,
+): void {
+  if (conversion.discardedTracks.length > 0) {
+    onLog?.(`已丢弃轨道：${discardedTracksDesc}`);
+  }
+  if (!conversion.isValid) {
+    throw new Error(
+      `无法转换这个文件。原因：${discardedTracksDesc || "输出不包含任何可用轨道"}。`,
+    );
+  }
+}
+
 export async function convertVideo(
   file: File,
   plan: ConversionPlan,
@@ -61,21 +85,10 @@ export async function convertVideo(
     audio: plan.audio,
   });
 
-  onLog?.(
-    `输出：${plan.container.toUpperCase()}（${plan.video.codec} + ${plan.audio.codec}）` +
-      (plan.video.width && plan.video.height
-        ? ` · ${plan.video.width}×${plan.video.height}（${plan.video.fit}）`
-        : " · 保持源尺寸"),
-  );
+  onLog?.(buildOutputLog(plan));
 
-  if (conversion.discardedTracks.length > 0) {
-    onLog?.(`已丢弃轨道：${describeDiscarded(conversion)}`);
-  }
-  if (!conversion.isValid) {
-    throw new Error(
-      `无法转换这个文件。原因：${describeDiscarded(conversion) || "输出不包含任何可用轨道"}。`,
-    );
-  }
+  const discardedTracksDesc = describeDiscarded(conversion);
+  validateConversion(conversion, discardedTracksDesc, onLog);
 
   if (onProgress) {
     conversion.onProgress = (progress) => {
