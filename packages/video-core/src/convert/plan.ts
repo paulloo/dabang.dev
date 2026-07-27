@@ -89,6 +89,19 @@ async function pickWebmCodec(
   );
 }
 
+async function buildWebmPlan(
+  probe: EncodeProbe,
+  config: { width: number; height: number; bitrate: Quality },
+  bitrate: Quality,
+  dimensions: Partial<{ width: number; height: number; fit: FitMode }>,
+): Promise<ConversionPlan> {
+  return {
+    container: "webm",
+    video: { codec: await pickWebmCodec(probe, config), bitrate, ...dimensions },
+    audio: { codec: "opus", bitrate },
+  };
+}
+
 export async function pickOutputPlan(
   request: ConversionRequest,
   source: SourceInfo,
@@ -127,21 +140,13 @@ export async function pickOutputPlan(
       };
     }
     return {
-      plan: {
-        container: "webm",
-        video: { codec: await pickWebmCodec(probe, config), bitrate, ...dimensions },
-        audio: { codec: "opus", bitrate },
-      },
+      plan: await buildWebmPlan(probe, config, bitrate, dimensions),
       fallbackNotice: H264_FALLBACK_NOTICE,
     };
   }
 
   return {
-    plan: {
-      container: "webm",
-      video: { codec: await pickWebmCodec(probe, config), bitrate, ...dimensions },
-      audio: { codec: "opus", bitrate },
-    },
+    plan: await buildWebmPlan(probe, config, bitrate, dimensions),
     fallbackNotice: null,
   };
 }
