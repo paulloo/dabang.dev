@@ -11,6 +11,7 @@ import {
   VideoDropZone,
   VideoQueueList,
   convertVideo,
+  describeUndecodable,
   formatBytes,
   pickOutputPlan,
   probeVideo,
@@ -63,6 +64,7 @@ export function VideoCompressPlugin() {
       callbacks: ConvertCallbacks,
     ): Promise<ConversionOutput> => {
       const source = await probeVideo(file);
+      if (!source.canDecode) throw new Error(describeUndecodable(source));
       const request = toConversionRequest(settings, source);
       const { plan } = await pickOutputPlan(request, source, file.name);
       callbacks.onLog?.(
