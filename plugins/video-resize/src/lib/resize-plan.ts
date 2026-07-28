@@ -63,7 +63,31 @@ function isValidDimension(value: number): boolean {
   );
 }
 
-export function resizeSettingsError(settings: ResizeSettings): string | null {
+// The height `resolveTarget` would derive for `exact` mode with a locked
+// aspect ratio — same formula, kept in one place so the validator and the
+// resolver can never disagree about what "the derived height" is.
+function deriveLockedHeight(width: number, source: SourceInfo): number {
+  return toEven(Math.round((width * source.height) / source.width));
+}
+
+function lockedAspectHeightError(width: number, source: SourceInfo): string | null {
+  const derivedHeight = deriveLockedHeight(width, source);
+  if (isValidDimension(derivedHeight)) return null;
+  return (
+    `锁定宽高比时，按当前源视频比例换算出的高度为 ${derivedHeight}px，` +
+    `超出了 ${MIN_DIMENSION} 到 ${MAX_DIMENSION} 的范围，请调整宽度。`
+  );
+}
+
+// `source` is optional: callers that only need the format-independent checks
+// (parity, percent range, shortSide range) can omit it. It is required to
+// catch the one source-dependent case — `exact` mode with a locked aspect
+// ratio, where the height is derived from the source's own dimensions and can
+// land outside NFR-003's 2–7680 bound even though the entered width is valid.
+export function resizeSettingsError(
+  settings: ResizeSettings,
+  source?: SourceInfo,
+): string | null {
   if (settings.mode === "scale") {
     if (
       !Number.isFinite(settings.percent) ||
@@ -76,10 +100,13 @@ export function resizeSettingsError(settings: ResizeSettings): string | null {
   }
   if (settings.mode === "exact") {
     if (!isValidDimension(settings.width)) return DIMENSION_ERROR;
-    // While the aspect is locked the height field is derived, not entered.
-    if (!settings.lockAspect && !isValidDimension(settings.height)) {
-      return DIMENSION_ERROR;
+    // While the aspect is locked the height field is derived, not entered —
+    // but the derived value still needs to be validated, against the source
+    // it's derived from.
+    if (settings.lockAspect) {
+      return source ? lockedAspectHeightError(settings.width, source) : null;
     }
+    if (!isValidDimension(settings.height)) return DIMENSION_ERROR;
     return null;
   }
   if (!isValidDimension(settings.shortSide)) return DIMENSION_ERROR;
@@ -105,7 +132,7 @@ export function resolveTarget(
     };
   }
   const height = settings.lockAspect
-    ? toEven(Math.round((settings.width * source.height) / source.width))
+    ? deriveLockedHeight(settings.width, source)
     : settings.height;
   return { width: settings.width, height, fit: settings.fit };
 }

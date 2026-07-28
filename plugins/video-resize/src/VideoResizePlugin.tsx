@@ -11,6 +11,7 @@ import {
   VideoDropZone,
   VideoQueueList,
   convertVideo,
+  describeUndecodable,
   formatBytes,
   pickOutputPlan,
   probeVideo,
@@ -153,6 +154,7 @@ export function VideoResizePlugin() {
       callbacks: ConvertCallbacks,
     ): Promise<ConversionOutput> => {
       const source = await probeVideo(file);
+      if (!source.canDecode) throw new Error(describeUndecodable(source));
       const request = toConversionRequest(settings, output, quality, source);
       const { plan } = await pickOutputPlan(request, source, file.name);
       callbacks.onLog?.(
@@ -171,14 +173,24 @@ export function VideoResizePlugin() {
   const firstName = queue.items.find((item) => item.source)?.file.name ?? "";
   useEffect(() => {
     let cancelled = false;
-    if (!firstSource || resizeSettingsError(settings)) {
+    if (!firstSource || resizeSettingsError(settings, firstSource)) {
       setFallbackNotice(null);
       return;
     }
     const request = toConversionRequest(settings, output, quality, firstSource);
-    void pickOutputPlan(request, firstSource, firstName).then((outcome) => {
-      if (!cancelled) setFallbackNotice(outcome.fallbackNotice);
-    });
+    void pickOutputPlan(request, firstSource, firstName)
+      .then((outcome) => {
+        if (!cancelled) setFallbackNotice(outcome.fallbackNotice);
+      })
+      .catch((caught: unknown) => {
+        if (!cancelled) {
+          setFallbackNotice(
+            caught instanceof Error
+              ? caught.message
+              : "无法确定可用的编码格式，请更换浏览器后重试。",
+          );
+        }
+      });
     return () => {
       cancelled = true;
     };
@@ -193,20 +205,23 @@ export function VideoResizePlugin() {
       : null;
 
   const start = useCallback(async () => {
-    const invalid = resizeSettingsError(settings);
+    const invalid = resizeSettingsError(settings, firstSource ?? undefined);
     if (invalid) {
       queue.setError(invalid);
       return;
     }
     await queue.process();
-  }, [queue, settings]);
+  }, [firstSource, queue, settings]);
 
   // Mirrors start(): retry() itself no longer validates (see queue's own
   // history), and this plugin has free-form width/height/percent inputs that
-  // can genuinely be invalid, unlike the sibling's fixed dropdown.
+  // can genuinely be invalid, unlike the sibling's fixed dropdown. Validates
+  // against the retried item's own source (not firstSource) since a batch can
+  // mix aspect ratios and this is the file that's actually about to convert.
   const handleRetry = useCallback(
     (id: string) => {
-      const invalid = resizeSettingsError(settings);
+      const target = queue.items.find((item) => item.id === id);
+      const invalid = resizeSettingsError(settings, target?.source ?? undefined);
       if (invalid) {
         queue.setError(invalid);
         return;
@@ -227,7 +242,7 @@ export function VideoResizePlugin() {
         return `${formatBytes(item.file.size)} → ${formatBytes(item.result.size)}`;
       }
       if (item.source) {
-        const target = resizeSettingsError(settings)
+        const target = resizeSettingsError(settings, item.source)
           ? null
           : resolveTarget(settings, item.source);
         const arrow = target ? ` → ${target.width}×${target.height}` : "";
