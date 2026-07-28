@@ -156,6 +156,7 @@
         "@repo/plugin-image-privacy": "workspace:*",
         "@repo/plugin-sdk": "workspace:*",
         "@repo/plugin-video-compress": "workspace:*",
+        "@repo/plugin-video-resize": "workspace:*",
         "@repo/ui": "workspace:*",
         "@tanstack/react-router": "^1.144.0",
         "react": "^19.2.3",
