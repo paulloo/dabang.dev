@@ -1,3 +1,9 @@
+import {
+  QUALITY_HIGH,
+  QUALITY_LOW,
+  QUALITY_MEDIUM,
+  type Quality,
+} from "mediabunny";
 import { describe, expect, it } from "vitest";
 import {
   H264_FALLBACK_NOTICE,
@@ -5,6 +11,7 @@ import {
   sourceContainer,
   type ConversionRequest,
   type EncodeProbe,
+  type QualityLevel,
 } from "./plan";
 import type { SourceInfo } from "../queue/types";
 
@@ -147,5 +154,30 @@ describe("pickOutputPlan", () => {
     await expect(
       pickOutputPlan(request(), source, "clip.mp4", nothing),
     ).rejects.toThrow("当前浏览器无法编码任何受支持的视频格式");
+  });
+
+  // Regression guard for the mapping table itself: without this, transposing
+  // `low` and `high` in QUALITY_BY_LEVEL would silently flip output quality
+  // for both plugins with no other test failing.
+  describe("quality → mediabunny bitrate mapping", () => {
+    const EXPECTED_QUALITY_BY_LEVEL: Record<QualityLevel, Quality> = {
+      low: QUALITY_LOW,
+      medium: QUALITY_MEDIUM,
+      high: QUALITY_HIGH,
+    };
+
+    it.each(Object.entries(EXPECTED_QUALITY_BY_LEVEL) as [QualityLevel, Quality][])(
+      "maps quality %s to the matching mediabunny QUALITY_* constant for both video and audio",
+      async (quality, expectedBitrate) => {
+        const { plan } = await pickOutputPlan(
+          request({ quality }),
+          source,
+          "clip.mp4",
+          allowAll,
+        );
+        expect(plan.video.bitrate).toBe(expectedBitrate);
+        expect(plan.audio.bitrate).toBe(expectedBitrate);
+      },
+    );
   });
 });
