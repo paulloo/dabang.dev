@@ -1,0 +1,58 @@
+@scope (.video-tool) {
+  .mode-switch {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    padding: 4px;
+    margin-bottom: 16px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+  }
+
+  .mode-switch button {
+    padding: 8px 4px;
+    font: inherit;
+    font-size: 13px;
+    color: inherit;
+    background: none;
+    border: 0;
+    border-radius: 7px;
+    cursor: pointer;
+  }
+
+  .mode-switch button[aria-pressed="true"] {
+    color: var(--green-dark);
+    background: var(--green-soft);
+    font-weight: 700;
+  }
+
+  .dimension-pair {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .dimension-pair span {
+    opacity: 0.5;
+  }
+
+  .lock-aspect {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 10px;
+    font-size: 13px;
+  }
+
+  .fallback-notice {
+    margin-top: 12px;
+    padding: 10px 12px;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--orange);
+    border-radius: 8px;
+    background: rgba(216, 107, 53, 0.12);
+    border: 1px solid rgba(216, 107, 53, 0.32);
+  }
+}
