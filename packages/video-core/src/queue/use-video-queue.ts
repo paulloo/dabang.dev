@@ -87,10 +87,6 @@ function probeOutcome(source: SourceInfo): ProbeOutcome {
     : { status: "error", source, error: describeUndecodable(source) };
 }
 
-function applyProbeResult(item: QueueItem, source: SourceInfo): QueueItem {
-  return { ...item, ...probeOutcome(source) };
-}
-
 // Corrects items that still read "probing" against outcomes that have
 // already settled but haven't made it into a render yet (see
 // probeOutcomesRef in the hook below). `outcomes` is a private ref's
