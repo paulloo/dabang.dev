@@ -9,12 +9,18 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './../routes/__root'
+import { Route as VideoResizeRouteImport } from './../routes/video-resize'
 import { Route as VideoCompressRouteImport } from './../routes/video-compress'
 import { Route as ImagePrivacyRouteImport } from './../routes/image-privacy'
 import { Route as ImageOptimizeRouteImport } from './../routes/image-optimize'
 import { Route as AiChatRouteImport } from './../routes/ai-chat'
 import { Route as IndexRouteImport } from './../routes/index'
 
+const VideoResizeRoute = VideoResizeRouteImport.update({
+  id: '/video-resize',
+  path: '/video-resize',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const VideoCompressRoute = VideoCompressRouteImport.update({
   id: '/video-compress',
   path: '/video-compress',
@@ -47,6 +53,7 @@ export interface FileRoutesByFullPath {
   '/image-optimize': typeof ImageOptimizeRoute
   '/image-privacy': typeof ImagePrivacyRoute
   '/video-compress': typeof VideoCompressRoute
+  '/video-resize': typeof VideoResizeRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -54,6 +61,7 @@ export interface FileRoutesByTo {
   '/image-optimize': typeof ImageOptimizeRoute
   '/image-privacy': typeof ImagePrivacyRoute
   '/video-compress': typeof VideoCompressRoute
+  '/video-resize': typeof VideoResizeRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -62,6 +70,7 @@ export interface FileRoutesById {
   '/image-optimize': typeof ImageOptimizeRoute
   '/image-privacy': typeof ImagePrivacyRoute
   '/video-compress': typeof VideoCompressRoute
+  '/video-resize': typeof VideoResizeRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -71,6 +80,7 @@ export interface FileRouteTypes {
     | '/image-optimize'
     | '/image-privacy'
     | '/video-compress'
+    | '/video-resize'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -78,6 +88,7 @@ export interface FileRouteTypes {
     | '/image-optimize'
     | '/image-privacy'
     | '/video-compress'
+    | '/video-resize'
   id:
     | '__root__'
     | '/'
@@ -85,6 +96,7 @@ export interface FileRouteTypes {
     | '/image-optimize'
     | '/image-privacy'
     | '/video-compress'
+    | '/video-resize'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -93,10 +105,18 @@ export interface RootRouteChildren {
   ImageOptimizeRoute: typeof ImageOptimizeRoute
   ImagePrivacyRoute: typeof ImagePrivacyRoute
   VideoCompressRoute: typeof VideoCompressRoute
+  VideoResizeRoute: typeof VideoResizeRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/video-resize': {
+      id: '/video-resize'
+      path: '/video-resize'
+      fullPath: '/video-resize'
+      preLoaderRoute: typeof VideoResizeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/video-compress': {
       id: '/video-compress'
       path: '/video-compress'
@@ -141,6 +161,7 @@ const rootRouteChildren: RootRouteChildren = {
   ImageOptimizeRoute: ImageOptimizeRoute,
   ImagePrivacyRoute: ImagePrivacyRoute,
   VideoCompressRoute: VideoCompressRoute,
+  VideoResizeRoute: VideoResizeRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

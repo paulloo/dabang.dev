@@ -10,9 +10,12 @@
     { "path": "./packages/core" },
     { "path": "./packages/plugin-sdk" },
     { "path": "./packages/ui" },
+    { "path": "./packages/video-core" },
     { "path": "./packages/ws-protocol" },
     { "path": "./plugins/ai-chat" },
     { "path": "./plugins/image-optimize" },
+    { "path": "./plugins/video-compress" },
+    { "path": "./plugins/video-resize" },
     { "path": "./scripts" }
   ]
 }

@@ -17,6 +17,7 @@
     "@repo/plugin-image-optimize": "workspace:*",
     "@repo/plugin-image-privacy": "workspace:*",
     "@repo/plugin-video-compress": "workspace:*",
+    "@repo/plugin-video-resize": "workspace:*",
     "@repo/plugin-sdk": "workspace:*",
     "@repo/ui": "workspace:*",
     "@tanstack/react-router": "^1.144.0",

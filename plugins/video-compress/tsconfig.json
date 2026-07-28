@@ -6,10 +6,15 @@
     "tsBuildInfoFile": "../../.cache/tsconfig/plugin-video-compress.tsbuildinfo",
     "paths": {
       "@repo/plugin-sdk": ["../../packages/plugin-sdk"],
-      "@repo/plugin-sdk/*": ["../../packages/plugin-sdk/*"]
+      "@repo/plugin-sdk/*": ["../../packages/plugin-sdk/*"],
+      "@repo/video-core": ["../../packages/video-core"],
+      "@repo/video-core/*": ["../../packages/video-core/*"]
     }
   },
   "include": ["**/*.ts", "**/*.tsx", "manifest.json"],
   "exclude": ["**/node_modules/**/*", "dist"],
-  "references": [{ "path": "../../packages/plugin-sdk" }]
+  "references": [
+    { "path": "../../packages/plugin-sdk" },
+    { "path": "../../packages/video-core" }
+  ]
 }

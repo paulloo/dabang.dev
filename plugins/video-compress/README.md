@@ -23,10 +23,12 @@ bounds` on large, long, or high-resolution videos.
 
 ## Structure
 
-- `src/VideoCompressPlugin.tsx` — the React UI (queue, settings, progress bars).
-- `src/lib/video-batch.ts` — pure helpers (validation, output naming, the
-  downscale-only `fitWithin` math, batch summary). Unit-tested.
-- `src/lib/webcodecs-client.ts` — thin wrapper around Mediabunny's `Conversion`.
+- `src/VideoCompressPlugin.tsx` — the React UI (queue, settings, progress bars),
+  built on `@repo/video-core`'s `useVideoQueue`, `VideoDropZone`, `VideoQueueList`,
+  and conversion pipeline.
+- `src/lib/compress-plan.ts` — plugin-specific settings validation and mapping
+  from `CompressSettings` to a shared `@repo/video-core` `ConversionRequest`.
+  Unit-tested.
 
 ## Notes
 

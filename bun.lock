@@ -156,6 +156,7 @@
         "@repo/plugin-image-privacy": "workspace:*",
         "@repo/plugin-sdk": "workspace:*",
         "@repo/plugin-video-compress": "workspace:*",
+        "@repo/plugin-video-resize": "workspace:*",
         "@repo/ui": "workspace:*",
         "@tanstack/react-router": "^1.144.0",
         "react": "^19.2.3",
@@ -284,6 +285,26 @@
         "react-dom": ">=19.2.3",
       },
     },
+    "packages/video-core": {
+      "name": "@repo/video-core",
+      "version": "0.0.0",
+      "dependencies": {
+        "mediabunny": "^1.0.0",
+      },
+      "devDependencies": {
+        "@repo/typescript-config": "workspace:*",
+        "@types/react": "^19.2.7",
+        "@types/react-dom": "^19.2.3",
+        "happy-dom": "^20.0.11",
+        "react": "^19.2.3",
+        "react-dom": "^19.2.3",
+        "typescript": "~6.0.2",
+        "vitest": "~4.0.16",
+      },
+      "peerDependencies": {
+        "react": ">=19.2.3",
+      },
+    },
     "packages/ws-protocol": {
       "name": "@repo/ws-protocol",
       "version": "0.0.0",
@@ -363,7 +384,25 @@
       "version": "0.1.0",
       "dependencies": {
         "@repo/plugin-sdk": "workspace:*",
-        "mediabunny": "^1.0.0",
+        "@repo/video-core": "workspace:*",
+        "react": "^19.2.3",
+        "react-dom": "^19.2.3",
+      },
+      "devDependencies": {
+        "@repo/typescript-config": "workspace:*",
+        "@types/react": "^19.2.7",
+        "@types/react-dom": "^19.2.3",
+        "happy-dom": "^20.0.11",
+        "typescript": "~6.0.2",
+        "vitest": "~4.0.16",
+      },
+    },
+    "plugins/video-resize": {
+      "name": "@repo/plugin-video-resize",
+      "version": "0.1.0",
+      "dependencies": {
+        "@repo/plugin-sdk": "workspace:*",
+        "@repo/video-core": "workspace:*",
         "react": "^19.2.3",
         "react-dom": "^19.2.3",
       },
@@ -948,6 +987,8 @@
 
     "@repo/plugin-video-compress": ["@repo/plugin-video-compress@workspace:plugins/video-compress"],
 
+    "@repo/plugin-video-resize": ["@repo/plugin-video-resize@workspace:plugins/video-resize"],
+
     "@repo/scripts": ["@repo/scripts@workspace:scripts"],
 
     "@repo/studio": ["@repo/studio@workspace:apps/studio"],
@@ -955,6 +996,8 @@
     "@repo/typescript-config": ["@repo/typescript-config@workspace:packages/typescript-config"],
 
     "@repo/ui": ["@repo/ui@workspace:packages/ui"],
+
+    "@repo/video-core": ["@repo/video-core@workspace:packages/video-core"],
 
     "@repo/web": ["@repo/web@workspace:apps/web"],
 
