@@ -46,7 +46,10 @@ bun studio:build                # Build Dabang Local Studio
 bun --filter @repo/api build   # Build API types
 
 # Testing
-bun test                       # Run all tests
+# NOTE: use `bun run test`, NOT `bun test` — Bun's builtin `test` subcommand
+# shadows the "test": "vitest" script and runs its own runner, which ignores
+# vitest's happy-dom environment and reports false failures.
+bun run test                   # Run all tests (vitest)
 bun web:test                   # Test web app (shortcut)
 bun app:test                   # Test main app (shortcut)
 bun api:test                   # Test API (shortcut)
