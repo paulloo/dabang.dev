@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_CROP_VIEW,
+  MIN_ZOOM,
   MAX_ZOOM,
   clampView,
+  panBy,
   viewToCrop,
   viewToLayout,
+  zoomAt,
   type CropView,
   type Size,
 } from "./crop-view";
@@ -152,5 +155,78 @@ describe("viewToLayout", () => {
         expect(Math.abs(portraitFrame.height / scale - crop.height)).toBeLessThanOrEqual(1);
       }
     }
+  });
+});
+
+describe("panBy", () => {
+  it("moves the visible region opposite to the drag direction", () => {
+    // Dragging the video right reveals source pixels further LEFT.
+    const start = clampView({ zoom: 2, centerX: 0.5, centerY: 0.5 }, portraitFrame, landscape);
+    const moved = panBy(start, 100, 0, portraitFrame, landscape);
+    expect(moved.centerX).toBeLessThan(start.centerX);
+  });
+
+  it("is reversible within the clamped range", () => {
+    const start = clampView({ zoom: 3, centerX: 0.5, centerY: 0.5 }, portraitFrame, landscape);
+    const there = panBy(start, 40, 25, portraitFrame, landscape);
+    const back = panBy(there, -40, -25, portraitFrame, landscape);
+    expect(back.centerX).toBeCloseTo(start.centerX, 6);
+    expect(back.centerY).toBeCloseTo(start.centerY, 6);
+  });
+
+  it("cannot push the crop outside the source", () => {
+    const start = clampView({ zoom: 1.2, centerX: 0.5, centerY: 0.5 }, portraitFrame, landscape);
+    const shoved = panBy(start, -100000, -100000, portraitFrame, landscape);
+    const crop = viewToCrop(shoved, portraitFrame, landscape);
+    expect(crop.left + crop.width).toBeLessThanOrEqual(landscape.width);
+    expect(crop.top + crop.height).toBeLessThanOrEqual(landscape.height);
+  });
+
+  it("does not move on an axis that has no freedom", () => {
+    const start = clampView(DEFAULT_CROP_VIEW, portraitFrame, landscape);
+    const moved = panBy(start, 0, 500, portraitFrame, landscape);
+    expect(moved.centerY).toBeCloseTo(0.5, 6);
+  });
+});
+
+describe("zoomAt", () => {
+  it("keeps the source pixel under the anchor in place", () => {
+    const frame = portraitFrame;
+    const source = landscape;
+    const start = clampView({ zoom: 1.5, centerX: 0.5, centerY: 0.5 }, frame, source);
+    const anchor = { x: 200, y: 400 };
+
+    const cropBefore = viewToCrop(start, frame, source);
+    const scaleBefore = frame.width / cropBefore.width;
+    const sourceUnderAnchor = {
+      x: cropBefore.left + anchor.x / scaleBefore,
+      y: cropBefore.top + anchor.y / scaleBefore,
+    };
+
+    const zoomed = zoomAt(start, 3, anchor, frame, source);
+    const cropAfter = viewToCrop(zoomed, frame, source);
+    const scaleAfter = frame.width / cropAfter.width;
+    const sourceUnderAnchorAfter = {
+      x: cropAfter.left + anchor.x / scaleAfter,
+      y: cropAfter.top + anchor.y / scaleAfter,
+    };
+
+    // Within a source pixel — integer rounding of the crop rect moves it slightly.
+    expect(sourceUnderAnchorAfter.x).toBeCloseTo(sourceUnderAnchor.x, 0);
+    expect(sourceUnderAnchorAfter.y).toBeCloseTo(sourceUnderAnchor.y, 0);
+  });
+
+  it("clamps the requested zoom", () => {
+    const start = clampView(DEFAULT_CROP_VIEW, portraitFrame, landscape);
+    const anchor = { x: 0, y: 0 };
+    expect(zoomAt(start, 0.1, anchor, portraitFrame, landscape).zoom).toBe(MIN_ZOOM);
+    expect(zoomAt(start, 999, anchor, portraitFrame, landscape).zoom).toBe(MAX_ZOOM);
+  });
+
+  it("re-centres when zooming back out to 1", () => {
+    const start = clampView({ zoom: 4, centerX: 0.2, centerY: 0.8 }, portraitFrame, landscape);
+    const out = zoomAt(start, 1, { x: 540, y: 960 }, portraitFrame, landscape);
+    // At zoom 1 the vertical axis has no freedom, so it must land back at 0.5.
+    expect(out.centerY).toBeCloseTo(0.5, 6);
   });
 });

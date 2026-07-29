@@ -99,3 +99,58 @@ export function viewToLayout(
     top: -crop.top * scale,
   };
 }
+
+// Dragging the video by (dx, dy) CSS px moves the visible source region the
+// other way, by that many source pixels at the current scale.
+export function panBy(
+  view: CropView,
+  dx: number,
+  dy: number,
+  frame: Size,
+  source: Size,
+): CropView {
+  const scale = effectiveScale(view, frame, source);
+  return clampView(
+    {
+      zoom: view.zoom,
+      centerX: view.centerX - dx / scale / source.width,
+      centerY: view.centerY - dy / scale / source.height,
+    },
+    frame,
+    source,
+  );
+}
+
+// Zoom about a point, keeping whatever source pixel sits under `anchor` under
+// it afterwards. `anchor` is in CSS px relative to the frame's top-left.
+export function zoomAt(
+  view: CropView,
+  nextZoom: number,
+  anchor: { x: number; y: number },
+  frame: Size,
+  source: Size,
+): CropView {
+  const before = clampView(view, frame, source);
+  const scaleBefore = effectiveScale(before, frame, source);
+  const cropBefore = viewToCrop(before, frame, source);
+
+  const sourceX = cropBefore.left + anchor.x / scaleBefore;
+  const sourceY = cropBefore.top + anchor.y / scaleBefore;
+
+  const zoom = clamp(nextZoom, MIN_ZOOM, MAX_ZOOM);
+  const scaleAfter = coverScale(frame, source) * zoom;
+  const width = frame.width / scaleAfter;
+  const height = frame.height / scaleAfter;
+  const left = sourceX - anchor.x / scaleAfter;
+  const top = sourceY - anchor.y / scaleAfter;
+
+  return clampView(
+    {
+      zoom,
+      centerX: (left + width / 2) / source.width,
+      centerY: (top + height / 2) / source.height,
+    },
+    frame,
+    source,
+  );
+}
