@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { SourceInfo } from "@repo/video-core";
 import {
-  resizeSettingsError,
-  resolveTarget,
+  frameSettingsError,
+  resolveFrame,
   toConversionRequest,
-  type ResizeSettings,
-} from "./resize-plan";
+  type FrameSettings,
+} from "./frame-settings";
 
 const source: SourceInfo = {
   width: 1920,
@@ -14,147 +14,124 @@ const source: SourceInfo = {
   canDecode: true,
 };
 
-describe("resolveTarget: ratio mode", () => {
+describe("resolveFrame: ratio mode", () => {
   it("turns a ratio plus a short side into concrete even dimensions", () => {
-    const settings: ResizeSettings = {
+    const settings: FrameSettings = {
       mode: "ratio",
       ratio: "9:16",
       shortSide: 1080,
-      fit: "cover",
     };
-    expect(resolveTarget(settings, source)).toEqual({
+    expect(resolveFrame(settings, source)).toEqual({
       width: 1080,
       height: 1920,
-      fit: "cover",
     });
-  });
-
-  it("carries the chosen fit through", () => {
-    const settings: ResizeSettings = {
-      mode: "ratio",
-      ratio: "1:1",
-      shortSide: 720,
-      fit: "contain",
-    };
-    expect(resolveTarget(settings, source).fit).toBe("contain");
   });
 });
 
-describe("resolveTarget: exact mode", () => {
+describe("resolveFrame: exact mode", () => {
   it("uses the given width and height verbatim", () => {
-    const settings: ResizeSettings = {
+    const settings: FrameSettings = {
       mode: "exact",
       width: 800,
       height: 600,
       lockAspect: false,
-      fit: "contain",
     };
-    expect(resolveTarget(settings, source)).toEqual({
+    expect(resolveFrame(settings, source)).toEqual({
       width: 800,
       height: 600,
-      fit: "contain",
     });
   });
 
   it("derives the height from the source aspect ratio when locked", () => {
-    const settings: ResizeSettings = {
+    const settings: FrameSettings = {
       mode: "exact",
       width: 960,
       height: 123, // ignored while locked
       lockAspect: true,
-      fit: "fill",
     };
-    expect(resolveTarget(settings, source)).toEqual({
+    expect(resolveFrame(settings, source)).toEqual({
       width: 960,
       height: 540,
-      fit: "fill",
     });
   });
 });
 
-describe("resolveTarget: scale mode", () => {
+describe("resolveFrame: scale mode", () => {
   it("scales the source and always uses fill (equal ratio, no distortion)", () => {
-    const settings: ResizeSettings = { mode: "scale", percent: 50 };
-    expect(resolveTarget(settings, source)).toEqual({
+    const settings: FrameSettings = { mode: "scale", percent: 50 };
+    expect(resolveFrame(settings, source)).toEqual({
       width: 960,
       height: 540,
-      fit: "fill",
     });
   });
 
   it("upscales above 100% — resize is allowed to enlarge", () => {
-    const settings: ResizeSettings = { mode: "scale", percent: 150 };
-    expect(resolveTarget(settings, source)).toEqual({
+    const settings: FrameSettings = { mode: "scale", percent: 150 };
+    expect(resolveFrame(settings, source)).toEqual({
       width: 2880,
       height: 1620,
-      fit: "fill",
     });
   });
 });
 
-describe("resizeSettingsError", () => {
+describe("frameSettingsError", () => {
   it("accepts valid settings in all three modes", () => {
     expect(
-      resizeSettingsError({
+      frameSettingsError({
         mode: "ratio",
         ratio: "9:16",
         shortSide: 1080,
-        fit: "cover",
       }),
     ).toBeNull();
     expect(
-      resizeSettingsError({
+      frameSettingsError({
         mode: "exact",
         width: 800,
         height: 600,
         lockAspect: false,
-        fit: "contain",
       }),
     ).toBeNull();
-    expect(resizeSettingsError({ mode: "scale", percent: 100 })).toBeNull();
+    expect(frameSettingsError({ mode: "scale", percent: 100 })).toBeNull();
   });
 
   it("rejects odd dimensions in exact mode", () => {
     expect(
-      resizeSettingsError({
+      frameSettingsError({
         mode: "exact",
         width: 801,
         height: 600,
         lockAspect: false,
-        fit: "contain",
       }),
     ).toBe("宽高必须是 2 到 7680 之间的偶数。");
   });
 
   it("rejects out-of-range dimensions in exact mode", () => {
     expect(
-      resizeSettingsError({
+      frameSettingsError({
         mode: "exact",
         width: 8000,
         height: 600,
         lockAspect: false,
-        fit: "contain",
       }),
     ).toBe("宽高必须是 2 到 7680 之间的偶数。");
   });
 
   it("ignores the height field in exact mode while aspect is locked", () => {
     expect(
-      resizeSettingsError({
+      frameSettingsError({
         mode: "exact",
         width: 800,
         height: 0,
         lockAspect: true,
-        fit: "contain",
       }),
     ).toBeNull();
   });
 
   it("rejects an out-of-range percent in scale mode", () => {
-    expect(resizeSettingsError({ mode: "scale", percent: 10 })).toBe(
+    expect(frameSettingsError({ mode: "scale", percent: 10 })).toBe(
       "缩放比例需在 25% 到 200% 之间。",
     );
-    expect(resizeSettingsError({ mode: "scale", percent: 300 })).toBe(
+    expect(frameSettingsError({ mode: "scale", percent: 300 })).toBe(
       "缩放比例需在 25% 到 200% 之间。",
     );
   });
@@ -169,8 +146,8 @@ describe("resizeSettingsError", () => {
       canDecode: true,
     };
     expect(
-      resizeSettingsError(
-        { mode: "exact", width: 5000, height: 0, lockAspect: true, fit: "cover" },
+      frameSettingsError(
+        { mode: "exact", width: 5000, height: 0, lockAspect: true },
         portraitSource,
       ),
     ).toBe(
@@ -180,8 +157,8 @@ describe("resizeSettingsError", () => {
 
   it("accepts a locked-aspect width whose derived height stays in bounds, when a source is supplied", () => {
     expect(
-      resizeSettingsError(
-        { mode: "exact", width: 960, height: 0, lockAspect: true, fit: "cover" },
+      frameSettingsError(
+        { mode: "exact", width: 960, height: 0, lockAspect: true },
         source,
       ),
     ).toBeNull();
@@ -189,12 +166,11 @@ describe("resizeSettingsError", () => {
 
   it("without a source, still passes a locked-aspect width through unchecked (matches pre-existing behaviour)", () => {
     expect(
-      resizeSettingsError({
+      frameSettingsError({
         mode: "exact",
         width: 5000,
         height: 0,
         lockAspect: true,
-        fit: "cover",
       }),
     ).toBeNull();
   });
@@ -222,5 +198,27 @@ describe("toConversionRequest", () => {
         source,
       ).container,
     ).toBe("webm");
+  });
+
+  it("passes a crop rectangle through when given one", () => {
+    const crop = { left: 10, top: 20, width: 300, height: 400 };
+    const request = toConversionRequest(
+      { mode: "scale", percent: 50 },
+      "source",
+      "medium",
+      source,
+      crop,
+    );
+    expect(request.crop).toEqual(crop);
+  });
+
+  it("omits crop when none is given", () => {
+    const request = toConversionRequest(
+      { mode: "scale", percent: 50 },
+      "source",
+      "medium",
+      source,
+    );
+    expect(request.crop).toBeUndefined();
   });
 });

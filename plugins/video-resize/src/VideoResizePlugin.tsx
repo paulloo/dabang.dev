@@ -29,13 +29,13 @@ import {
   MIN_PERCENT,
   RATIO_OPTIONS,
   SHORT_SIDE_OPTIONS,
-  resizeSettingsError,
-  resolveTarget,
+  frameSettingsError,
+  resolveFrame,
   toConversionRequest,
+  type FrameSettings,
   type OutputChoice,
   type Ratio,
-  type ResizeSettings,
-} from "./lib/resize-plan";
+} from "./lib/frame-settings";
 
 const ACCEPT =
   "video/mp4,video/quicktime,video/webm,video/x-msvideo,video/x-matroska,video/mpeg,.mp4,.m4v,.mov,.webm,.avi,.mkv,.mpg,.mpeg";
@@ -45,25 +45,11 @@ const DROP_HINT =
 
 const MODE_OPTIONS: ReadonlyArray<{
   label: string;
-  value: ResizeSettings["mode"];
+  value: FrameSettings["mode"];
 }> = [
   { label: "按比例", value: "ratio" },
   { label: "精确尺寸", value: "exact" },
   { label: "百分比", value: "scale" },
-];
-
-const FIT_OPTIONS: ReadonlyArray<{
-  label: string;
-  value: "cover" | "contain" | "fill";
-  help: string;
-}> = [
-  { label: "裁剪", value: "cover", help: "填满画幅，超出部分裁掉，不变形。" },
-  {
-    label: "补边",
-    value: "contain",
-    help: "完整保留画面，空白处补边，不变形。",
-  },
-  { label: "拉伸", value: "fill", help: "拉满画幅，画面会变形。" },
 ];
 
 const OUTPUT_OPTIONS: ReadonlyArray<{ label: string; value: OutputChoice }> = [
@@ -90,9 +76,9 @@ type LabeledSelectProps<T extends string | number> = {
   parse?: (raw: string) => T;
 };
 
-// The five settings-panel selects (ratio, short side, fit, output, quality)
-// all share this exact shape — extracted to remove real duplication, not to
-// chase a line count.
+// The settings-panel selects (ratio, short side, output, quality) all share
+// this exact shape — extracted to remove real duplication, not to chase a
+// line count.
 function LabeledSelect<T extends string | number>({
   id,
   label,
@@ -129,24 +115,23 @@ function LabeledSelect<T extends string | number>({
 }
 
 export function VideoResizePlugin() {
-  const [mode, setMode] = useState<ResizeSettings["mode"]>("ratio");
+  const [mode, setMode] = useState<FrameSettings["mode"]>("ratio");
   const [ratio, setRatio] = useState<Ratio>("9:16");
   const [shortSide, setShortSide] = useState(1080);
   const [width, setWidth] = useState(1080);
   const [height, setHeight] = useState(1920);
   const [lockAspect, setLockAspect] = useState(true);
-  const [fit, setFit] = useState<"cover" | "contain" | "fill">("cover");
   const [percent, setPercent] = useState(100);
   const [output, setOutput] = useState<OutputChoice>("source");
   const [quality, setQuality] = useState<QualityLevel>("medium");
   const [fallbackNotice, setFallbackNotice] = useState<string | null>(null);
 
-  const settings = useMemo<ResizeSettings>(() => {
+  const settings = useMemo<FrameSettings>(() => {
     if (mode === "scale") return { mode: "scale", percent };
     if (mode === "exact")
-      return { mode: "exact", width, height, lockAspect, fit };
-    return { mode: "ratio", ratio, shortSide, fit };
-  }, [fit, height, lockAspect, mode, percent, ratio, shortSide, width]);
+      return { mode: "exact", width, height, lockAspect };
+    return { mode: "ratio", ratio, shortSide };
+  }, [height, lockAspect, mode, percent, ratio, shortSide, width]);
 
   const convert = useCallback(
     async (
@@ -173,7 +158,7 @@ export function VideoResizePlugin() {
   const firstName = queue.items.find((item) => item.source)?.file.name ?? "";
   useEffect(() => {
     let cancelled = false;
-    if (!firstSource || resizeSettingsError(settings, firstSource)) {
+    if (!firstSource || frameSettingsError(settings, firstSource)) {
       setFallbackNotice(null);
       return;
     }
@@ -197,7 +182,7 @@ export function VideoResizePlugin() {
   }, [firstName, firstSource, output, quality, settings]);
 
   // The height shown while the aspect ratio is locked: derived from whatever
-  // video is queued, using the same formula resolveTarget() uses at
+  // video is queued, using the same formula resolveFrame() uses at
   // conversion time — so the preview never lies about what will happen.
   const derivedHeight =
     mode === "exact" && lockAspect && firstSource
@@ -205,7 +190,7 @@ export function VideoResizePlugin() {
       : null;
 
   const start = useCallback(async () => {
-    const invalid = resizeSettingsError(settings, firstSource ?? undefined);
+    const invalid = frameSettingsError(settings, firstSource ?? undefined);
     if (invalid) {
       queue.setError(invalid);
       return;
@@ -221,7 +206,7 @@ export function VideoResizePlugin() {
   const handleRetry = useCallback(
     (id: string) => {
       const target = queue.items.find((item) => item.id === id);
-      const invalid = resizeSettingsError(settings, target?.source ?? undefined);
+      const invalid = frameSettingsError(settings, target?.source ?? undefined);
       if (invalid) {
         queue.setError(invalid);
         return;
@@ -242,9 +227,9 @@ export function VideoResizePlugin() {
         return `${formatBytes(item.file.size)} → ${formatBytes(item.result.size)}`;
       }
       if (item.source) {
-        const target = resizeSettingsError(settings, item.source)
+        const target = frameSettingsError(settings, item.source)
           ? null
-          : resolveTarget(settings, item.source);
+          : resolveFrame(settings, item.source);
         const arrow = target ? ` → ${target.width}×${target.height}` : "";
         return `${item.source.width}×${item.source.height}${arrow}`;
       }
@@ -257,9 +242,6 @@ export function VideoResizePlugin() {
     (item) => item.status === "done" || item.status === "error",
   ).length;
   const formatBadge = output === "source" ? "AUTO" : output.toUpperCase();
-  const selectedFitHelp = FIT_OPTIONS.find(
-    (option) => option.value === fit,
-  )?.help;
 
   return (
     <div className="app-shell tool-page video-tool">
@@ -436,17 +418,6 @@ export function VideoResizePlugin() {
                 </div>
                 <p className="field-help">按同一比例缩放宽高，画面不会变形。</p>
               </>
-            )}
-
-            {mode !== "scale" && (
-              <LabeledSelect
-                id="fit"
-                label="裁剪方式"
-                value={fit}
-                options={FIT_OPTIONS}
-                help={selectedFitHelp}
-                onChange={setFit}
-              />
             )}
 
             <LabeledSelect

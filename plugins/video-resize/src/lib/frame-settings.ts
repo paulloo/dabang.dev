@@ -3,7 +3,7 @@ import {
   scaleDimensions,
   toEven,
   type ConversionRequest,
-  type FitMode,
+  type CropRectangle,
   type QualityLevel,
   type SourceInfo,
 } from "@repo/video-core";
@@ -11,17 +11,16 @@ import {
 export type Ratio = "9:16" | "1:1" | "16:9" | "4:3" | "3:4";
 export type OutputChoice = "source" | "mp4" | "webm";
 
-// Three mutually exclusive ways to express a target size. Modelled as a
-// discriminated union so `scale` cannot carry a `fit` — equal-ratio scaling
-// can never distort, and offering the choice would only confuse.
-export type ResizeSettings =
-  | { mode: "ratio"; ratio: Ratio; shortSide: number; fit: FitMode }
+// Three mutually exclusive ways to express the size of the output frame.
+// Framing (what part of the source ends up inside that frame) is decided by
+// the canvas crop, not here — this module only ever sizes the box.
+export type FrameSettings =
+  | { mode: "ratio"; ratio: Ratio; shortSide: number }
   | {
       mode: "exact";
       width: number;
       height: number;
       lockAspect: boolean;
-      fit: FitMode;
     }
   | { mode: "scale"; percent: number };
 
@@ -63,7 +62,7 @@ function isValidDimension(value: number): boolean {
   );
 }
 
-// The height `resolveTarget` would derive for `exact` mode with a locked
+// The height `resolveFrame` would derive for `exact` mode with a locked
 // aspect ratio — same formula, kept in one place so the validator and the
 // resolver can never disagree about what "the derived height" is.
 function deriveLockedHeight(width: number, source: SourceInfo): number {
@@ -84,8 +83,8 @@ function lockedAspectHeightError(width: number, source: SourceInfo): string | nu
 // catch the one source-dependent case — `exact` mode with a locked aspect
 // ratio, where the height is derived from the source's own dimensions and can
 // land outside NFR-003's 2–7680 bound even though the entered width is valid.
-export function resizeSettingsError(
-  settings: ResizeSettings,
+export function frameSettingsError(
+  settings: FrameSettings,
   source?: SourceInfo,
 ): string | null {
   if (settings.mode === "scale") {
@@ -113,39 +112,34 @@ export function resizeSettingsError(
   return null;
 }
 
-export function resolveTarget(
-  settings: ResizeSettings,
+export function resolveFrame(
+  settings: FrameSettings,
   source: SourceInfo,
-): { width: number; height: number; fit: FitMode } {
+): { width: number; height: number } {
   if (settings.mode === "scale") {
-    // Equal-ratio scaling: the box already matches the source aspect, so `fill`
-    // is exact and cheapest.
-    return {
-      ...scaleDimensions(source.width, source.height, settings.percent),
-      fit: "fill",
-    };
+    return scaleDimensions(source.width, source.height, settings.percent);
   }
   if (settings.mode === "ratio") {
-    return {
-      ...ratioDimensions(settings.ratio, settings.shortSide),
-      fit: settings.fit,
-    };
+    return ratioDimensions(settings.ratio, settings.shortSide);
   }
   const height = settings.lockAspect
     ? deriveLockedHeight(settings.width, source)
     : settings.height;
-  return { width: settings.width, height, fit: settings.fit };
+  return { width: settings.width, height };
 }
 
 export function toConversionRequest(
-  settings: ResizeSettings,
+  settings: FrameSettings,
   output: OutputChoice,
   quality: QualityLevel,
   source: SourceInfo,
+  crop?: CropRectangle,
 ): ConversionRequest {
   return {
     container: output,
     quality,
-    target: resolveTarget(settings, source),
+    // The crop already matches the frame's aspect ratio, so `fill` is exact.
+    target: { ...resolveFrame(settings, source), fit: "fill" },
+    ...(crop ? { crop } : {}),
   };
 }
