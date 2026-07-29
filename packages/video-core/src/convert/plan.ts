@@ -30,6 +30,10 @@ export type ConversionRequest = {
 };
 
 // The settled decision. convertVideo() executes this without second-guessing it.
+// `crop` lives inside `video` (not at the top level) because that's where
+// mediabunny's `Conversion.init` expects it — `ConversionVideoOptions.crop`,
+// not `ConversionOptions.crop`. Mirroring mediabunny's own shape here makes it
+// impossible for convertVideo() to spread `crop` at the wrong nesting level.
 export type ConversionPlan = {
   container: Container;
   video: {
@@ -38,17 +42,18 @@ export type ConversionPlan = {
     width?: number;
     height?: number;
     fit?: FitMode;
+    /**
+     * Optional rectangular region of the SOURCE to keep, in source display
+     * pixels. mediabunny clamps it to the source's own dimensions, so it can
+     * never be used to pad — only to crop. Applied before the resize to the
+     * width/height/fit above.
+     */
+    crop?: CropRectangle;
   };
   audio: {
     codec: AudioCodec;
     bitrate: Quality;
   };
-  /**
-   * Optional rectangular region of the SOURCE to keep, in source display pixels.
-   * mediabunny clamps it to the source's own dimensions, so it can never be used
-   * to pad — only to crop. Applied before the resize to `target`.
-   */
-  crop?: CropRectangle;
 };
 
 export type PlanOutcome = {
@@ -111,9 +116,13 @@ async function buildWebmPlan(
 ): Promise<ConversionPlan> {
   return {
     container: "webm",
-    video: { codec: await pickWebmCodec(probe, config), bitrate, ...dimensions },
+    video: {
+      codec: await pickWebmCodec(probe, config),
+      bitrate,
+      ...dimensions,
+      ...cropOption,
+    },
     audio: { codec: "opus", bitrate },
-    ...cropOption,
   };
 }
 
@@ -150,9 +159,8 @@ export async function pickOutputPlan(
       return {
         plan: {
           container: "mp4",
-          video: { codec: "avc", bitrate, ...dimensions },
+          video: { codec: "avc", bitrate, ...dimensions, ...cropOption },
           audio: { codec: "aac", bitrate },
-          ...cropOption,
         },
         fallbackNotice: null,
       };

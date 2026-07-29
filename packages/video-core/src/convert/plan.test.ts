@@ -190,7 +190,7 @@ describe("pickOutputPlan", () => {
         "clip.mp4",
         allowAll,
       );
-      expect(plan.crop).toEqual(crop);
+      expect(plan.video.crop).toEqual(crop);
     });
 
     it("leaves crop undefined when the request has none", async () => {
@@ -200,7 +200,7 @@ describe("pickOutputPlan", () => {
         "clip.mp4",
         allowAll,
       );
-      expect(plan.crop).toBeUndefined();
+      expect(plan.video.crop).toBeUndefined();
     });
   });
 });
