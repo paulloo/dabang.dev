@@ -88,7 +88,9 @@ export function viewToLayout(
   source: Size,
 ): Layout {
   const crop = viewToCrop(view, frame, source);
-  // Use the scale that best covers the frame in both dimensions
+  // viewToCrop rounds to integer pixels, so the crop's aspect ratio drifts slightly
+  // from the frame's. Use the larger scale to guarantee the frame stays covered—
+  // showing a black sliver would be a visible defect, while 0.5px over-crop is not.
   const scale = Math.max(frame.width / crop.width, frame.height / crop.height);
   return {
     width: source.width * scale,

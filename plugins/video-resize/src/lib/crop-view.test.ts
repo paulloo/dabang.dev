@@ -124,10 +124,15 @@ describe("viewToLayout", () => {
         const crop = viewToCrop(view, portraitFrame, landscape);
         const layout = viewToLayout(view, portraitFrame, landscape);
         const scale = layout.width / landscape.width;
-        expect(-layout.left / scale).toBeCloseTo(crop.left, 0);
-        expect(-layout.top / scale).toBeCloseTo(crop.top, 0);
-        expect(portraitFrame.width / scale).toBeCloseTo(crop.width, 0);
-        expect(portraitFrame.height / scale).toBeCloseTo(crop.height, 0);
+        // After rounding to integer pixels in viewToCrop, the crop's aspect ratio
+        // drifts slightly from the frame's. One axis can never match exactly, but
+        // the error is bounded to ±1 pixel. This verifies the anti-drift guarantee
+        // (layout and crop agree about source pixels) and catches independent
+        // viewToLayout implementations that drift from viewToCrop's result.
+        expect(Math.abs(-layout.left / scale - crop.left)).toBeLessThanOrEqual(1);
+        expect(Math.abs(-layout.top / scale - crop.top)).toBeLessThanOrEqual(1);
+        expect(Math.abs(portraitFrame.width / scale - crop.width)).toBeLessThanOrEqual(1);
+        expect(Math.abs(portraitFrame.height / scale - crop.height)).toBeLessThanOrEqual(1);
       }
     }
   });
