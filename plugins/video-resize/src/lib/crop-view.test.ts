@@ -112,6 +112,13 @@ describe("viewToLayout", () => {
     expect(layout.top).toBeCloseTo(0, 4);
   });
 
+  it("covers both limiting directions at zoom 1 (portrait source into landscape frame)", () => {
+    const layout = viewToLayout(DEFAULT_CROP_VIEW, landscapeFrame, portrait);
+    expect(layout.width).toBeGreaterThanOrEqual(landscapeFrame.width);
+    expect(layout.height).toBeGreaterThanOrEqual(landscapeFrame.height);
+    expect(layout.left).toBeCloseTo(0, 4);
+  });
+
   it("agrees with viewToCrop about which source pixels are visible", () => {
     // ★ This is the anti-drift guarantee: whatever the layout puts under the
     // frame must be exactly what the exported crop keeps.
@@ -124,6 +131,16 @@ describe("viewToLayout", () => {
         const crop = viewToCrop(view, portraitFrame, landscape);
         const layout = viewToLayout(view, portraitFrame, landscape);
         const scale = layout.width / landscape.width;
+        // Structural: viewToLayout MUST derive from viewToCrop's rounded rectangle.
+        // If it ever recomputes its own scale these stop holding exactly, even though
+        // the pixel positions below would still look close (max 0.676px deviation was
+        // observed in independent reimplementation testing). These assertions catch
+        // architectural drift that pixel-level checks miss.
+        const expectedScale = Math.max(portraitFrame.width / crop.width, portraitFrame.height / crop.height);
+        expect(layout.width).toBeCloseTo(landscape.width * expectedScale, 9);
+        expect(layout.height).toBeCloseTo(landscape.height * expectedScale, 9);
+        expect(layout.left).toBeCloseTo(-crop.left * expectedScale, 9);
+        expect(layout.top).toBeCloseTo(-crop.top * expectedScale, 9);
         // After rounding to integer pixels in viewToCrop, the crop's aspect ratio
         // drifts slightly from the frame's. One axis can never match exactly, but
         // the error is bounded to ±1 pixel. This verifies the anti-drift guarantee
