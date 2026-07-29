@@ -109,22 +109,84 @@ export function CropCanvas(props: CropCanvasProps): ReactElement {
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
 
   // objectURL lifecycle: created per `file`, revoked when it changes and on
-  // unmount (spec NFR-004).
+  // unmount (spec NFR-004). The set-state-in-effect warnings below are
+  // intentional: createObjectURL/revokeObjectURL is a paired resource
+  // lifecycle with no equivalent outside an effect.
   useEffect(() => {
     if (!file) {
+      // eslint-disable-next-line @eslint-react/set-state-in-effect
       setVideoUrl(null);
       return;
     }
     const url = URL.createObjectURL(file);
+    // eslint-disable-next-line @eslint-react/set-state-in-effect
     setVideoUrl(url);
     return () => {
       URL.revokeObjectURL(url);
     };
   }, [file]);
 
+  // Lets stable callbacks below read the latest `onViewChange` without
+  // taking it as a dependency (parents often pass a fresh inline function).
+  const onViewChangeRef = useRef(onViewChange);
+  useEffect(() => {
+    onViewChangeRef.current = onViewChange;
+  }, [onViewChange]);
+
+  const clearWheelTimer = useCallback(() => {
+    if (wheelTimerRef.current === null) return;
+    window.clearTimeout(wheelTimerRef.current);
+    wheelTimerRef.current = null;
+  }, []);
+
+  // Commits whatever view a pending wheel-debounce timer was about to send,
+  // then cancels it. A no-op if no wheel commit is pending.
+  const flushWheelCommit = useCallback(() => {
+    if (wheelTimerRef.current === null) return;
+    clearWheelTimer();
+    onViewChangeRef.current(currentViewRef.current);
+  }, [clearWheelTimer]);
+
+  // Ends an in-flight pointer gesture immediately, without waiting for a
+  // pointerup. `disabled` can flip true mid-gesture from outside (Task 6
+  // disables the canvas when the mode switches away from crop); once it
+  // does, the JSX below unbinds every pointer handler, so no pointerup will
+  // ever arrive to reset `isGestureActiveRef` or commit the drag — without
+  // this, the prop-sync effect stays frozen forever (see its guard below).
+  const forceEndGesture = useCallback(() => {
+    flushWheelCommit();
+    if (!isGestureActiveRef.current) return;
+    const frameEl = frameRef.current;
+    for (const pointerId of pointersRef.current.keys()) {
+      if (frameEl?.hasPointerCapture(pointerId)) {
+        frameEl.releasePointerCapture(pointerId);
+      }
+    }
+    pointersRef.current.clear();
+    dragOriginRef.current = null;
+    pinchStartRef.current = null;
+    isGestureActiveRef.current = false;
+    // Only ever reached via the `disabled`-watching effect below — an
+    // intentional set-state-in-effect, not one the lint rule needs to flag.
+    // eslint-disable-next-line @eslint-react/set-state-in-effect
+    setIsDragging(false);
+    onViewChangeRef.current(currentViewRef.current);
+  }, [flushWheelCommit]);
+
+  useEffect(() => {
+    if (disabled) forceEndGesture();
+  }, [disabled, forceEndGesture]);
+
+  // Flushes a pending wheel-debounce commit on unmount, so a zoom that
+  // finishes just before unmount isn't silently dropped.
+  useEffect(() => {
+    return () => {
+      flushWheelCommit();
+    };
+  }, [flushWheelCommit]);
+
   // Track the frame element's actual CSS width — viewToLayout's output is in
-  // `frame` units, and this is what scales it to real pixels. Also clears any
-  // pending wheel-debounce timer on unmount.
+  // `frame` units, and this is what scales it to real pixels.
   useEffect(() => {
     const el = frameRef.current;
     if (!el) return;
@@ -133,10 +195,7 @@ export function CropCanvas(props: CropCanvasProps): ReactElement {
       if (entry) setRenderedWidth(entry.contentRect.width);
     });
     observer.observe(el);
-    return () => {
-      observer.disconnect();
-      if (wheelTimerRef.current !== null) window.clearTimeout(wheelTimerRef.current);
-    };
+    return () => observer.disconnect();
   }, []);
 
   // Writes `nextView`'s layout directly onto the <video> element's style,
@@ -277,13 +336,13 @@ export function CropCanvas(props: CropCanvasProps): ReactElement {
       currentViewRef.current = nextView;
       applyLayout(nextView);
 
-      if (wheelTimerRef.current !== null) window.clearTimeout(wheelTimerRef.current);
+      clearWheelTimer();
       wheelTimerRef.current = window.setTimeout(() => {
         wheelTimerRef.current = null;
-        onViewChange(currentViewRef.current);
+        onViewChangeRef.current(currentViewRef.current);
       }, WHEEL_DEBOUNCE_MS);
     },
-    [applyLayout, frame, onViewChange, renderedWidth, source],
+    [applyLayout, clearWheelTimer, frame, renderedWidth, source],
   );
 
   const handleKeyDown = useCallback(
