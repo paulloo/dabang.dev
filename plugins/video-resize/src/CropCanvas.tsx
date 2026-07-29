@@ -148,12 +148,17 @@ export function CropCanvas(props: CropCanvasProps): ReactElement {
   }, [clearWheelTimer]);
 
   // Ends an in-flight pointer gesture immediately, without waiting for a
-  // pointerup. `disabled` can flip true mid-gesture from outside (Task 6
-  // disables the canvas when the mode switches away from crop); once it
-  // does, the JSX below unbinds every pointer handler, so no pointerup will
-  // ever arrive to reset `isGestureActiveRef` or commit the drag — without
-  // this, the prop-sync effect stays frozen forever (see its guard below).
+  // pointerup, and flushes any pending wheel commit. Two callers need this:
+  // (1) `disabled` can flip true mid-gesture from outside (Task 6 disables
+  // the canvas when the mode switches away from crop) — once it does, the
+  // JSX below unbinds every pointer handler, so no pointerup will ever
+  // arrive to reset `isGestureActiveRef` or commit the drag, and the
+  // prop-sync effect would stay frozen forever (see its guard below); (2)
+  // unmounting mid-gesture (e.g. the user clicks a different queue row
+  // before lifting the pointer) needs the same teardown so the framing
+  // they just set isn't discarded.
   const forceEndGesture = useCallback(() => {
+    const hadPendingWheelCommit = wheelTimerRef.current !== null;
     flushWheelCommit();
     if (!isGestureActiveRef.current) return;
     const frameEl = frameRef.current;
@@ -166,24 +171,33 @@ export function CropCanvas(props: CropCanvasProps): ReactElement {
     dragOriginRef.current = null;
     pinchStartRef.current = null;
     isGestureActiveRef.current = false;
-    // Only ever reached via the `disabled`-watching effect below — an
-    // intentional set-state-in-effect, not one the lint rule needs to flag.
+    // Only reached from effects (the `disabled` watcher and the unmount
+    // cleanup below) — an intentional set-state-in-effect, not a case the
+    // lint rule needs to flag.
     // eslint-disable-next-line @eslint-react/set-state-in-effect
     setIsDragging(false);
-    onViewChangeRef.current(currentViewRef.current);
+    // flushWheelCommit() above may already have committed this exact view —
+    // don't fire onViewChange a second time with the same value when both a
+    // wheel commit and a pointer gesture were in flight together.
+    if (!hadPendingWheelCommit) {
+      onViewChangeRef.current(currentViewRef.current);
+    }
   }, [flushWheelCommit]);
 
   useEffect(() => {
     if (disabled) forceEndGesture();
   }, [disabled, forceEndGesture]);
 
-  // Flushes a pending wheel-debounce commit on unmount, so a zoom that
-  // finishes just before unmount isn't silently dropped.
+  // Ends any in-flight gesture and flushes any pending wheel commit on
+  // unmount — otherwise a pan or wheel-zoom that finishes just before the
+  // component unmounts (e.g. switching to a different queue item) would be
+  // silently dropped instead of committed. forceEndGesture is a no-op here
+  // when nothing was in flight, so an idle unmount stays silent.
   useEffect(() => {
     return () => {
-      flushWheelCommit();
+      forceEndGesture();
     };
-  }, [flushWheelCommit]);
+  }, [forceEndGesture]);
 
   // Track the frame element's actual CSS width — viewToLayout's output is in
   // `frame` units, and this is what scales it to real pixels.
