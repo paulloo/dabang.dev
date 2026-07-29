@@ -69,8 +69,14 @@ export function viewToCrop(
 ): CropRectangle {
   const safe = clampView(view, frame, source);
   const scale = effectiveScale(safe, frame, source);
-  const width = Math.min(source.width, Math.round(frame.width / scale));
-  const height = Math.min(source.height, Math.round(frame.height / scale));
+  // Math.round can floor an extreme aspect ratio to 0 (e.g. a very wide exact
+  // target against a near-square source): a 0-width/height crop would make
+  // viewToLayout's frame.width / crop.width divide-by-zero to Infinity, and
+  // mediabunny's own crop validation would throw. A source is always at
+  // least 1px, so clamping to that floor is never observably different from
+  // the true (unrepresentable) sub-pixel result.
+  const width = Math.max(1, Math.min(source.width, Math.round(frame.width / scale)));
+  const height = Math.max(1, Math.min(source.height, Math.round(frame.height / scale)));
   const left = Math.round(
     clamp(safe.centerX * source.width - width / 2, 0, source.width - width),
   );

@@ -230,3 +230,28 @@ describe("zoomAt", () => {
     expect(out.centerY).toBeCloseTo(0.5, 6);
   });
 });
+
+describe("viewToCrop: extreme aspect ratios never round a dimension to 0", () => {
+  // An "exact" frame of 2×7680 against a 1920×1080 source (both dimensions
+  // individually valid per frameSettingsError) is extreme enough that the
+  // limiting side's crop dimension rounds to 0 without a floor: coverScale
+  // is set by height (7680/1080 ≈ 7.11), so the unclamped crop width would
+  // be 2/7.11 ≈ 0.28 → Math.round → 0. A 0-width crop makes
+  // viewToLayout's frame.width / crop.width divide by zero (Infinity), and
+  // would make mediabunny's own crop validation throw at export time.
+  const tallNarrowFrame: Size = { width: 2, height: 7680 };
+
+  it("clamps the crop's limiting dimension to at least 1px instead of 0", () => {
+    const crop = viewToCrop(DEFAULT_CROP_VIEW, tallNarrowFrame, landscape);
+    expect(crop.width).toBeGreaterThanOrEqual(1);
+    expect(crop.height).toBeGreaterThanOrEqual(1);
+  });
+
+  it("keeps viewToLayout finite for the same extreme frame", () => {
+    const layout = viewToLayout(DEFAULT_CROP_VIEW, tallNarrowFrame, landscape);
+    expect(Number.isFinite(layout.width)).toBe(true);
+    expect(Number.isFinite(layout.height)).toBe(true);
+    expect(Number.isFinite(layout.left)).toBe(true);
+    expect(Number.isFinite(layout.top)).toBe(true);
+  });
+});

@@ -49,6 +49,10 @@ const ACCEPT =
 const DROP_HINT =
   "支持 MP4 / MOV / MKV / WebM / AVI 等，单个最大 2 GB · 由浏览器解码能力决定";
 
+// Stable module-level identity — CropCanvas's `frame` prop must not be a
+// fresh object literal every render (see the `frame` useMemo below).
+const PLACEHOLDER_FRAME = { width: 1, height: 1 };
+
 const MODE_OPTIONS: ReadonlyArray<{
   label: string;
   value: FrameSettings["mode"];
@@ -162,9 +166,25 @@ export function VideoResizePlugin() {
       const source = await probeVideo(file);
       if (!source.canDecode) throw new Error(describeUndecodable(source));
 
+      const frameSize = resolveFrame(settings, source);
+
+      // Scale mode always outputs the full source frame (spec: 「百分比模式按源
+      // 比例整幅输出，无需取景」) — a stored ratio-mode `views` entry must NOT be
+      // applied here, or switching modes would silently re-crop the export
+      // even though the canvas shows (and its disabled hint promises) a full
+      // frame. Omitting `crop` entirely is also cheaper than passing a
+      // no-op full-frame rectangle through mediabunny.
+      if (settings.mode === "scale") {
+        const request = toConversionRequest(settings, output, quality, source);
+        const { plan } = await pickOutputPlan(request, source, file.name);
+        callbacks.onLog?.(
+          `${file.name}：${source.width}×${source.height} → 输出 ${frameSize.width}×${frameSize.height}`,
+        );
+        return convertVideo(file, plan, callbacks);
+      }
+
       const item = queueRef.current.find((entry) => entry.file === file);
       const view = item ? (views[item.id] ?? DEFAULT_CROP_VIEW) : DEFAULT_CROP_VIEW;
-      const frameSize = resolveFrame(settings, source);
       const crop = viewToCrop(view, frameSize, source);
 
       const request = toConversionRequest(settings, output, quality, source, crop);
@@ -195,12 +215,31 @@ export function VideoResizePlugin() {
 
   const selected = queue.items.find((item) => item.id === selectedId) ?? null;
   const selectedSource = selected?.source ?? null;
-  const frame =
-    selectedSource && !frameSettingsError(settings, selectedSource)
-      ? resolveFrame(settings, selectedSource)
-      : null;
+  // Memoised so its identity only changes when the inputs actually do —
+  // `useVideoQueue` re-renders this component on every progress tick, and an
+  // unmemoised object literal here would give CropCanvas a fresh `frame` prop
+  // every tick, which its prop-sync effect would treat as a real framing
+  // change and re-apply, stomping any in-flight wheel-zoom gesture (see
+  // CropCanvas's wheelTimerRef guard, the other half of this fix).
+  const frame = useMemo(
+    () =>
+      selectedSource && !frameSettingsError(settings, selectedSource)
+        ? resolveFrame(settings, selectedSource)
+        : null,
+    [settings, selectedSource],
+  );
 
-  const canvasView = selectedId ? (views[selectedId] ?? DEFAULT_CROP_VIEW) : DEFAULT_CROP_VIEW;
+  // Scale mode ignores any stored ratio-mode framing for display too — the
+  // canvas is disabled with a "整幅输出" message, so it must actually show
+  // the full frame rather than a stale zoomed/panned view. The stored
+  // `views` entry itself is untouched, so switching back to ratio mode
+  // restores exactly what the user had.
+  const canvasView =
+    settings.mode === "scale"
+      ? DEFAULT_CROP_VIEW
+      : selectedId
+        ? (views[selectedId] ?? DEFAULT_CROP_VIEW)
+        : DEFAULT_CROP_VIEW;
 
   const handleViewChange = useCallback(
     (next: CropView) => {
@@ -236,6 +275,21 @@ export function VideoResizePlugin() {
   const canvasDisabledReason = canvasDisabled
     ? "百分比模式按源比例整幅输出，无需取景"
     : null;
+
+  // `views` is otherwise only ever added to, never pruned — without this it
+  // grows unbounded across a long session as items are removed and replaced.
+  const handleRemoveItem = useCallback(
+    (id: string) => {
+      queue.removeItem(id);
+      setViews((prev) => {
+        if (!(id in prev)) return prev;
+        return Object.fromEntries(
+          Object.entries(prev).filter(([entryId]) => entryId !== id),
+        );
+      });
+    },
+    [queue],
+  );
 
   const handleClearAll = useCallback(() => {
     queue.clearAll();
@@ -380,7 +434,7 @@ export function VideoResizePlugin() {
             <CropCanvas
               file={selected?.file ?? null}
               source={selectedSource}
-              frame={frame ?? { width: 1, height: 1 }}
+              frame={frame ?? PLACEHOLDER_FRAME}
               view={canvasView}
               disabled={canvasDisabled}
               disabledReason={canvasDisabledReason}
@@ -405,7 +459,7 @@ export function VideoResizePlugin() {
               downloadTitle="下载结果"
               renderSubline={renderSubline}
               onRetry={handleRetry}
-              onRemove={queue.removeItem}
+              onRemove={handleRemoveItem}
               selectedId={selectedId}
               onSelect={setSelectedId}
             />

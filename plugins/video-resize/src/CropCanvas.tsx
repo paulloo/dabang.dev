@@ -6,7 +6,6 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactElement,
-  type WheelEvent as ReactWheelEvent,
 } from "react";
 import {
   clampView,
@@ -36,6 +35,22 @@ type PinchStart = { distance: number; zoom: number };
 const WHEEL_DEBOUNCE_MS = 150;
 const KEYBOARD_PAN_STEP = 20;
 const KEYBOARD_ZOOM_FACTOR = 1.2;
+
+// WheelEvent.deltaY's unit depends on deltaMode: pixels (0, most browsers),
+// "lines" (1, notably Firefox — one notch is deltaY ≈ 3), or "pages" (2,
+// rare). Normalising to an approximate pixel delta keeps zoom speed
+// consistent across browsers instead of feeling dead in line mode.
+const WHEEL_LINE_HEIGHT_PX = 16;
+
+function normalizeWheelDelta(
+  deltaY: number,
+  deltaMode: number,
+  frameHeight: number,
+): number {
+  if (deltaMode === 1) return deltaY * WHEEL_LINE_HEIGHT_PX; // DOM_DELTA_LINE
+  if (deltaMode === 2) return deltaY * frameHeight; // DOM_DELTA_PAGE
+  return deltaY; // DOM_DELTA_PIXEL
+}
 
 function PlayIcon() {
   return (
@@ -107,12 +122,24 @@ export function CropCanvas(props: CropCanvasProps): ReactElement {
   const [isDragging, setIsDragging] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
+  // Set when the browser's <video> element can't decode the file (mediabunny
+  // probed it fine, but MediaError fires anyway — common for .mkv/.avi).
+  // Export still works at whatever framing is stored; only the live preview
+  // and pan/zoom gestures are unavailable (spec Error Handling, OQ-001).
+  const [previewFailed, setPreviewFailed] = useState(false);
+
+  // Gestures are unavailable both when the parent disables the canvas (scale
+  // mode) and when the preview itself failed to decode — but only the former
+  // has a `disabledReason` to show, so the two stay distinguished below.
+  const interactionDisabled = disabled || previewFailed;
 
   // objectURL lifecycle: created per `file`, revoked when it changes and on
   // unmount (spec NFR-004). The set-state-in-effect warnings below are
   // intentional: createObjectURL/revokeObjectURL is a paired resource
   // lifecycle with no equivalent outside an effect.
   useEffect(() => {
+    // eslint-disable-next-line @eslint-react/set-state-in-effect
+    setPreviewFailed(false);
     if (!file) {
       // eslint-disable-next-line @eslint-react/set-state-in-effect
       setVideoUrl(null);
@@ -185,8 +212,8 @@ export function CropCanvas(props: CropCanvasProps): ReactElement {
   }, [flushWheelCommit]);
 
   useEffect(() => {
-    if (disabled) forceEndGesture();
-  }, [disabled, forceEndGesture]);
+    if (interactionDisabled) forceEndGesture();
+  }, [interactionDisabled, forceEndGesture]);
 
   // Ends any in-flight gesture and flushes any pending wheel commit on
   // unmount — otherwise a pan or wheel-zoom that finishes just before the
@@ -229,9 +256,17 @@ export function CropCanvas(props: CropCanvasProps): ReactElement {
 
   // Sync back to the external `view` prop whenever it changes (e.g. after a
   // gesture commits, or the parent resets it) — but not while a gesture is
-  // still in progress, or we'd stomp the in-flight drag.
+  // still in progress, or we'd stomp the in-flight drag. A wheel zoom is not
+  // "gesture active" (isGestureActiveRef is only ever set by pointerdown), so
+  // it also has to be guarded here: without the wheelTimerRef check, any
+  // parent re-render while a wheel-debounce is pending (e.g. batch progress
+  // ticks during conversion) would overwrite the in-flight zoom with the
+  // last-committed `view` and re-apply that layout, snapping the zoom back
+  // and silently discarding it when the debounce later fires (NFR-002).
   useEffect(() => {
-    if (isGestureActiveRef.current || !source) return;
+    if (isGestureActiveRef.current || wheelTimerRef.current !== null || !source) {
+      return;
+    }
     const next = clampView(view, frame, source);
     currentViewRef.current = next;
     applyLayout(next);
@@ -333,10 +368,16 @@ export function CropCanvas(props: CropCanvasProps): ReactElement {
     [onViewChange],
   );
 
+  // A plain native listener, not JSX `onWheel`: React 19 registers `wheel` on
+  // the root container with `{ passive: true }`, which makes
+  // `event.preventDefault()` inside a React wheel handler a silent no-op —
+  // the zoom would apply while the page also scrolled underneath it. Binding
+  // directly with `{ passive: false }` (below) is the only way to actually
+  // suppress the page scroll.
   const handleWheel = useCallback(
-    (event: ReactWheelEvent<HTMLDivElement>) => {
+    (event: WheelEvent) => {
       const frameEl = frameRef.current;
-      if (!frameEl || !source) return;
+      if (interactionDisabled || !frameEl || !source) return;
       event.preventDefault();
       const anchor = toFrameUnits(
         event.clientX,
@@ -345,7 +386,8 @@ export function CropCanvas(props: CropCanvasProps): ReactElement {
         frame,
         renderedWidth,
       );
-      const nextZoom = currentViewRef.current.zoom * (1 - event.deltaY / 500);
+      const deltaY = normalizeWheelDelta(event.deltaY, event.deltaMode, frame.height);
+      const nextZoom = currentViewRef.current.zoom * (1 - deltaY / 500);
       const nextView = zoomAt(currentViewRef.current, nextZoom, anchor, frame, source);
       currentViewRef.current = nextView;
       applyLayout(nextView);
@@ -356,8 +398,15 @@ export function CropCanvas(props: CropCanvasProps): ReactElement {
         onViewChangeRef.current(currentViewRef.current);
       }, WHEEL_DEBOUNCE_MS);
     },
-    [applyLayout, clearWheelTimer, frame, renderedWidth, source],
+    [applyLayout, clearWheelTimer, interactionDisabled, frame, renderedWidth, source],
   );
+
+  useEffect(() => {
+    const el = frameRef.current;
+    if (!el) return;
+    el.addEventListener("wheel", handleWheel, { passive: false });
+    return () => el.removeEventListener("wheel", handleWheel);
+  }, [handleWheel]);
 
   const handleKeyDown = useCallback(
     (event: ReactKeyboardEvent<HTMLDivElement>) => {
@@ -405,17 +454,26 @@ export function CropCanvas(props: CropCanvasProps): ReactElement {
     else video.pause();
   }, []);
 
-  const showVideo = file !== null && !statusMessage;
+  const showVideo = file !== null && !statusMessage && !previewFailed;
+  const showDegradedMessage = file !== null && !statusMessage && previewFailed;
+  // Reads the ref (the view actually being rendered, including any in-flight
+  // gesture) rather than the `view` prop, or this would only catch up once
+  // the gesture commits — the "画质会下降" hint is meant to appear live as
+  // the user zooms past the source's own resolution (NFR-005).
   const isOversized =
-    showVideo && source ? viewToLayout(view, frame, source).width > source.width : false;
-  const hintText = disabled && disabledReason ? disabledReason : isOversized
-    ? "已超过源分辨率，画质会下降"
-    : null;
+    showVideo && source
+      ? viewToLayout(currentViewRef.current, frame, source).width > source.width
+      : false;
+  const hintText = disabled && disabledReason
+    ? disabledReason
+    : isOversized
+      ? "已超过源分辨率，画质会下降"
+      : null;
 
   const frameClassName = [
     "crop-frame",
     isDragging && "is-dragging",
-    disabled && "is-disabled",
+    interactionDisabled && "is-disabled",
   ]
     .filter(Boolean)
     .join(" ");
@@ -425,15 +483,14 @@ export function CropCanvas(props: CropCanvasProps): ReactElement {
       ref={frameRef}
       className={frameClassName}
       style={{ aspectRatio: `${frame.width} / ${frame.height}` }}
-      tabIndex={disabled ? -1 : 0}
+      tabIndex={interactionDisabled ? -1 : 0}
       role="application"
       aria-label="裁切取景区"
-      onPointerDown={disabled ? undefined : handlePointerDown}
-      onPointerMove={disabled ? undefined : handlePointerMove}
-      onPointerUp={disabled ? undefined : handlePointerUp}
-      onPointerCancel={disabled ? undefined : handlePointerUp}
-      onWheel={disabled ? undefined : handleWheel}
-      onKeyDown={disabled ? undefined : handleKeyDown}
+      onPointerDown={interactionDisabled ? undefined : handlePointerDown}
+      onPointerMove={interactionDisabled ? undefined : handlePointerMove}
+      onPointerUp={interactionDisabled ? undefined : handlePointerUp}
+      onPointerCancel={interactionDisabled ? undefined : handlePointerUp}
+      onKeyDown={interactionDisabled ? undefined : handleKeyDown}
     >
       {showVideo && (
         <video
@@ -445,11 +502,16 @@ export function CropCanvas(props: CropCanvasProps): ReactElement {
           src={videoUrl ?? undefined}
           onPlay={() => setIsPlaying(true)}
           onPause={() => setIsPlaying(false)}
+          onError={() => setPreviewFailed(true)}
         />
       )}
 
       {file !== null && statusMessage && (
         <div className="crop-status">{statusMessage}</div>
+      )}
+
+      {showDegradedMessage && (
+        <div className="crop-status">无法预览，但仍可按默认取景导出</div>
       )}
 
       {file === null && <div className="crop-empty">选择一个视频开始取景</div>}
