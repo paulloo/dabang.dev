@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   BatchSummaryPanel,
   BoltIcon,
@@ -22,6 +22,12 @@ import {
   type QualityLevel,
   type QueueItem,
 } from "@repo/video-core";
+import { CropCanvas } from "./CropCanvas";
+import {
+  DEFAULT_CROP_VIEW,
+  viewToCrop,
+  type CropView,
+} from "./lib/crop-view";
 import {
   MAX_DIMENSION,
   MAX_PERCENT,
@@ -133,6 +139,21 @@ export function VideoResizePlugin() {
     return { mode: "ratio", ratio, shortSide };
   }, [height, lockAspect, mode, percent, ratio, shortSide, width]);
 
+  // Which queue item the canvas is framing, and each item's own framing.
+  // `views[id]` is deliberately left unset until the user actually adjusts
+  // that item — reading a missing key as DEFAULT_CROP_VIEW (centred cover)
+  // is how an unadjusted item stays correct without ever writing a default
+  // in ahead of time (spec FR-002).
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [views, setViews] = useState<Record<string, CropView>>({});
+
+  // useVideoQueue's convert() only receives a File, not the QueueItem id, so
+  // this ref lets convert() look up which item (and therefore which
+  // CropView) a given File belongs to. Kept in sync below on every render;
+  // starts empty because `queue` doesn't exist yet at this point in the
+  // component.
+  const queueRef = useRef<QueueItem[]>([]);
+
   const convert = useCallback(
     async (
       file: File,
@@ -140,17 +161,78 @@ export function VideoResizePlugin() {
     ): Promise<ConversionOutput> => {
       const source = await probeVideo(file);
       if (!source.canDecode) throw new Error(describeUndecodable(source));
-      const request = toConversionRequest(settings, output, quality, source);
+
+      const item = queueRef.current.find((entry) => entry.file === file);
+      const view = item ? (views[item.id] ?? DEFAULT_CROP_VIEW) : DEFAULT_CROP_VIEW;
+      const frameSize = resolveFrame(settings, source);
+      const crop = viewToCrop(view, frameSize, source);
+
+      const request = toConversionRequest(settings, output, quality, source, crop);
       const { plan } = await pickOutputPlan(request, source, file.name);
       callbacks.onLog?.(
-        `${file.name}：${source.width}×${source.height} → ${plan.video.width}×${plan.video.height}（${plan.video.fit}）`,
+        `${file.name}：${source.width}×${source.height} → 裁切 ${crop.width}×${crop.height} → 输出 ${frameSize.width}×${frameSize.height}`,
       );
       return convertVideo(file, plan, callbacks);
     },
-    [output, quality, settings],
+    [output, quality, settings, views],
   );
 
   const queue = useVideoQueue({ convert, probe: probeVideo });
+  queueRef.current = queue.items;
+
+  // Selection rules (spec): auto-select the first item when the queue goes
+  // from empty to non-empty; when the selected item is removed, selection
+  // moves to whatever is now first; with no items, selection is null.
+  // Re-running this on every items change and only calling setSelectedId
+  // with an actually-different value keeps it a no-op once settled.
+  useEffect(() => {
+    setSelectedId((prev) => {
+      if (queue.items.length === 0) return null;
+      if (prev && queue.items.some((item) => item.id === prev)) return prev;
+      return queue.items[0].id;
+    });
+  }, [queue.items]);
+
+  const selected = queue.items.find((item) => item.id === selectedId) ?? null;
+  const selectedSource = selected?.source ?? null;
+  const frame =
+    selectedSource && !frameSettingsError(settings, selectedSource)
+      ? resolveFrame(settings, selectedSource)
+      : null;
+
+  const canvasView = selectedId ? (views[selectedId] ?? DEFAULT_CROP_VIEW) : DEFAULT_CROP_VIEW;
+
+  const handleViewChange = useCallback(
+    (next: CropView) => {
+      if (!selectedId) return;
+      setViews((prev) => ({ ...prev, [selectedId]: next }));
+    },
+    [selectedId],
+  );
+
+  // Non-null exactly when `frame` above is null, so the canvas always gets a
+  // reason to hide the <video> instead of laying it out against the {1,1}
+  // placeholder frame.
+  const settingsIssue = selectedSource
+    ? frameSettingsError(settings, selectedSource)
+    : null;
+
+  const canvasStatusMessage =
+    selected?.status === "probing"
+      ? "读取视频信息…"
+      : selected?.status === "error"
+        ? selected.error
+        : settingsIssue;
+
+  const canvasDisabled = settings.mode === "scale";
+  const canvasDisabledReason = canvasDisabled
+    ? "百分比模式按源比例整幅输出，无需取景"
+    : null;
+
+  const handleClearAll = useCallback(() => {
+    queue.clearAll();
+    setViews({});
+  }, [queue]);
 
   // Probe the browser's encoder up front so "will output WebM instead" is shown
   // before the user presses start, not 80% into a conversion.
@@ -250,13 +332,13 @@ export function VideoResizePlugin() {
           <div className="hero-copy-group">
             <p className="eyebrow">LOCAL-FIRST VIDEO TOOL</p>
             <h1>
-              改画幅，
+              框好画面，
               <br />
               不改格式。
             </h1>
             <p className="hero-copy">
-              使用浏览器原生 WebCodecs
-              硬件加速处理，画布尺寸随你定，容器格式保持不变。无需上传，也不依赖后端服务。
+              直接在预览画布里拖动、缩放取景，浏览器原生 WebCodecs
+              硬件加速按你选好的画面裁切输出，容器格式保持不变。无需上传，也不依赖后端服务。
             </p>
           </div>
           <div className="hero-facts" aria-label="产品特点">
@@ -287,6 +369,17 @@ export function VideoResizePlugin() {
               onFiles={queue.addFiles}
             />
 
+            <CropCanvas
+              file={selected?.file ?? null}
+              source={selectedSource}
+              frame={frame ?? { width: 1, height: 1 }}
+              view={canvasView}
+              disabled={canvasDisabled}
+              disabledReason={canvasDisabledReason}
+              statusMessage={canvasStatusMessage}
+              onViewChange={handleViewChange}
+            />
+
             {queue.error && (
               <div className="error-message" role="alert">
                 {queue.error}
@@ -305,6 +398,8 @@ export function VideoResizePlugin() {
               renderSubline={renderSubline}
               onRetry={handleRetry}
               onRemove={queue.removeItem}
+              selectedId={selectedId}
+              onSelect={setSelectedId}
             />
 
             <LogPanel
@@ -474,7 +569,7 @@ export function VideoResizePlugin() {
               <button
                 className="text-button clear-button"
                 type="button"
-                onClick={queue.clearAll}
+                onClick={handleClearAll}
                 disabled={queue.isProcessing}
               >
                 清空队列
@@ -486,7 +581,7 @@ export function VideoResizePlugin() {
         <section className="process-explainer" aria-labelledby="how-it-works">
           <div>
             <p className="section-label">工作方式</p>
-            <h2 id="how-it-works">只有三步，画幅由你定。</h2>
+            <h2 id="how-it-works">只有三步，画面由你取景。</h2>
           </div>
           <ol>
             <li>
@@ -496,13 +591,13 @@ export function VideoResizePlugin() {
             </li>
             <li>
               <span>02</span>
-              <strong>缩放</strong>
-              <p>WebCodecs 硬件加速调整画幅尺寸。</p>
+              <strong>取景</strong>
+              <p>在画布上拖动、缩放，选好要保留的画面。</p>
             </li>
             <li>
               <span>03</span>
-              <strong>下载</strong>
-              <p>浏览器生成临时链接供你逐个保存。</p>
+              <strong>导出</strong>
+              <p>WebCodecs 硬件加速按取景裁切，浏览器生成临时链接下载。</p>
             </li>
           </ol>
         </section>
