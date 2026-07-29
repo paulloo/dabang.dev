@@ -1,4 +1,4 @@
-import type { KeyboardEvent, ReactNode } from "react";
+import type { ReactNode } from "react";
 import type { QueueItem } from "../queue/types";
 import { CloseIcon, DownloadIcon, FilmIcon, RetryIcon, SpinnerIcon } from "./icons";
 
@@ -10,24 +10,11 @@ export type VideoQueueListProps = {
   onRetry: (id: string) => void;
   onRemove: (id: string) => void;
   // Both optional and unused by video-compress today: with neither passed,
-  // rows render with no selection affordance at all (no class, no role, no
-  // aria-pressed, no tabIndex, no handlers) — identical to before this pair
-  // of props existed.
+  // rows render with no selection affordance at all (no class, no wrapping
+  // button, no handlers) — identical to before this pair of props existed.
   selectedId?: string | null;
   onSelect?: (id: string) => void;
 };
-
-// Enter/Space activates a row the same way a click does, mirroring native
-// button semantics for a focusable, non-native-interactive element.
-function handleRowKeyDown(
-  event: KeyboardEvent<HTMLLIElement>,
-  id: string,
-  onSelect: (id: string) => void,
-) {
-  if (event.key !== "Enter" && event.key !== " ") return;
-  event.preventDefault();
-  onSelect(id);
-}
 
 export function VideoQueueList({
   items,
@@ -46,28 +33,42 @@ export function VideoQueueList({
       {items.map((item) => {
         const isSelected = onSelect ? item.id === selectedId : false;
         const className = `queue-item status-${item.status}${isSelected ? " is-selected" : ""}`;
+        const filename = item.result ? item.result.filename : item.file.name;
 
         return (
+          // `role="button"` on this <li> used to prune every descendant
+          // control (download link, retry/remove buttons) from the a11y
+          // tree — ARIA's `button` role only permits presentational
+          // children, so Chrome/Firefox collapse them into plain text. The
+          // <li> itself now carries no role/tabIndex/keydown; it's a plain
+          // pointer-only convenience (clicking anywhere in the row selects
+          // it), and the actual selectable, focusable control is the
+          // filename <button> below.
           <li
             key={item.id}
             className={className}
-            role={onSelect ? "button" : undefined}
-            aria-pressed={onSelect ? isSelected : undefined}
             onClick={onSelect ? () => onSelect(item.id) : undefined}
-            tabIndex={onSelect ? 0 : undefined}
-            onKeyDown={
-              onSelect
-                ? (event) => handleRowKeyDown(event, item.id, onSelect)
-                : undefined
-            }
           >
             <div className="queue-thumb">
               <FilmIcon />
             </div>
             <div className="queue-meta">
-              <strong title={item.file.name}>
-                {item.result ? item.result.filename : item.file.name}
-              </strong>
+              {onSelect ? (
+                <button
+                  type="button"
+                  className="queue-name"
+                  aria-pressed={isSelected}
+                  title={item.file.name}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onSelect(item.id);
+                  }}
+                >
+                  {filename}
+                </button>
+              ) : (
+                <strong title={item.file.name}>{filename}</strong>
+              )}
               <span
                 className={`queue-sub${item.status === "error" ? " is-error" : ""}`}
               >

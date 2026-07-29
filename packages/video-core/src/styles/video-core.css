@@ -527,13 +527,6 @@
     border-color: #e6b4a0;
     background: #fff6f2;
   }
-  /* Only selectable rows (role="button", from a plugin passing onSelect)
-     gain a visible keyboard-focus ring — a non-selectable row (video-compress)
-     has no tabIndex and can never receive focus, so this never applies there. */
-  .queue-item[role="button"]:focus-visible {
-    outline: 3px solid rgba(31, 107, 69, 0.28);
-    outline-offset: 3px;
-  }
   .queue-thumb {
     width: 60px;
     height: 60px;
@@ -554,12 +547,30 @@
     flex-direction: column;
     gap: 4px;
   }
-  .queue-meta strong {
+  .queue-meta strong,
+  .queue-meta .queue-name {
     overflow: hidden;
     color: var(--ink);
     font-size: 13px;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  /* The filename becomes a real <button> only when a plugin passes onSelect
+     (video-resize); video-compress never renders one, so this — and its
+     focus ring — never applies there. Reset button chrome so it reads
+     identically to the plain <strong> it replaces. */
+  .queue-name {
+    max-width: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .queue-name:focus-visible {
+    outline: 3px solid rgba(31, 107, 69, 0.28);
+    outline-offset: 3px;
   }
   .queue-sub {
     overflow: hidden;
