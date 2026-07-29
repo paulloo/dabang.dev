@@ -102,6 +102,8 @@ export function VideoQueueList({
                   download={item.result.filename}
                   title={downloadTitle}
                   aria-label={`下载 ${item.result.filename}`}
+                  onClick={(event) => event.stopPropagation()}
+                  onKeyDown={(event) => event.stopPropagation()}
                 >
                   <DownloadIcon />
                 </a>
@@ -110,7 +112,11 @@ export function VideoQueueList({
                 <button
                   className="icon-button"
                   type="button"
-                  onClick={() => onRetry(item.id)}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onRetry(item.id);
+                  }}
+                  onKeyDown={(event) => event.stopPropagation()}
                   disabled={isProcessing}
                   title="重试"
                   aria-label="重试"
@@ -122,7 +128,11 @@ export function VideoQueueList({
                 <button
                   className="icon-button ghost"
                   type="button"
-                  onClick={() => onRemove(item.id)}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onRemove(item.id);
+                  }}
+                  onKeyDown={(event) => event.stopPropagation()}
                   disabled={isProcessing}
                   title="移除"
                   aria-label="移除"
