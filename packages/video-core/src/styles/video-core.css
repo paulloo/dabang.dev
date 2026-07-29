@@ -527,6 +527,13 @@
     border-color: #e6b4a0;
     background: #fff6f2;
   }
+  /* Only selectable rows (role="button", from a plugin passing onSelect)
+     gain a visible keyboard-focus ring — a non-selectable row (video-compress)
+     has no tabIndex and can never receive focus, so this never applies there. */
+  .queue-item[role="button"]:focus-visible {
+    outline: 3px solid rgba(31, 107, 69, 0.28);
+    outline-offset: 3px;
+  }
   .queue-thumb {
     width: 60px;
     height: 60px;

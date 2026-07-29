@@ -217,6 +217,14 @@ export function VideoResizePlugin() {
     ? frameSettingsError(settings, selectedSource)
     : null;
 
+  // Order matters here: `selectedSource` is null both while a probe is still
+  // running (status "probing") AND when the probe itself threw (status
+  // "error", useVideoQueue's catch path leaves `source: null`). Checking
+  // "probing" and "error" before falling back to `settingsIssue` is what
+  // keeps every `frame === null` case covered — `settingsIssue` alone is
+  // null whenever `selectedSource` is null, so if either status check above
+  // were ever removed or reordered after it, this could go back to handing
+  // the canvas a null statusMessage against the {1,1} placeholder frame.
   const canvasStatusMessage =
     selected?.status === "probing"
       ? "读取视频信息…"

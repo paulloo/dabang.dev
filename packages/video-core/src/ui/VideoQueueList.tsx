@@ -10,8 +10,9 @@ export type VideoQueueListProps = {
   onRetry: (id: string) => void;
   onRemove: (id: string) => void;
   // Both optional and unused by video-compress today: with neither passed,
-  // rows render with no selection affordance at all (no class, no tabIndex,
-  // no handlers) — identical to before this pair of props existed.
+  // rows render with no selection affordance at all (no class, no role, no
+  // aria-pressed, no tabIndex, no handlers) — identical to before this pair
+  // of props existed.
   selectedId?: string | null;
   onSelect?: (id: string) => void;
 };
@@ -50,6 +51,8 @@ export function VideoQueueList({
           <li
             key={item.id}
             className={className}
+            role={onSelect ? "button" : undefined}
+            aria-pressed={onSelect ? isSelected : undefined}
             onClick={onSelect ? () => onSelect(item.id) : undefined}
             tabIndex={onSelect ? 0 : undefined}
             onKeyDown={
