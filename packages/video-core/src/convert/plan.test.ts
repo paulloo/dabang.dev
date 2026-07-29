@@ -180,4 +180,27 @@ describe("pickOutputPlan", () => {
       },
     );
   });
+
+  describe("crop", () => {
+    it("passes a crop rectangle through to the plan untouched", async () => {
+      const crop = { left: 100, top: 50, width: 800, height: 600 };
+      const { plan } = await pickOutputPlan(
+        request({ crop, target: { width: 800, height: 600, fit: "fill" } }),
+        source,
+        "clip.mp4",
+        allowAll,
+      );
+      expect(plan.crop).toEqual(crop);
+    });
+
+    it("leaves crop undefined when the request has none", async () => {
+      const { plan } = await pickOutputPlan(
+        request(),
+        source,
+        "clip.mp4",
+        allowAll,
+      );
+      expect(plan.crop).toBeUndefined();
+    });
+  });
 });

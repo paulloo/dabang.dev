@@ -83,6 +83,7 @@ export async function convertVideo(
     output,
     video: plan.video,
     audio: plan.audio,
+    ...(plan.crop ? { crop: plan.crop } : {}),
   });
 
   onLog?.(buildOutputLog(plan));

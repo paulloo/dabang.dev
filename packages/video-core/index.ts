@@ -26,6 +26,7 @@ export type {
   PlanOutcome,
   QualityLevel,
 } from "./src/convert/plan";
+export type { CropRectangle } from "mediabunny";
 export {
   H264_FALLBACK_NOTICE,
   browserEncodeProbe,

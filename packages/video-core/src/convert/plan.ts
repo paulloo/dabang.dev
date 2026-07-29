@@ -5,6 +5,7 @@ import {
   canEncodeAudio,
   canEncodeVideo,
   type AudioCodec,
+  type CropRectangle,
   type Quality,
   type VideoCodec,
 } from "mediabunny";
@@ -20,6 +21,12 @@ export type ConversionRequest = {
   container: Container | "source";
   quality: QualityLevel;
   target: (Dimensions & { fit: FitMode }) | null;
+  /**
+   * Optional rectangular region of the SOURCE to keep, in source display pixels.
+   * mediabunny clamps it to the source's own dimensions, so it can never be used
+   * to pad — only to crop. Applied before the resize to `target`.
+   */
+  crop?: CropRectangle;
 };
 
 // The settled decision. convertVideo() executes this without second-guessing it.
@@ -36,6 +43,12 @@ export type ConversionPlan = {
     codec: AudioCodec;
     bitrate: Quality;
   };
+  /**
+   * Optional rectangular region of the SOURCE to keep, in source display pixels.
+   * mediabunny clamps it to the source's own dimensions, so it can never be used
+   * to pad — only to crop. Applied before the resize to `target`.
+   */
+  crop?: CropRectangle;
 };
 
 export type PlanOutcome = {
@@ -94,11 +107,13 @@ async function buildWebmPlan(
   config: { width: number; height: number; bitrate: Quality },
   bitrate: Quality,
   dimensions: Partial<{ width: number; height: number; fit: FitMode }>,
+  cropOption: Partial<{ crop: CropRectangle }>,
 ): Promise<ConversionPlan> {
   return {
     container: "webm",
     video: { codec: await pickWebmCodec(probe, config), bitrate, ...dimensions },
     audio: { codec: "opus", bitrate },
+    ...cropOption,
   };
 }
 
@@ -126,6 +141,8 @@ export async function pickOutputPlan(
       }
     : {};
 
+  const cropOption = request.crop ? { crop: request.crop } : {};
+
   if (desired === "mp4") {
     const canAvc = await probe.video("avc", config);
     const canAac = await probe.audio("aac", { bitrate });
@@ -135,18 +152,19 @@ export async function pickOutputPlan(
           container: "mp4",
           video: { codec: "avc", bitrate, ...dimensions },
           audio: { codec: "aac", bitrate },
+          ...cropOption,
         },
         fallbackNotice: null,
       };
     }
     return {
-      plan: await buildWebmPlan(probe, config, bitrate, dimensions),
+      plan: await buildWebmPlan(probe, config, bitrate, dimensions, cropOption),
       fallbackNotice: H264_FALLBACK_NOTICE,
     };
   }
 
   return {
-    plan: await buildWebmPlan(probe, config, bitrate, dimensions),
+    plan: await buildWebmPlan(probe, config, bitrate, dimensions, cropOption),
     fallbackNotice: null,
   };
 }
