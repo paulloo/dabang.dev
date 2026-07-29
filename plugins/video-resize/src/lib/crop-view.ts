@@ -1,0 +1,99 @@
+import type { CropRectangle } from "@repo/video-core";
+
+// Framework-free framing math. No DOM, no React — everything the canvas can get
+// wrong lives here so it can be pinned down by tests.
+
+export type Size = {
+  width: number;
+  height: number;
+};
+
+// Framing state, deliberately independent of the output frame: `zoom` is
+// relative to "exactly covers the frame" and the centre is normalised to the
+// source. Switching the output ratio therefore re-solves rather than resets.
+export type CropView = {
+  zoom: number; // >= 1; 1 means the source exactly covers the frame
+  centerX: number; // 0..1, normalised position in the source
+  centerY: number;
+};
+
+export type Layout = {
+  width: number; // CSS px for the <video> element
+  height: number;
+  left: number; // CSS px offset of the video's top-left from the frame's
+  top: number;
+};
+
+export const MIN_ZOOM = 1;
+export const MAX_ZOOM = 8;
+
+export const DEFAULT_CROP_VIEW: CropView = {
+  zoom: MIN_ZOOM,
+  centerX: 0.5,
+  centerY: 0.5,
+};
+
+function clamp(value: number, min: number, max: number): number {
+  if (max < min) return min;
+  return Math.min(max, Math.max(min, value));
+}
+
+// Displayed pixels per source pixel at which the source exactly covers the
+// frame. Zooming multiplies this.
+function coverScale(frame: Size, source: Size): number {
+  return Math.max(frame.width / source.width, frame.height / source.height);
+}
+
+function effectiveScale(view: CropView, frame: Size, source: Size): number {
+  return coverScale(frame, source) * clamp(view.zoom, MIN_ZOOM, MAX_ZOOM);
+}
+
+export function clampView(view: CropView, frame: Size, source: Size): CropView {
+  const zoom = clamp(view.zoom, MIN_ZOOM, MAX_ZOOM);
+  const scale = coverScale(frame, source) * zoom;
+  // Half the visible region, normalised — the centre cannot come closer to an
+  // edge than this without the crop leaving the source.
+  const halfX = frame.width / scale / 2 / source.width;
+  const halfY = frame.height / scale / 2 / source.height;
+  return {
+    zoom,
+    centerX: clamp(view.centerX, halfX, 1 - halfX),
+    centerY: clamp(view.centerY, halfY, 1 - halfY),
+  };
+}
+
+export function viewToCrop(
+  view: CropView,
+  frame: Size,
+  source: Size,
+): CropRectangle {
+  const safe = clampView(view, frame, source);
+  const scale = effectiveScale(safe, frame, source);
+  const width = Math.min(source.width, Math.round(frame.width / scale));
+  const height = Math.min(source.height, Math.round(frame.height / scale));
+  const left = Math.round(
+    clamp(safe.centerX * source.width - width / 2, 0, source.width - width),
+  );
+  const top = Math.round(
+    clamp(safe.centerY * source.height - height / 2, 0, source.height - height),
+  );
+  return { left, top, width, height };
+}
+
+// Derived FROM viewToCrop rather than computed alongside it, so the preview and
+// the export cannot drift apart.
+export function viewToLayout(
+  view: CropView,
+  frame: Size,
+  source: Size,
+): Layout {
+  const crop = viewToCrop(view, frame, source);
+  // Use the scale that best covers the frame in both dimensions
+  const scale = Math.max(frame.width / crop.width, frame.height / crop.height);
+  return {
+    width: source.width * scale,
+    height: source.height * scale,
+    left: -crop.left * scale,
+    top: -crop.top * scale,
+  };
+}

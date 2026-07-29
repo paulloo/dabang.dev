@@ -1,0 +1,134 @@
+import { describe, expect, it } from "vitest";
+import {
+  DEFAULT_CROP_VIEW,
+  MAX_ZOOM,
+  clampView,
+  viewToCrop,
+  viewToLayout,
+  type CropView,
+  type Size,
+} from "./crop-view";
+
+const landscape: Size = { width: 1920, height: 1080 };
+const portrait: Size = { width: 1080, height: 1920 };
+const square: Size = { width: 1000, height: 1000 };
+
+const portraitFrame: Size = { width: 1080, height: 1920 };
+const landscapeFrame: Size = { width: 1920, height: 1080 };
+const squareFrame: Size = { width: 1080, height: 1080 };
+
+describe("viewToCrop: default view is centred cover", () => {
+  it("crops the sides of a landscape source for a portrait frame", () => {
+    // 1920x1080 into 9:16 at zoom 1: the height is the limiting side, so the
+    // full height is kept and the width becomes 1080 * (1080/1920) = 607.5.
+    const crop = viewToCrop(DEFAULT_CROP_VIEW, portraitFrame, landscape);
+    expect(crop.height).toBe(1080);
+    expect(crop.width).toBe(608);
+    expect(crop.top).toBe(0);
+    expect(crop.left).toBe(656); // (1920 - 608) / 2
+  });
+
+  it("crops the top and bottom of a portrait source for a landscape frame", () => {
+    const crop = viewToCrop(DEFAULT_CROP_VIEW, landscapeFrame, portrait);
+    expect(crop.width).toBe(1080);
+    expect(crop.height).toBe(608);
+    expect(crop.left).toBe(0);
+    expect(crop.top).toBe(656);
+  });
+
+  it("keeps the whole frame when source and frame share an aspect ratio", () => {
+    const crop = viewToCrop(DEFAULT_CROP_VIEW, squareFrame, square);
+    expect(crop).toEqual({ left: 0, top: 0, width: 1000, height: 1000 });
+  });
+});
+
+describe("viewToCrop: invariants", () => {
+  const cases: Array<{ frame: Size; source: Size; label: string }> = [
+    { frame: portraitFrame, source: landscape, label: "landscape -> portrait" },
+    { frame: landscapeFrame, source: portrait, label: "portrait -> landscape" },
+    { frame: squareFrame, source: landscape, label: "landscape -> square" },
+    { frame: squareFrame, source: portrait, label: "portrait -> square" },
+    { frame: portraitFrame, source: square, label: "square -> portrait" },
+  ];
+
+  for (const { frame, source, label } of cases) {
+    for (const zoom of [1, 1.5, 3, MAX_ZOOM]) {
+      for (const [cx, cy] of [
+        [0.5, 0.5],
+        [0, 0],
+        [1, 1],
+        [0.2, 0.8],
+      ]) {
+        it(`${label} @ zoom ${zoom} centre ${cx},${cy} stays inside the source`, () => {
+          const view = clampView({ zoom, centerX: cx, centerY: cy }, frame, source);
+          const crop = viewToCrop(view, frame, source);
+          expect(crop.left).toBeGreaterThanOrEqual(0);
+          expect(crop.top).toBeGreaterThanOrEqual(0);
+          expect(crop.left + crop.width).toBeLessThanOrEqual(source.width);
+          expect(crop.top + crop.height).toBeLessThanOrEqual(source.height);
+          expect(crop.width).toBeGreaterThan(0);
+          expect(crop.height).toBeGreaterThan(0);
+        });
+
+        it(`${label} @ zoom ${zoom} centre ${cx},${cy} keeps the frame aspect`, () => {
+          const view = clampView({ zoom, centerX: cx, centerY: cy }, frame, source);
+          const crop = viewToCrop(view, frame, source);
+          const cropAspect = crop.width / crop.height;
+          const frameAspect = frame.width / frame.height;
+          // Rounding to integer pixels moves the ratio slightly; 1% is well
+          // inside what a single-pixel rounding can cause at these sizes.
+          expect(Math.abs(cropAspect - frameAspect) / frameAspect).toBeLessThan(0.01);
+        });
+      }
+    }
+  }
+});
+
+describe("clampView", () => {
+  it("pins zoom to the [1, MAX_ZOOM] range", () => {
+    expect(clampView({ zoom: 0.2, centerX: 0.5, centerY: 0.5 }, portraitFrame, landscape).zoom).toBe(1);
+    expect(clampView({ zoom: 99, centerX: 0.5, centerY: 0.5 }, portraitFrame, landscape).zoom).toBe(MAX_ZOOM);
+  });
+
+  it("locks the centre on the axis that exactly fits at zoom 1", () => {
+    // Landscape source into a portrait frame: the height fits exactly, so there
+    // is no vertical freedom and centerY must stay at 0.5 whatever we ask for.
+    const view = clampView({ zoom: 1, centerX: 0.9, centerY: 0.1 }, portraitFrame, landscape);
+    expect(view.centerY).toBeCloseTo(0.5, 6);
+    expect(view.centerX).toBeLessThan(0.9); // horizontal freedom exists, but bounded
+  });
+
+  it("allows movement on both axes once zoomed in", () => {
+    const view = clampView({ zoom: 2, centerX: 0.9, centerY: 0.1 }, portraitFrame, landscape);
+    expect(view.centerY).not.toBeCloseTo(0.5, 6);
+  });
+});
+
+describe("viewToLayout", () => {
+  it("sizes the video so the frame is exactly covered at zoom 1", () => {
+    const layout = viewToLayout(DEFAULT_CROP_VIEW, portraitFrame, landscape);
+    expect(layout.height).toBeCloseTo(1920, 4);
+    expect(layout.width).toBeGreaterThanOrEqual(portraitFrame.width);
+    expect(layout.top).toBeCloseTo(0, 4);
+  });
+
+  it("agrees with viewToCrop about which source pixels are visible", () => {
+    // ★ This is the anti-drift guarantee: whatever the layout puts under the
+    // frame must be exactly what the exported crop keeps.
+    for (const zoom of [1, 1.7, 4]) {
+      for (const [cx, cy] of [
+        [0.5, 0.5],
+        [0.15, 0.85],
+      ]) {
+        const view = clampView({ zoom, centerX: cx, centerY: cy }, portraitFrame, landscape);
+        const crop = viewToCrop(view, portraitFrame, landscape);
+        const layout = viewToLayout(view, portraitFrame, landscape);
+        const scale = layout.width / landscape.width;
+        expect(-layout.left / scale).toBeCloseTo(crop.left, 0);
+        expect(-layout.top / scale).toBeCloseTo(crop.top, 0);
+        expect(portraitFrame.width / scale).toBeCloseTo(crop.width, 0);
+        expect(portraitFrame.height / scale).toBeCloseTo(crop.height, 0);
+      }
+    }
+  });
+});
