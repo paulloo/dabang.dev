@@ -10,9 +10,12 @@ import {
 import {
   clampView,
   panBy,
+  videoCenterAnchor,
+  viewToEditorLayout,
   viewToLayout,
   zoomAt,
   type CropView,
+  type EditorLayout,
 } from "./lib/crop-view";
 
 export type CropCanvasProps = {
@@ -29,12 +32,33 @@ export type CropCanvasProps = {
 type Point = { x: number; y: number };
 type Size = { width: number; height: number };
 type PinchStart = { distance: number; zoom: number };
+type ResizeHandle = "n" | "ne" | "e" | "se" | "s" | "sw" | "w" | "nw";
+type ResizeStart = {
+  pointerId: number;
+  target: HTMLElement;
+  handle: ResizeHandle;
+  center: Point;
+  distance: number;
+  view: CropView;
+  anchor: Point;
+};
 
 // Wheel deltas are debounced this long before onViewChange fires, so a
 // continuous scroll gesture doesn't flood the parent with updates.
 const WHEEL_DEBOUNCE_MS = 150;
 const KEYBOARD_PAN_STEP = 20;
 const KEYBOARD_ZOOM_FACTOR = 1.2;
+const WHEEL_ZOOM_SENSITIVITY = 0.002;
+const RESIZE_HANDLES: ResizeHandle[] = [
+  "n",
+  "ne",
+  "e",
+  "se",
+  "s",
+  "sw",
+  "w",
+  "nw",
+];
 
 // WheelEvent.deltaY's unit depends on deltaMode: pixels (0, most browsers),
 // "lines" (1, notably Firefox — one notch is deltaY ≈ 3), or "pages" (2,
@@ -73,25 +97,45 @@ function distanceBetween(a: Point, b: Point): number {
   return Math.hypot(a.x - b.x, a.y - b.y);
 }
 
-// Translates a raw pointer/wheel client position into the coordinate space
-// `viewToLayout` and friends expect: px relative to the frame's top-left,
-// measured in `frame` units rather than the frame element's rendered CSS
-// width. This is a unit conversion only — no crop or scale arithmetic lives
-// here, that's all in crop-view.ts.
+function resizeDistance(
+  handle: ResizeHandle,
+  point: Point,
+  center: Point,
+): number {
+  if (handle === "n" || handle === "s") {
+    return Math.abs(point.y - center.y);
+  }
+  if (handle === "e" || handle === "w") {
+    return Math.abs(point.x - center.x);
+  }
+  return distanceBetween(point, center);
+}
+
+// Translates a raw pointer position on the editor surface into output-frame
+// units. The output frame is only one rectangle inside the editor now; the
+// complete video boundary can extend around it.
 function toFrameUnits(
   clientX: number,
   clientY: number,
-  frameEl: HTMLElement,
-  frame: Size,
-  renderedWidth: number,
+  editorEl: HTMLElement,
+  layout: EditorLayout,
 ): Point {
-  const rect = frameEl.getBoundingClientRect();
-  const unitsPerCssPx = renderedWidth > 0 ? frame.width / renderedWidth : 1;
+  const rect = editorEl.getBoundingClientRect();
   return {
-    x: (clientX - rect.left) * unitsPerCssPx,
-    y: (clientY - rect.top) * unitsPerCssPx,
+    x: (clientX - rect.left - layout.frame.left) / layout.scale,
+    y: (clientY - rect.top - layout.frame.top) / layout.scale,
   };
 }
+
+function applyElementLayout(element: HTMLElement | null, layout: Layout): void {
+  if (!element) return;
+  element.style.left = `${layout.left}px`;
+  element.style.top = `${layout.top}px`;
+  element.style.width = `${layout.width}px`;
+  element.style.height = `${layout.height}px`;
+}
+
+type Layout = { left: number; top: number; width: number; height: number };
 
 export function CropCanvas(props: CropCanvasProps): ReactElement {
   const {
@@ -107,6 +151,9 @@ export function CropCanvas(props: CropCanvasProps): ReactElement {
 
   const frameRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const selectionRef = useRef<HTMLDivElement | null>(null);
+  const outputFrameRef = useRef<HTMLDivElement | null>(null);
+  const editorLayoutRef = useRef<EditorLayout | null>(null);
 
   // The view currently being rendered, including any in-flight gesture that
   // hasn't been committed via onViewChange yet. Kept in a ref (not state) so
@@ -116,10 +163,15 @@ export function CropCanvas(props: CropCanvasProps): ReactElement {
   const pointersRef = useRef<Map<number, Point>>(new Map());
   const dragOriginRef = useRef<Point | null>(null);
   const pinchStartRef = useRef<PinchStart | null>(null);
+  const resizeStartRef = useRef<ResizeStart | null>(null);
   const wheelTimerRef = useRef<number | null>(null);
 
-  const [renderedWidth, setRenderedWidth] = useState(0);
+  const [renderedSize, setRenderedSize] = useState<Size>({
+    width: 0,
+    height: 0,
+  });
   const [isDragging, setIsDragging] = useState(false);
+  const [isResizing, setIsResizing] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
   // Set when the browser's <video> element can't decode the file (mediabunny
@@ -194,15 +246,22 @@ export function CropCanvas(props: CropCanvasProps): ReactElement {
         frameEl.releasePointerCapture(pointerId);
       }
     }
+    const resize = resizeStartRef.current;
+    if (resize?.target.hasPointerCapture(resize.pointerId)) {
+      resize.target.releasePointerCapture(resize.pointerId);
+    }
     pointersRef.current.clear();
     dragOriginRef.current = null;
     pinchStartRef.current = null;
+    resizeStartRef.current = null;
     isGestureActiveRef.current = false;
     // Only reached from effects (the `disabled` watcher and the unmount
     // cleanup below) — an intentional set-state-in-effect, not a case the
     // lint rule needs to flag.
     // eslint-disable-next-line @eslint-react/set-state-in-effect
     setIsDragging(false);
+    // eslint-disable-next-line @eslint-react/set-state-in-effect
+    setIsResizing(false);
     // flushWheelCommit() above may already have committed this exact view —
     // don't fire onViewChange a second time with the same value when both a
     // wheel commit and a pointer gesture were in flight together.
@@ -226,32 +285,39 @@ export function CropCanvas(props: CropCanvasProps): ReactElement {
     };
   }, [forceEndGesture]);
 
-  // Track the frame element's actual CSS width — viewToLayout's output is in
-  // `frame` units, and this is what scales it to real pixels.
+  // Track the editor surface so the fixed camera can fit the complete video
+  // boundary while keeping the output crop frame centred.
   useEffect(() => {
     const el = frameRef.current;
     if (!el) return;
     const observer = new ResizeObserver((entries) => {
       const entry = entries[0];
-      if (entry) setRenderedWidth(entry.contentRect.width);
+      if (entry) {
+        setRenderedSize({
+          width: entry.contentRect.width,
+          height: entry.contentRect.height,
+        });
+      }
     });
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
 
-  // Writes `nextView`'s layout directly onto the <video> element's style,
-  // scaled from frame units to the element's real rendered width.
+  // The video, its selection border, and the output crop frame all use one
+  // editor layout. Sharing these exact rectangles prevents CSS and gesture
+  // coordinates from drifting apart.
   const applyLayout = useCallback(
     (nextView: CropView) => {
-      const video = videoRef.current;
-      if (!video || !source || renderedWidth <= 0) return;
-      const layout = viewToLayout(nextView, frame, source);
-      const scale = renderedWidth / frame.width;
-      video.style.width = `${layout.width * scale}px`;
-      video.style.height = `${layout.height * scale}px`;
-      video.style.transform = `translate(${layout.left * scale}px, ${layout.top * scale}px)`;
+      if (!source || renderedSize.width <= 0 || renderedSize.height <= 0) {
+        return;
+      }
+      const layout = viewToEditorLayout(nextView, frame, source, renderedSize);
+      editorLayoutRef.current = layout;
+      applyElementLayout(videoRef.current, layout.video);
+      applyElementLayout(selectionRef.current, layout.video);
+      applyElementLayout(outputFrameRef.current, layout.frame);
     },
-    [frame, renderedWidth, source],
+    [frame, renderedSize, source],
   );
 
   // Sync back to the external `view` prop whenever it changes (e.g. after a
@@ -264,7 +330,11 @@ export function CropCanvas(props: CropCanvasProps): ReactElement {
   // last-committed `view` and re-apply that layout, snapping the zoom back
   // and silently discarding it when the debounce later fires (NFR-002).
   useEffect(() => {
-    if (isGestureActiveRef.current || wheelTimerRef.current !== null || !source) {
+    if (
+      isGestureActiveRef.current ||
+      wheelTimerRef.current !== null ||
+      !source
+    ) {
       return;
     }
     const next = clampView(view, frame, source);
@@ -274,6 +344,7 @@ export function CropCanvas(props: CropCanvasProps): ReactElement {
 
   const handlePointerDown = useCallback(
     (event: ReactPointerEvent<HTMLDivElement>) => {
+      flushWheelCommit();
       event.currentTarget.setPointerCapture(event.pointerId);
       pointersRef.current.set(event.pointerId, {
         x: event.clientX,
@@ -291,28 +362,37 @@ export function CropCanvas(props: CropCanvasProps): ReactElement {
         };
       }
     },
-    [],
+    [flushWheelCommit],
   );
 
   const handlePinchMove = useCallback(() => {
     const frameEl = frameRef.current;
+    const editorLayout = editorLayoutRef.current;
     const pinch = pinchStartRef.current;
-    if (!frameEl || !pinch || !source || pinch.distance === 0) return;
+    if (
+      !frameEl ||
+      !editorLayout ||
+      !pinch ||
+      !source ||
+      pinch.distance === 0
+    ) {
+      return;
+    }
     const [a, b] = Array.from(pointersRef.current.values());
     const distance = distanceBetween(a, b);
     const midpoint = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-    const anchor = toFrameUnits(
-      midpoint.x,
-      midpoint.y,
-      frameEl,
-      frame,
-      renderedWidth,
-    );
+    const anchor = toFrameUnits(midpoint.x, midpoint.y, frameEl, editorLayout);
     const nextZoom = pinch.zoom * (distance / pinch.distance);
-    const nextView = zoomAt(currentViewRef.current, nextZoom, anchor, frame, source);
+    const nextView = zoomAt(
+      currentViewRef.current,
+      nextZoom,
+      anchor,
+      frame,
+      source,
+    );
     currentViewRef.current = nextView;
     applyLayout(nextView);
-  }, [applyLayout, frame, renderedWidth, source]);
+  }, [applyLayout, frame, source]);
 
   const handlePointerMove = useCallback(
     (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -332,18 +412,18 @@ export function CropCanvas(props: CropCanvasProps): ReactElement {
       const dx = event.clientX - origin.x;
       const dy = event.clientY - origin.y;
       dragOriginRef.current = { x: event.clientX, y: event.clientY };
-      const unitsPerCssPx = renderedWidth > 0 ? frame.width / renderedWidth : 1;
+      const editorScale = editorLayoutRef.current?.scale ?? 1;
       const nextView = panBy(
         currentViewRef.current,
-        dx * unitsPerCssPx,
-        dy * unitsPerCssPx,
+        dx / editorScale,
+        dy / editorScale,
         frame,
         source,
       );
       currentViewRef.current = nextView;
       applyLayout(nextView);
     },
-    [applyLayout, frame, handlePinchMove, renderedWidth, source],
+    [applyLayout, frame, handlePinchMove, source],
   );
 
   const handlePointerUp = useCallback(
@@ -357,7 +437,7 @@ export function CropCanvas(props: CropCanvasProps): ReactElement {
         setIsDragging(false);
         dragOriginRef.current = null;
         pinchStartRef.current = null;
-        onViewChange(currentViewRef.current);
+        onViewChangeRef.current(currentViewRef.current);
       } else if (pointersRef.current.size === 1) {
         // One finger lifted after a pinch — resume as a plain pan from here.
         pinchStartRef.current = null;
@@ -365,7 +445,82 @@ export function CropCanvas(props: CropCanvasProps): ReactElement {
         dragOriginRef.current = remaining;
       }
     },
-    [onViewChange],
+    [],
+  );
+
+  const handleResizeStart = useCallback(
+    (handle: ResizeHandle, event: ReactPointerEvent<HTMLSpanElement>) => {
+      const selection = selectionRef.current;
+      if (!selection || !source) return;
+      event.preventDefault();
+      event.stopPropagation();
+      flushWheelCommit();
+      const rect = selection.getBoundingClientRect();
+      const center = {
+        x: rect.left + rect.width / 2,
+        y: rect.top + rect.height / 2,
+      };
+      const distance = resizeDistance(
+        handle,
+        { x: event.clientX, y: event.clientY },
+        center,
+      );
+      if (distance <= 0) return;
+      event.currentTarget.setPointerCapture(event.pointerId);
+      resizeStartRef.current = {
+        pointerId: event.pointerId,
+        target: event.currentTarget,
+        handle,
+        center,
+        distance,
+        view: currentViewRef.current,
+        anchor: videoCenterAnchor(currentViewRef.current, frame, source),
+      };
+      isGestureActiveRef.current = true;
+      setIsResizing(true);
+    },
+    [flushWheelCommit, frame, source],
+  );
+
+  const handleResizeMove = useCallback(
+    (event: ReactPointerEvent<HTMLSpanElement>) => {
+      const start = resizeStartRef.current;
+      if (!start || start.pointerId !== event.pointerId || !source) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const distance = resizeDistance(
+        start.handle,
+        { x: event.clientX, y: event.clientY },
+        start.center,
+      );
+      const nextView = zoomAt(
+        start.view,
+        start.view.zoom * (distance / start.distance),
+        start.anchor,
+        frame,
+        source,
+      );
+      currentViewRef.current = nextView;
+      applyLayout(nextView);
+    },
+    [applyLayout, frame, source],
+  );
+
+  const handleResizeEnd = useCallback(
+    (event: ReactPointerEvent<HTMLSpanElement>) => {
+      const start = resizeStartRef.current;
+      if (!start || start.pointerId !== event.pointerId) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+        event.currentTarget.releasePointerCapture(event.pointerId);
+      }
+      resizeStartRef.current = null;
+      isGestureActiveRef.current = false;
+      setIsResizing(false);
+      onViewChangeRef.current(currentViewRef.current);
+    },
+    [],
   );
 
   // A plain native listener, not JSX `onWheel`: React 19 registers `wheel` on
@@ -379,16 +534,22 @@ export function CropCanvas(props: CropCanvasProps): ReactElement {
       const frameEl = frameRef.current;
       if (interactionDisabled || !frameEl || !source) return;
       event.preventDefault();
-      const anchor = toFrameUnits(
-        event.clientX,
-        event.clientY,
-        frameEl,
-        frame,
-        renderedWidth,
+      const anchor = videoCenterAnchor(currentViewRef.current, frame, source);
+      const deltaY = normalizeWheelDelta(
+        event.deltaY,
+        event.deltaMode,
+        frame.height,
       );
-      const deltaY = normalizeWheelDelta(event.deltaY, event.deltaMode, frame.height);
-      const nextZoom = currentViewRef.current.zoom * (1 - deltaY / 500);
-      const nextView = zoomAt(currentViewRef.current, nextZoom, anchor, frame, source);
+      const nextZoom =
+        currentViewRef.current.zoom *
+        Math.exp(-deltaY * WHEEL_ZOOM_SENSITIVITY);
+      const nextView = zoomAt(
+        currentViewRef.current,
+        nextZoom,
+        anchor,
+        frame,
+        source,
+      );
       currentViewRef.current = nextView;
       applyLayout(nextView);
 
@@ -398,7 +559,7 @@ export function CropCanvas(props: CropCanvasProps): ReactElement {
         onViewChangeRef.current(currentViewRef.current);
       }, WHEEL_DEBOUNCE_MS);
     },
-    [applyLayout, clearWheelTimer, interactionDisabled, frame, renderedWidth, source],
+    [applyLayout, clearWheelTimer, interactionDisabled, frame, source],
   );
 
   useEffect(() => {
@@ -414,13 +575,37 @@ export function CropCanvas(props: CropCanvasProps): ReactElement {
       const center = { x: frame.width / 2, y: frame.height / 2 };
       let nextView: CropView | null = null;
       if (event.key === "ArrowLeft") {
-        nextView = panBy(currentViewRef.current, -KEYBOARD_PAN_STEP, 0, frame, source);
+        nextView = panBy(
+          currentViewRef.current,
+          -KEYBOARD_PAN_STEP,
+          0,
+          frame,
+          source,
+        );
       } else if (event.key === "ArrowRight") {
-        nextView = panBy(currentViewRef.current, KEYBOARD_PAN_STEP, 0, frame, source);
+        nextView = panBy(
+          currentViewRef.current,
+          KEYBOARD_PAN_STEP,
+          0,
+          frame,
+          source,
+        );
       } else if (event.key === "ArrowUp") {
-        nextView = panBy(currentViewRef.current, 0, -KEYBOARD_PAN_STEP, frame, source);
+        nextView = panBy(
+          currentViewRef.current,
+          0,
+          -KEYBOARD_PAN_STEP,
+          frame,
+          source,
+        );
       } else if (event.key === "ArrowDown") {
-        nextView = panBy(currentViewRef.current, 0, KEYBOARD_PAN_STEP, frame, source);
+        nextView = panBy(
+          currentViewRef.current,
+          0,
+          KEYBOARD_PAN_STEP,
+          frame,
+          source,
+        );
       } else if (event.key === "+" || event.key === "=") {
         nextView = zoomAt(
           currentViewRef.current,
@@ -464,15 +649,17 @@ export function CropCanvas(props: CropCanvasProps): ReactElement {
     showVideo && source
       ? viewToLayout(currentViewRef.current, frame, source).width > source.width
       : false;
-  const hintText = disabled && disabledReason
-    ? disabledReason
-    : isOversized
-      ? "已超过源分辨率，画质会下降"
-      : null;
+  const hintText =
+    disabled && disabledReason
+      ? disabledReason
+      : isOversized
+        ? "已超过源分辨率，画质会下降"
+        : null;
 
   const frameClassName = [
     "crop-frame",
     isDragging && "is-dragging",
+    isResizing && "is-resizing",
     interactionDisabled && "is-disabled",
   ]
     .filter(Boolean)
@@ -482,10 +669,9 @@ export function CropCanvas(props: CropCanvasProps): ReactElement {
     <div
       ref={frameRef}
       className={frameClassName}
-      style={{ aspectRatio: `${frame.width} / ${frame.height}` }}
       tabIndex={interactionDisabled ? -1 : 0}
       role="application"
-      aria-label="裁切取景区"
+      aria-label="视频取景区，拖动画面定位，拖动边框或滚轮缩放"
       onPointerDown={interactionDisabled ? undefined : handlePointerDown}
       onPointerMove={interactionDisabled ? undefined : handlePointerMove}
       onPointerUp={interactionDisabled ? undefined : handlePointerUp}
@@ -506,6 +692,36 @@ export function CropCanvas(props: CropCanvasProps): ReactElement {
         />
       )}
 
+      {showVideo && (
+        <div
+          ref={outputFrameRef}
+          className="crop-output-frame"
+          aria-hidden="true"
+        />
+      )}
+
+      {showVideo && !interactionDisabled && (
+        <div ref={selectionRef} className="crop-resize-box">
+          {RESIZE_HANDLES.map((handle) => (
+            <span
+              key={handle}
+              className={`crop-resize-handle is-${handle}`}
+              data-resize-handle={handle}
+              aria-hidden="true"
+              title="拖动以缩放视频"
+              onPointerDown={(event) => handleResizeStart(handle, event)}
+              onPointerMove={handleResizeMove}
+              onPointerUp={handleResizeEnd}
+              onPointerCancel={handleResizeEnd}
+            />
+          ))}
+        </div>
+      )}
+
+      {showVideo && !interactionDisabled && (
+        <span className="crop-edit-help">拖动画面定位 · 拖动边框缩放</span>
+      )}
+
       {file !== null && statusMessage && (
         <div className="crop-status">{statusMessage}</div>
       )}
@@ -520,6 +736,7 @@ export function CropCanvas(props: CropCanvasProps): ReactElement {
         <button
           type="button"
           className="crop-play"
+          onPointerDown={(event) => event.stopPropagation()}
           onClick={togglePlayback}
           aria-label={isPlaying ? "暂停" : "播放"}
         >

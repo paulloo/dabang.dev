@@ -6,12 +6,13 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CropCanvas, type CropCanvasProps } from "./CropCanvas";
-import { DEFAULT_CROP_VIEW } from "./lib/crop-view";
+import { DEFAULT_CROP_VIEW, videoCenterAnchor } from "./lib/crop-view";
 
 // React's act() checks this flag before allowing synchronous flushing in a
 // non-browser test environment; happy-dom doesn't set it automatically.
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT =
-  true;
+(
+  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+).IS_REACT_ACT_ENVIRONMENT = true;
 
 let created: string[] = [];
 let revoked: string[] = [];
@@ -40,6 +41,7 @@ afterEach(() => {
   container?.remove();
   container = null;
   root = null;
+  vi.useRealTimers();
 });
 
 function fakeFile(name: string, size = 1000): File {
@@ -66,6 +68,15 @@ function mount(file: File | null): void {
   root = createRoot(container);
   act(() => {
     root?.render(<Harness file={file} />);
+  });
+}
+
+function mountWithProps(props: CropCanvasProps): void {
+  container = document.createElement("div");
+  document.body.appendChild(container);
+  root = createRoot(container);
+  act(() => {
+    root?.render(<CropCanvas {...props} />);
   });
 }
 
@@ -101,5 +112,122 @@ describe("CropCanvas: objectURL lifecycle", () => {
     mount(null);
     expect(created).toHaveLength(0);
     expect(revoked).toHaveLength(0);
+  });
+});
+
+describe("CropCanvas: editing gestures", () => {
+  it("zooms around the actual video centre even when the pointer is off-centre", () => {
+    vi.useFakeTimers();
+    const onViewChange = vi.fn();
+    const startView = { zoom: 2, centerX: 0.42, centerY: 0.55 };
+    mountWithProps({
+      ...baseProps,
+      file: fakeFile("a.mp4"),
+      source: { width: 1920, height: 1080 },
+      view: startView,
+      onViewChange,
+    });
+    const frame = container?.querySelector(".crop-frame");
+    expect(frame).toBeInstanceOf(HTMLElement);
+
+    const wheel = new WheelEvent("wheel", {
+      bubbles: true,
+      cancelable: true,
+      deltaY: -100,
+    });
+    // happy-dom's WheelEvent constructor currently drops mouse coordinates.
+    Object.defineProperties(wheel, {
+      clientX: { value: 12 },
+      clientY: { value: 18 },
+      deltaMode: { value: 0 },
+    });
+    act(() => {
+      frame?.dispatchEvent(wheel);
+      vi.advanceTimersByTime(200);
+    });
+
+    expect(wheel.defaultPrevented).toBe(true);
+    expect(onViewChange).toHaveBeenCalledTimes(1);
+    const committed = onViewChange.mock.calls[0]?.[0];
+    expect(committed.zoom).toBeGreaterThan(startView.zoom);
+    const source = { width: 1920, height: 1080 };
+    const before = videoCenterAnchor(startView, baseProps.frame, source);
+    const after = videoCenterAnchor(committed, baseProps.frame, source);
+    expect(after.x).toBeCloseTo(before.x, 10);
+    expect(after.y).toBeCloseTo(before.y, 10);
+  });
+
+  it("resizes the video from a corner handle without moving its centre", () => {
+    const onViewChange = vi.fn();
+    const startView = { zoom: 2, centerX: 0.42, centerY: 0.55 };
+    mountWithProps({
+      ...baseProps,
+      file: fakeFile("a.mp4"),
+      source: { width: 1920, height: 1080 },
+      view: startView,
+      onViewChange,
+    });
+    const frame = container?.querySelector(".crop-frame");
+    const handle = container?.querySelector('[data-resize-handle="se"]');
+    const selection = container?.querySelector(".crop-resize-box");
+    expect(frame).toBeInstanceOf(HTMLElement);
+    expect(handle).toBeInstanceOf(HTMLElement);
+    expect(selection).toBeInstanceOf(HTMLElement);
+    Object.defineProperty(frame, "getBoundingClientRect", {
+      value: () => ({
+        x: 0,
+        y: 0,
+        left: 0,
+        top: 0,
+        right: 400,
+        bottom: 400,
+        width: 400,
+        height: 400,
+        toJSON: () => ({}),
+      }),
+    });
+    Object.defineProperty(selection, "getBoundingClientRect", {
+      value: () => ({
+        x: 0,
+        y: 0,
+        left: 0,
+        top: 0,
+        right: 400,
+        bottom: 400,
+        width: 400,
+        height: 400,
+        toJSON: () => ({}),
+      }),
+    });
+
+    const dispatchPointer = (
+      type: string,
+      clientX: number,
+      clientY: number,
+    ) => {
+      const event = new PointerEvent(type, {
+        bubbles: true,
+        cancelable: true,
+        pointerId: 7,
+      });
+      Object.defineProperties(event, {
+        clientX: { value: clientX },
+        clientY: { value: clientY },
+      });
+      act(() => handle?.dispatchEvent(event));
+    };
+
+    dispatchPointer("pointerdown", 400, 400);
+    dispatchPointer("pointermove", 450, 450);
+    dispatchPointer("pointerup", 450, 450);
+
+    expect(onViewChange).toHaveBeenCalledTimes(1);
+    const committed = onViewChange.mock.calls[0]?.[0];
+    expect(committed.zoom).toBeCloseTo(2.5, 6);
+    const source = { width: 1920, height: 1080 };
+    const before = videoCenterAnchor(startView, baseProps.frame, source);
+    const after = videoCenterAnchor(committed, baseProps.frame, source);
+    expect(after.x).toBeCloseTo(before.x, 10);
+    expect(after.y).toBeCloseTo(before.y, 10);
   });
 });

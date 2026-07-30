@@ -59,11 +59,23 @@
   .crop-frame {
     position: relative;
     width: 100%;
-    max-width: 420px;
+    max-width: 680px;
+    aspect-ratio: 16 / 10;
     margin: 0 auto 16px;
     overflow: hidden;
     border-radius: 12px;
-    background: #000;
+    background-color: #171b18;
+    background-image:
+      linear-gradient(45deg, rgba(255, 255, 255, 0.035) 25%, transparent 25%),
+      linear-gradient(-45deg, rgba(255, 255, 255, 0.035) 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, rgba(255, 255, 255, 0.035) 75%),
+      linear-gradient(-45deg, transparent 75%, rgba(255, 255, 255, 0.035) 75%);
+    background-position:
+      0 0,
+      0 10px,
+      10px -10px,
+      -10px 0;
+    background-size: 20px 20px;
     border: 1px solid var(--line);
     cursor: grab;
     touch-action: none;
@@ -78,6 +90,10 @@
     cursor: grabbing;
   }
 
+  .crop-frame.is-resizing {
+    cursor: default;
+  }
+
   .crop-frame.is-disabled {
     cursor: default;
     opacity: 0.7;
@@ -85,16 +101,125 @@
 
   .crop-video {
     position: absolute;
-    top: 0;
-    left: 0;
-    transform-origin: top left;
-    will-change: width, height, transform;
+    z-index: 1;
+    max-width: none;
+    max-height: none;
+    object-fit: fill;
+    will-change: left, top, width, height;
+    pointer-events: none;
+  }
+
+  .crop-output-frame {
+    position: absolute;
+    z-index: 2;
+    border: 2px solid rgba(255, 255, 255, 0.96);
+    box-shadow:
+      0 0 0 9999px rgba(5, 9, 7, 0.58),
+      inset 0 0 0 1px rgba(0, 0, 0, 0.35);
+    pointer-events: none;
+  }
+
+  .crop-resize-box {
+    position: absolute;
+    z-index: 4;
+    border: 1.5px solid #6ce0a8;
+    pointer-events: none;
+    box-shadow:
+      0 0 0 1px rgba(0, 0, 0, 0.3),
+      inset 0 0 0 1px rgba(0, 0, 0, 0.18);
+  }
+
+  .crop-resize-handle {
+    position: absolute;
+    display: block;
+    width: 14px;
+    height: 14px;
+    box-sizing: border-box;
+    padding: 0;
+    border: 2px solid #fff;
+    border-radius: 4px;
+    background: var(--green-dark);
+    box-shadow: 0 1px 5px rgba(0, 0, 0, 0.45);
+    pointer-events: auto;
+    touch-action: none;
+  }
+
+  .crop-resize-handle:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+  }
+
+  .crop-resize-handle.is-n,
+  .crop-resize-handle.is-s {
+    left: 50%;
+    transform: translateX(-50%);
+    cursor: ns-resize;
+  }
+
+  .crop-resize-handle.is-e,
+  .crop-resize-handle.is-w {
+    top: 50%;
+    transform: translateY(-50%);
+    cursor: ew-resize;
+  }
+
+  .crop-resize-handle.is-n,
+  .crop-resize-handle.is-ne,
+  .crop-resize-handle.is-nw {
+    top: -7px;
+  }
+
+  .crop-resize-handle.is-s,
+  .crop-resize-handle.is-se,
+  .crop-resize-handle.is-sw {
+    bottom: -7px;
+  }
+
+  .crop-resize-handle.is-e,
+  .crop-resize-handle.is-ne,
+  .crop-resize-handle.is-se {
+    right: -7px;
+  }
+
+  .crop-resize-handle.is-w,
+  .crop-resize-handle.is-nw,
+  .crop-resize-handle.is-sw {
+    left: -7px;
+  }
+
+  .crop-resize-handle.is-ne,
+  .crop-resize-handle.is-sw {
+    cursor: nesw-resize;
+  }
+
+  .crop-resize-handle.is-nw,
+  .crop-resize-handle.is-se {
+    cursor: nwse-resize;
+  }
+
+  .crop-edit-help {
+    position: absolute;
+    z-index: 3;
+    top: 12px;
+    left: 50%;
+    max-width: calc(100% - 48px);
+    padding: 4px 8px;
+    overflow: hidden;
+    color: rgba(255, 255, 255, 0.92);
+    font-size: 11px;
+    line-height: 1.2;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.58);
+    transform: translateX(-50%);
     pointer-events: none;
   }
 
   .crop-status,
   .crop-empty {
     position: absolute;
+    z-index: 4;
     inset: 0;
     display: grid;
     place-items: center;
@@ -107,6 +232,7 @@
 
   .crop-hint {
     position: absolute;
+    z-index: 3;
     left: 8px;
     bottom: 8px;
     padding: 4px 8px;
@@ -118,6 +244,7 @@
 
   .crop-play {
     position: absolute;
+    z-index: 3;
     right: 8px;
     bottom: 8px;
     width: 32px;

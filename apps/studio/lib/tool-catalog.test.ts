@@ -1,0 +1,103 @@
+import { describe, expect, it } from "vitest";
+import type { PluginManifest } from "@repo/plugin-sdk";
+import {
+  buildCatalog,
+  deriveCategory,
+  deriveTags,
+  filterCatalog,
+  groupByCategory,
+  presentCategories,
+} from "./tool-catalog";
+
+function manifest(overrides: Partial<PluginManifest>): PluginManifest {
+  return {
+    id: "dev.dabang.test",
+    name: "Test",
+    version: "0.1.0",
+    description: "A test tool",
+    entry: "./index.tsx",
+    permissions: [],
+    network: false,
+    inputs: [],
+    outputs: [],
+    capabilities: [],
+    ...overrides,
+  } as PluginManifest;
+}
+
+describe("deriveCategory", () => {
+  it("classifies image inputs as Images", () => {
+    expect(deriveCategory(manifest({ inputs: ["image/jpeg", "image/png"] }))).toBe(
+      "Images",
+    );
+  });
+  it("classifies video inputs as Video", () => {
+    expect(deriveCategory(manifest({ inputs: ["video/mp4"] }))).toBe("Video");
+  });
+  it("classifies a chat/streaming tool with no inputs as AI", () => {
+    expect(
+      deriveCategory(manifest({ inputs: [], capabilities: ["chat", "streaming"] })),
+    ).toBe("AI");
+  });
+  it("falls back to Other when nothing matches", () => {
+    expect(deriveCategory(manifest({ inputs: [], capabilities: [] }))).toBe(
+      "Other",
+    );
+  });
+});
+
+describe("deriveTags", () => {
+  it("marks batch + local-only", () => {
+    expect(
+      deriveTags(manifest({ capabilities: ["batch", "offline"], network: false })),
+    ).toEqual(["Batch", "Local-only", "Offline"]);
+  });
+  it("marks a one-time model download for model-download-only network", () => {
+    expect(deriveTags(manifest({ network: "model-download-only" }))).toEqual([
+      "One-time download",
+    ]);
+  });
+});
+
+describe("filterCatalog", () => {
+  const catalog = buildCatalog(
+    [
+      manifest({ id: "a", name: "Image Optimize", description: "Resize to WebP", inputs: ["image/png"] }),
+      manifest({ id: "b", name: "Video Compress", description: "To WebM", inputs: ["video/mp4"] }),
+    ],
+    { a: "/a", b: "/b" },
+  );
+
+  it("returns everything for an empty query", () => {
+    expect(filterCatalog(catalog, "  ")).toHaveLength(2);
+  });
+  it("matches on description text", () => {
+    const hit = filterCatalog(catalog, "webp");
+    expect(hit).toHaveLength(1);
+    expect(hit[0].manifest.name).toBe("Image Optimize");
+  });
+  it("matches on derived category", () => {
+    expect(filterCatalog(catalog, "video")).toHaveLength(1);
+  });
+});
+
+describe("grouping", () => {
+  const catalog = buildCatalog(
+    [
+      manifest({ id: "a", name: "Opt", inputs: ["image/png"] }),
+      manifest({ id: "b", name: "Priv", inputs: ["image/jpeg"] }),
+      manifest({ id: "c", name: "Vid", inputs: ["video/mp4"] }),
+      manifest({ id: "d", name: "Chat", inputs: [], capabilities: ["chat"] }),
+    ],
+    { a: "/a", b: "/b", c: "/c", d: "/d" },
+  );
+
+  it("lists present categories in display order (Images before Video before AI)", () => {
+    expect(presentCategories(catalog)).toEqual(["Images", "Video", "AI"]);
+  });
+  it("groups entries under their category", () => {
+    const groups = groupByCategory(catalog);
+    expect(groups.map((g) => g.category)).toEqual(["Images", "Video", "AI"]);
+    expect(groups[0].entries).toHaveLength(2);
+  });
+});

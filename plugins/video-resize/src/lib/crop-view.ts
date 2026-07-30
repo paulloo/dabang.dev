@@ -24,8 +24,15 @@ export type Layout = {
   top: number;
 };
 
+export type EditorLayout = {
+  scale: number;
+  frame: Layout;
+  video: Layout;
+};
+
 export const MIN_ZOOM = 1;
 export const MAX_ZOOM = 8;
+const EDITOR_PADDING = 24;
 
 export const DEFAULT_CROP_VIEW: CropView = {
   zoom: MIN_ZOOM,
@@ -46,6 +53,21 @@ function coverScale(frame: Size, source: Size): number {
 
 function effectiveScale(view: CropView, frame: Size, source: Size): number {
   return coverScale(frame, source) * clamp(view.zoom, MIN_ZOOM, MAX_ZOOM);
+}
+
+function viewToContinuousLayout(
+  view: CropView,
+  frame: Size,
+  source: Size,
+): Layout {
+  const safe = clampView(view, frame, source);
+  const scale = effectiveScale(safe, frame, source);
+  return {
+    width: source.width * scale,
+    height: source.height * scale,
+    left: frame.width / 2 - safe.centerX * source.width * scale,
+    top: frame.height / 2 - safe.centerY * source.height * scale,
+  };
 }
 
 export function clampView(view: CropView, frame: Size, source: Size): CropView {
@@ -75,8 +97,14 @@ export function viewToCrop(
   // mediabunny's own crop validation would throw. A source is always at
   // least 1px, so clamping to that floor is never observably different from
   // the true (unrepresentable) sub-pixel result.
-  const width = Math.max(1, Math.min(source.width, Math.round(frame.width / scale)));
-  const height = Math.max(1, Math.min(source.height, Math.round(frame.height / scale)));
+  const width = Math.max(
+    1,
+    Math.min(source.width, Math.round(frame.width / scale)),
+  );
+  const height = Math.max(
+    1,
+    Math.min(source.height, Math.round(frame.height / scale)),
+  );
   const left = Math.round(
     clamp(safe.centerX * source.width - width / 2, 0, source.width - width),
   );
@@ -103,6 +131,62 @@ export function viewToLayout(
     height: source.height * scale,
     left: -crop.left * scale,
     top: -crop.top * scale,
+  };
+}
+
+export function videoCenterAnchor(
+  view: CropView,
+  frame: Size,
+  source: Size,
+): { x: number; y: number } {
+  const video = viewToContinuousLayout(view, frame, source);
+  return {
+    x: video.left + video.width / 2,
+    y: video.top + video.height / 2,
+  };
+}
+
+export function viewToEditorLayout(
+  view: CropView,
+  frame: Size,
+  source: Size,
+  editor: Size,
+): EditorLayout {
+  const baseVideo = viewToContinuousLayout(DEFAULT_CROP_VIEW, frame, source);
+  const frameCenter = { x: frame.width / 2, y: frame.height / 2 };
+  const halfWidth = Math.max(
+    frameCenter.x,
+    frameCenter.x - baseVideo.left,
+    baseVideo.left + baseVideo.width - frameCenter.x,
+  );
+  const halfHeight = Math.max(
+    frameCenter.y,
+    frameCenter.y - baseVideo.top,
+    baseVideo.top + baseVideo.height - frameCenter.y,
+  );
+  const availableWidth = Math.max(1, editor.width - EDITOR_PADDING * 2);
+  const availableHeight = Math.max(1, editor.height - EDITOR_PADDING * 2);
+  const scale = Math.min(
+    availableWidth / (halfWidth * 2),
+    availableHeight / (halfHeight * 2),
+  );
+  const frameLeft = editor.width / 2 - frameCenter.x * scale;
+  const frameTop = editor.height / 2 - frameCenter.y * scale;
+  const video = viewToContinuousLayout(view, frame, source);
+  return {
+    scale,
+    frame: {
+      left: frameLeft,
+      top: frameTop,
+      width: frame.width * scale,
+      height: frame.height * scale,
+    },
+    video: {
+      left: frameLeft + video.left * scale,
+      top: frameTop + video.top * scale,
+      width: video.width * scale,
+      height: video.height * scale,
+    },
   };
 }
 
@@ -138,10 +222,16 @@ export function zoomAt(
 ): CropView {
   const before = clampView(view, frame, source);
   const scaleBefore = effectiveScale(before, frame, source);
-  const cropBefore = viewToCrop(before, frame, source);
+  const widthBefore = frame.width / scaleBefore;
+  const heightBefore = frame.height / scaleBefore;
+  const leftBefore = before.centerX * source.width - widthBefore / 2;
+  const topBefore = before.centerY * source.height - heightBefore / 2;
 
-  const sourceX = cropBefore.left + anchor.x / scaleBefore;
-  const sourceY = cropBefore.top + anchor.y / scaleBefore;
+  // Gesture math must stay continuous. viewToCrop() rounds to integer source
+  // pixels for export; feeding that rounded rectangle back into every wheel
+  // event accumulates visible centre drift during a long zoom gesture.
+  const sourceX = leftBefore + anchor.x / scaleBefore;
+  const sourceY = topBefore + anchor.y / scaleBefore;
 
   const zoom = clamp(nextZoom, MIN_ZOOM, MAX_ZOOM);
   const scaleAfter = coverScale(frame, source) * zoom;
