@@ -11,8 +11,10 @@
 import { Route as rootRouteImport } from './../routes/__root'
 import { Route as VideoResizeRouteImport } from './../routes/video-resize'
 import { Route as VideoCompressRouteImport } from './../routes/video-compress'
+import { Route as PdfToolkitRouteImport } from './../routes/pdf-toolkit'
 import { Route as ImagePrivacyRouteImport } from './../routes/image-privacy'
 import { Route as ImageOptimizeRouteImport } from './../routes/image-optimize'
+import { Route as BackgroundRemoverRouteImport } from './../routes/background-remover'
 import { Route as AiChatRouteImport } from './../routes/ai-chat'
 import { Route as IndexRouteImport } from './../routes/index'
 
@@ -26,6 +28,11 @@ const VideoCompressRoute = VideoCompressRouteImport.update({
   path: '/video-compress',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PdfToolkitRoute = PdfToolkitRouteImport.update({
+  id: '/pdf-toolkit',
+  path: '/pdf-toolkit',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ImagePrivacyRoute = ImagePrivacyRouteImport.update({
   id: '/image-privacy',
   path: '/image-privacy',
@@ -34,6 +41,11 @@ const ImagePrivacyRoute = ImagePrivacyRouteImport.update({
 const ImageOptimizeRoute = ImageOptimizeRouteImport.update({
   id: '/image-optimize',
   path: '/image-optimize',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BackgroundRemoverRoute = BackgroundRemoverRouteImport.update({
+  id: '/background-remover',
+  path: '/background-remover',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AiChatRoute = AiChatRouteImport.update({
@@ -50,16 +62,20 @@ const IndexRoute = IndexRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/ai-chat': typeof AiChatRoute
+  '/background-remover': typeof BackgroundRemoverRoute
   '/image-optimize': typeof ImageOptimizeRoute
   '/image-privacy': typeof ImagePrivacyRoute
+  '/pdf-toolkit': typeof PdfToolkitRoute
   '/video-compress': typeof VideoCompressRoute
   '/video-resize': typeof VideoResizeRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/ai-chat': typeof AiChatRoute
+  '/background-remover': typeof BackgroundRemoverRoute
   '/image-optimize': typeof ImageOptimizeRoute
   '/image-privacy': typeof ImagePrivacyRoute
+  '/pdf-toolkit': typeof PdfToolkitRoute
   '/video-compress': typeof VideoCompressRoute
   '/video-resize': typeof VideoResizeRoute
 }
@@ -67,8 +83,10 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/ai-chat': typeof AiChatRoute
+  '/background-remover': typeof BackgroundRemoverRoute
   '/image-optimize': typeof ImageOptimizeRoute
   '/image-privacy': typeof ImagePrivacyRoute
+  '/pdf-toolkit': typeof PdfToolkitRoute
   '/video-compress': typeof VideoCompressRoute
   '/video-resize': typeof VideoResizeRoute
 }
@@ -77,24 +95,30 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/ai-chat'
+    | '/background-remover'
     | '/image-optimize'
     | '/image-privacy'
+    | '/pdf-toolkit'
     | '/video-compress'
     | '/video-resize'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/ai-chat'
+    | '/background-remover'
     | '/image-optimize'
     | '/image-privacy'
+    | '/pdf-toolkit'
     | '/video-compress'
     | '/video-resize'
   id:
     | '__root__'
     | '/'
     | '/ai-chat'
+    | '/background-remover'
     | '/image-optimize'
     | '/image-privacy'
+    | '/pdf-toolkit'
     | '/video-compress'
     | '/video-resize'
   fileRoutesById: FileRoutesById
@@ -102,8 +126,10 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AiChatRoute: typeof AiChatRoute
+  BackgroundRemoverRoute: typeof BackgroundRemoverRoute
   ImageOptimizeRoute: typeof ImageOptimizeRoute
   ImagePrivacyRoute: typeof ImagePrivacyRoute
+  PdfToolkitRoute: typeof PdfToolkitRoute
   VideoCompressRoute: typeof VideoCompressRoute
   VideoResizeRoute: typeof VideoResizeRoute
 }
@@ -124,6 +150,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof VideoCompressRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/pdf-toolkit': {
+      id: '/pdf-toolkit'
+      path: '/pdf-toolkit'
+      fullPath: '/pdf-toolkit'
+      preLoaderRoute: typeof PdfToolkitRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/image-privacy': {
       id: '/image-privacy'
       path: '/image-privacy'
@@ -136,6 +169,13 @@ declare module '@tanstack/react-router' {
       path: '/image-optimize'
       fullPath: '/image-optimize'
       preLoaderRoute: typeof ImageOptimizeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/background-remover': {
+      id: '/background-remover'
+      path: '/background-remover'
+      fullPath: '/background-remover'
+      preLoaderRoute: typeof BackgroundRemoverRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/ai-chat': {
@@ -158,8 +198,10 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AiChatRoute: AiChatRoute,
+  BackgroundRemoverRoute: BackgroundRemoverRoute,
   ImageOptimizeRoute: ImageOptimizeRoute,
   ImagePrivacyRoute: ImagePrivacyRoute,
+  PdfToolkitRoute: PdfToolkitRoute,
   VideoCompressRoute: VideoCompressRoute,
   VideoResizeRoute: VideoResizeRoute,
 }

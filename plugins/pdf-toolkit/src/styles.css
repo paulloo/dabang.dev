@@ -1,0 +1,227 @@
+@scope (.pdf-tool) {
+  :scope {
+    --ink: var(--studio-ink, #17201b);
+    --muted: var(--studio-muted, #6c7269);
+    --paper: var(--studio-paper, #faf7f0);
+    --surface: var(--studio-surface, #fffdf8);
+    --panel: var(--studio-panel, #f2eee3);
+    --line: var(--studio-line, #e0dbcd);
+    --green: var(--studio-green, #1f6b45);
+    --green-soft: var(--studio-green-soft, #e4efe7);
+    color: var(--ink);
+  }
+  .pdf-hero,
+  .pdf-workspace {
+    width: min(1050px, calc(100% - 40px));
+    margin-inline: auto;
+  }
+  .pdf-hero {
+    padding: clamp(3rem, 7vw, 5rem) 0 2rem;
+  }
+  .pdf-hero p {
+    margin: 0 0 0.8rem;
+    color: var(--green);
+    font:
+      600 0.68rem ui-monospace,
+      monospace;
+    letter-spacing: 0.12em;
+  }
+  .pdf-hero h1 {
+    margin: 0 0 0.8rem;
+    font-size: clamp(2.25rem, 5vw, 3.5rem);
+    letter-spacing: -0.05em;
+  }
+  .pdf-hero span {
+    color: var(--muted);
+  }
+  .pdf-workspace {
+    display: grid;
+    gap: 1rem;
+    padding-bottom: 5rem;
+  }
+  .pdf-tabs {
+    display: flex;
+    gap: 0.4rem;
+    padding: 0.35rem;
+    border: 1px solid var(--line);
+    border-radius: 0.8rem;
+    background: var(--panel);
+  }
+  .pdf-tabs button {
+    flex: 1;
+    padding: 0.7rem;
+    border: 0;
+    border-radius: 0.55rem;
+    color: var(--muted);
+    background: transparent;
+    cursor: pointer;
+  }
+  .pdf-tabs button.active {
+    color: var(--green);
+    background: var(--surface);
+    box-shadow: 0 2px 8px #0000000d;
+    font-weight: 650;
+  }
+  .pdf-dropzone {
+    display: grid;
+    gap: 0.4rem;
+    justify-items: center;
+    padding: 2.5rem;
+    border: 1.5px dashed #bcb7aa;
+    border-radius: 1rem;
+    color: var(--ink);
+    background: var(--surface);
+    cursor: pointer;
+  }
+  .pdf-dropzone:hover {
+    border-color: var(--green);
+  }
+  .pdf-dropzone span,
+  .pdf-list span,
+  .pdf-note {
+    color: var(--muted);
+    font-size: 0.78rem;
+  }
+  .pdf-list {
+    display: grid;
+    gap: 0.55rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .pdf-list li {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.8rem;
+    border: 1px solid var(--line);
+    border-radius: 0.7rem;
+    background: var(--surface);
+  }
+  .pdf-list li.selected {
+    border-color: var(--green);
+  }
+  .pdf-list li.error {
+    border-color: #c9622f;
+  }
+  .pdf-list li > div {
+    min-width: 0;
+    flex: 1;
+    display: grid;
+    gap: 0.2rem;
+  }
+  .pdf-list b {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .pdf-list button {
+    width: 2rem;
+    height: 2rem;
+    border: 1px solid var(--line);
+    border-radius: 0.45rem;
+    background: transparent;
+    cursor: pointer;
+  }
+  .pdf-selection {
+    display: grid;
+    gap: 1rem;
+    padding: 1.1rem;
+    border: 1px solid var(--line);
+    border-radius: 0.85rem;
+    background: var(--surface);
+  }
+  .pdf-selection > label {
+    display: grid;
+    gap: 0.4rem;
+    font-weight: 650;
+  }
+  .pdf-selection input[type="text"],
+  .pdf-selection > label input {
+    padding: 0.7rem;
+    border: 1px solid var(--line);
+    border-radius: 0.55rem;
+    background: var(--paper);
+    font: inherit;
+  }
+  .pdf-selection fieldset {
+    display: flex;
+    gap: 1.2rem;
+    border: 0;
+    padding: 0;
+  }
+  .pdf-selection legend {
+    margin-bottom: 0.5rem;
+    font-weight: 650;
+  }
+  .page-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(3rem, 1fr));
+    gap: 0.4rem;
+  }
+  .page-grid button {
+    position: relative;
+    min-height: 2.7rem;
+    border: 1px solid var(--line);
+    border-radius: 0.45rem;
+    background: var(--paper);
+    cursor: pointer;
+  }
+  .page-grid button.active {
+    border-color: var(--green);
+    color: var(--green);
+    background: var(--green-soft);
+    font-weight: 700;
+  }
+  .page-grid small {
+    position: absolute;
+    top: -0.35rem;
+    right: -0.25rem;
+    display: grid;
+    place-items: center;
+    width: 1rem;
+    height: 1rem;
+    border-radius: 50%;
+    color: white;
+    background: var(--green);
+    font-size: 0.6rem;
+  }
+  .pdf-note {
+    margin: 0;
+  }
+  .pdf-actionbar {
+    position: sticky;
+    bottom: 1rem;
+    padding: 0.8rem;
+    border: 1px solid var(--line);
+    border-radius: 0.8rem;
+    background: color-mix(in srgb, var(--surface) 94%, transparent);
+    backdrop-filter: blur(10px);
+  }
+  .pdf-actionbar > button {
+    width: 100%;
+    padding: 0.75rem;
+    border: 0;
+    border-radius: 0.6rem;
+    color: white;
+    background: var(--green);
+    font-weight: 650;
+    cursor: pointer;
+  }
+  .pdf-actionbar > button:disabled {
+    opacity: 0.55;
+  }
+  .pdf-error {
+    margin: 0.55rem 0 0;
+    color: #b54425;
+    font-size: 0.8rem;
+  }
+  @media (max-width: 600px) {
+    .pdf-tabs {
+      flex-direction: column;
+    }
+    .pdf-selection fieldset {
+      flex-direction: column;
+    }
+  }
+}

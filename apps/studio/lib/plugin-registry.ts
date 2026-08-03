@@ -1,7 +1,9 @@
 import { parsePluginManifest, type PluginManifest } from "@repo/plugin-sdk";
 import aiChatManifestRaw from "@repo/plugin-ai-chat/manifest.json";
+import backgroundRemoverManifestRaw from "@repo/plugin-background-remover/manifest.json";
 import imageOptimizeManifestRaw from "@repo/plugin-image-optimize/manifest.json";
 import imagePrivacyManifestRaw from "@repo/plugin-image-privacy/manifest.json";
+import pdfToolkitManifestRaw from "@repo/plugin-pdf-toolkit/manifest.json";
 import videoCompressManifestRaw from "@repo/plugin-video-compress/manifest.json";
 import videoResizeManifestRaw from "@repo/plugin-video-resize/manifest.json";
 
@@ -20,6 +22,8 @@ export function buildRegistry(rawManifests: unknown[]): PluginManifest[] {
 export const pluginRegistry: PluginManifest[] = buildRegistry([
   imageOptimizeManifestRaw,
   imagePrivacyManifestRaw,
+  backgroundRemoverManifestRaw,
+  pdfToolkitManifestRaw,
   videoCompressManifestRaw,
   videoResizeManifestRaw,
   aiChatManifestRaw,
@@ -28,6 +32,8 @@ export const pluginRegistry: PluginManifest[] = buildRegistry([
 export const pluginRoutes: Record<string, string> = {
   "dev.dabang.image.optimize": "/image-optimize",
   "dev.dabang.image.privacy": "/image-privacy",
+  "dev.dabang.image.background-remover": "/background-remover",
+  "dev.dabang.pdf.toolkit": "/pdf-toolkit",
   "dev.dabang.video.compress": "/video-compress",
   "dev.dabang.video.resize": "/video-resize",
   "dev.dabang.ai.chat": "/ai-chat",

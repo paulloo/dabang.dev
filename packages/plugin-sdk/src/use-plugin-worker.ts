@@ -33,6 +33,7 @@ export function usePluginWorker(createWorker: () => Worker) {
     type: string,
     payload: TPayload,
     onProgress?: ProgressHandler,
+    transfer?: Transferable[],
   ): Promise<TResult> {
     const worker = ensureWorker();
     const requestId = crypto.randomUUID();
@@ -56,7 +57,7 @@ export function usePluginWorker(createWorker: () => Worker) {
       pendingRejectsRef.current.set(requestId, reject);
       worker.addEventListener("message", handleMessage);
       const request: PluginWorkerRequest<TPayload> = { requestId, type, payload };
-      worker.postMessage(request);
+      worker.postMessage(request, { transfer });
     });
   }
 

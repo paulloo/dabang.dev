@@ -1,0 +1,77 @@
+import type {
+  PluginWorkerRequest,
+  PluginWorkerResponse,
+} from "@repo/plugin-sdk";
+import { mergePdfs } from "./lib/merge";
+import { loadPdf } from "./lib/pdf-load";
+import { reorderPdf } from "./lib/reorder";
+import { splitPdf } from "./lib/split";
+import type {
+  MergePayload,
+  MergeResult,
+  ProbePayload,
+  ProbeResult,
+  ReorderPayload,
+  ReorderResult,
+  SplitPayload,
+  SplitResult,
+} from "./protocol";
+
+function errorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  return typeof error === "string" ? error : "PDF 处理失败，请重试。";
+}
+
+self.onmessage = async (event: MessageEvent<PluginWorkerRequest>) => {
+  const { requestId, type, payload } = event.data;
+  try {
+    let result: ProbeResult | MergeResult | SplitResult | ReorderResult;
+    if (type === "probe") {
+      const document = await loadPdf(
+        new Uint8Array((payload as ProbePayload).fileBytes),
+      );
+      result = { pageCount: document.getPageCount() };
+    } else if (type === "merge") {
+      result = {
+        bytes: await mergePdfs(
+          (payload as MergePayload).files.map((file) => new Uint8Array(file)),
+        ),
+      };
+    } else if (type === "split") {
+      const input = payload as SplitPayload;
+      result = {
+        outputs: await splitPdf(
+          new Uint8Array(input.fileBytes),
+          input.groups,
+          input.grouping,
+        ),
+      };
+    } else if (type === "reorder") {
+      const input = payload as ReorderPayload;
+      result = {
+        bytes: await reorderPdf(new Uint8Array(input.fileBytes), input.order),
+      };
+    } else {
+      return;
+    }
+    const response: PluginWorkerResponse<typeof result> = {
+      requestId,
+      status: "done",
+      result,
+    };
+    const transfer =
+      "bytes" in result
+        ? [result.bytes.buffer]
+        : "outputs" in result
+          ? result.outputs.map((output) => output.bytes.buffer)
+          : [];
+    self.postMessage(response, { transfer });
+  } catch (error) {
+    const response: PluginWorkerResponse<never> = {
+      requestId,
+      status: "error",
+      message: errorMessage(error),
+    };
+    self.postMessage(response);
+  }
+};

@@ -20,6 +20,7 @@ import type { PluginWorkerRequest, PluginWorkerResponse } from "./worker-protoco
 class FakeWorker {
   private listeners = new Set<(event: MessageEvent<PluginWorkerResponse>) => void>();
   lastRequest: PluginWorkerRequest | null = null;
+  lastTransfer: readonly Transferable[] | undefined;
   terminated = false;
 
   addEventListener(type: string, listener: EventListenerOrEventListenerObject) {
@@ -34,8 +35,9 @@ class FakeWorker {
     }
   }
 
-  postMessage(message: PluginWorkerRequest) {
+  postMessage(message: PluginWorkerRequest, options?: StructuredSerializeOptions) {
     this.lastRequest = message;
+    this.lastTransfer = options?.transfer;
   }
 
   terminate() {
@@ -95,9 +97,16 @@ describe("usePluginWorker", () => {
     const worker = new FakeWorker();
     const { run } = mountHook(worker);
 
-    const pending = run<{ value: number }, { doubled: number }>("double", { value: 21 });
+    const buffer = new ArrayBuffer(1);
+    const pending = run<{ value: number }, { doubled: number }>(
+      "double",
+      { value: 21 },
+      undefined,
+      [buffer],
+    );
     const requestId = worker.lastRequest?.requestId;
     expect(requestId).toBeTruthy();
+    expect(worker.lastTransfer).toEqual([buffer]);
 
     act(() => {
       worker.emit({ requestId: requestId as string, status: "done", result: { doubled: 42 } });

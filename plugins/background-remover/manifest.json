@@ -1,0 +1,12 @@
+{
+  "id": "dev.dabang.image.background-remover",
+  "name": "Background Remover",
+  "version": "0.1.0",
+  "description": "在浏览器内用 WebGPU 去除图片背景，导出透明 PNG 或纯色底图。需一次性下载模型，之后完全离线，图片永不上传。",
+  "entry": "./src/BackgroundRemoverPlugin.tsx",
+  "permissions": ["file:read"],
+  "network": "model-download-only",
+  "inputs": ["image/jpeg", "image/png", "image/webp"],
+  "outputs": ["image/png", "image/jpeg", "application/zip"],
+  "capabilities": ["batch", "offline"]
+}
