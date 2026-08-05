@@ -107,6 +107,8 @@ app.dabang.dev (Studio SPA)
 | **自动** | image-optimize、image-privacy、pdf-toolkit、background-remover | 在 `usePluginWorker` 内包裹 `run()`，从返回的 `PluginWorkerResponse` 推出结果与耗时。**插件源码零改动** |
 | **显式** | video-resize、video-compress、ai-chat | SDK 导出 `trackJob()`，在各自的 queue / convert 收口处调用。这三个不走 worker 协议 |
 
+`plugin_id` 通过 SDK 提供的 React context 注入：Studio 的每个插件路由（`apps/studio/routes/*.tsx`）用 `<AnalyticsPluginProvider pluginId="...">` 包一层，钩子从 context 读取。**插件包本身一行不改**——归属信息由宿主提供，而不是插件自己声明，这也是"插件无法伪造身份"的实现基础。
+
 **关键性质：计数发生在宿主，不是插件自报。** 未来第三方插件进入 Hub 时，无法伪造或刷高自己的成功率与使用量——这对插件市场的指标可信度是刚需，也是现在就把埋点放在 SDK 层而非插件层的根本原因。
 
 `trackJob()` 的签名必须只接受枚举与数值，不接受任意对象，从类型层面堵死"顺手多传点东西"。
@@ -118,9 +120,13 @@ app.dabang.dev (Studio SPA)
 | 事件 | 触发时机 | 字段 |
 |---|---|---|
 | `session_start` | Studio 加载完成，每会话一次 | `browser`、`app_version`、`has_simd`、`has_webgpu`、`has_opfs` |
-| `job_start` | 任务入队 | `plugin_id`、`job_type`、`size_bucket`、`batch_size` |
+| `job_start` | 任务入队 | `plugin_id`、`job_type`、`size_bucket`?、`batch_size`? |
 | `job_done` | 成功收口 | 同上 + `duration_ms`、`ms_since_session_start` |
-| `job_error` | 失败或用户取消 | 同上 + `error_code` |
+| `job_error` | 失败或用户取消 | 同上 + `duration_ms`、`error_code` |
+
+`size_bucket` 与 `batch_size` **可选**：自动埋点路径（包裹 `usePluginWorker`）只能知道 plugin_id、job_type、耗时与结局，无法知道单次调用的文件大小与批次规模——这些是调用方的上下文。想要这两个维度的插件通过显式 `trackJob()` 补充。核心指标（北极星、成功率、耗时）不依赖它们，因此自动路径的覆盖已经足够。
+
+`plugin_id` 与 `job_type` 服务端强制匹配 `^[a-z0-9_-]{1,48}$`。这不只是格式校验：它从结构上杜绝了插件把文件名塞进 `job_type` 的可能。
 
 环境能力探测并入 `session_start`——它们在同一时刻产生，拆成两个事件只会让每个会话多一次上报而不多任何信息。
 
