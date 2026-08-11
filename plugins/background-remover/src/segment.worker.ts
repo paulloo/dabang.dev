@@ -1,8 +1,9 @@
 import * as ort from "onnxruntime-web/webgpu";
 import standardMjs from "onnxruntime-web/ort-wasm-simd-threaded.mjs?url";
 import standardWasm from "onnxruntime-web/ort-wasm-simd-threaded.wasm?url";
-import jsepMjs from "onnxruntime-web/ort-wasm-simd-threaded.jsep.mjs?url";
-import jsepWasm from "onnxruntime-web/ort-wasm-simd-threaded.jsep.wasm?url";
+// The `.jsep` build is deliberately not imported — see ArtifactSet in
+// ./lib/runtime-paths. It is unusable under ORT 1.27 and its 26.8 MB wasm
+// exceeds Cloudflare's 25 MiB per-asset limit, failing the deploy.
 import asyncifyMjs from "onnxruntime-web/ort-wasm-simd-threaded.asyncify.mjs?url";
 import asyncifyWasm from "onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm?url";
 import jspiMjs from "onnxruntime-web/ort-wasm-simd-threaded.jspi.mjs?url";
@@ -31,7 +32,6 @@ let fallbackReason: string | null = null;
 
 const ARTIFACTS: ArtifactSet = {
   base: { mjs: standardMjs, wasm: standardWasm },
-  jsep: { mjs: jsepMjs, wasm: jsepWasm },
   asyncify: { mjs: asyncifyMjs, wasm: asyncifyWasm },
   jspi: { mjs: jspiMjs, wasm: jspiWasm },
 };

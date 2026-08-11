@@ -7,7 +7,6 @@ import {
 
 const artifacts: ArtifactSet = {
   base: { mjs: "base.mjs", wasm: "base.wasm" },
-  jsep: { mjs: "jsep.mjs", wasm: "jsep.wasm" },
   asyncify: { mjs: "asyncify.mjs", wasm: "asyncify.wasm" },
   jspi: { mjs: "jspi.mjs", wasm: "jspi.wasm" },
 };
@@ -28,14 +27,20 @@ describe("resolveWasmPaths", () => {
     );
   });
 
-  // Regression guard: the jsep build does not export `webgpuInit`, so pointing
-  // WebGPU at it fails with "webgpuInit is not a function" and silently drops
-  // the user to CPU. No jspi/asyncify combination may ever resolve to jsep.
-  it("never selects the jsep build for WebGPU", () => {
-    for (const supportsJspi of [true, false]) {
-      expect(resolveWasmPaths("webgpu", artifacts, supportsJspi)).not.toEqual(
-        artifacts.jsep,
-      );
+  // The jsep build used to be bundled and guarded against here. It is now
+  // absent from ArtifactSet entirely, so the type checker enforces what this
+  // test used to: it does not export `webgpuInit` (WebGPU would silently drop
+  // to CPU) and its 26.8 MB wasm breaks Cloudflare's 25 MiB per-asset limit.
+  // What is still worth asserting is that every reachable result is one we
+  // actually ship.
+  it("only ever resolves to a bundled artifact", () => {
+    const bundled = [artifacts.base, artifacts.asyncify, artifacts.jspi];
+    for (const backend of ["wasm", "webgpu"] as const) {
+      for (const supportsJspi of [true, false]) {
+        expect(bundled).toContainEqual(
+          resolveWasmPaths(backend, artifacts, supportsJspi),
+        );
+      }
     }
   });
 });
@@ -47,9 +52,9 @@ describe("detectJspi", () => {
   });
 
   it("reports false when the API is absent", () => {
-    expect(detectJspi({ WebAssembly: {} } as unknown as typeof globalThis)).toBe(
-      false,
-    );
+    expect(
+      detectJspi({ WebAssembly: {} } as unknown as typeof globalThis),
+    ).toBe(false);
     expect(detectJspi({} as unknown as typeof globalThis)).toBe(false);
   });
 });
