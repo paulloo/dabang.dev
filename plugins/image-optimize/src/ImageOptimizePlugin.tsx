@@ -1,11 +1,33 @@
 import { useEffect, useRef, useState } from "react";
-import { zipSync } from "fflate";
+import {
+  BoltIcon,
+  ChevronIcon,
+  CloseIcon,
+  DownloadIcon,
+  ImageDropZone,
+  ImageIcon,
+  LockIcon,
+  RetryIcon,
+  ShieldIcon,
+  SparkIcon,
+  SpinnerIcon,
+  downloadZip,
+} from "@repo/image-core";
 import { usePluginWorker } from "@repo/plugin-sdk";
+import {
+  DEFAULT_ENCODE_SETTINGS,
+  METHOD_LABELS,
+  METHOD_RANGE,
+  QUALITY_RANGE,
+  TARGET_WIDTH_RANGE,
+  validateEncodeSettings,
+  validateTargetWidth,
+  type WebpEncodeSettings,
+} from "./lib/encode-settings";
 import {
   buildOutputName,
   buildSummary,
   formatBytes,
-  uniqueName,
   validateFile,
   type ImageDetails,
   type ProcessedResult,
@@ -14,16 +36,16 @@ import {
 import type { ResizeRequestPayload, ResizeResult } from "./protocol";
 
 const DEFAULT_WIDTH = 1200;
-const DEFAULT_QUALITY = 82;
 
 export function ImageOptimizePlugin() {
   const [items, setItems] = useState<QueueItem[]>([]);
   const [targetWidth, setTargetWidth] = useState(DEFAULT_WIDTH);
-  const [quality, setQuality] = useState(DEFAULT_QUALITY);
+  const [encode, setEncode] = useState<WebpEncodeSettings>(
+    DEFAULT_ENCODE_SETTINGS,
+  );
+  const [showAdvanced, setShowAdvanced] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
-  const [isDragging, setIsDragging] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
   const { run } = usePluginWorker(
     () =>
       new Worker(new URL("./worker.ts", import.meta.url), { type: "module" }),
@@ -122,14 +144,7 @@ export function ImageOptimizePlugin() {
   }
 
   function settingsError(): string | null {
-    if (
-      !Number.isInteger(targetWidth) ||
-      targetWidth < 1 ||
-      targetWidth > 8192
-    ) {
-      return "目标宽度必须是 1 到 8192 之间的整数。";
-    }
-    return null;
+    return validateTargetWidth(targetWidth) ?? validateEncodeSettings(encode);
   }
 
   async function processItem(id: string, file: File) {
@@ -141,28 +156,28 @@ export function ImageOptimizePlugin() {
     const startedAt = performance.now();
     try {
       const fileBytes = await file.arrayBuffer();
-      const { bytes } = await run<ResizeRequestPayload, ResizeResult>(
-        "resize",
-        {
-          fileBytes,
-          targetWidth,
-          quality,
-        },
-      );
+      const { bytes, width, height } = await run<
+        ResizeRequestPayload,
+        ResizeResult
+      >("resize", {
+        fileBytes,
+        targetWidth,
+        encode,
+      });
       // ResizeResult#bytes is typed as plain Uint8Array (ArrayBufferLike-backed);
       // it's always allocated fresh in worker.ts, so it's safe to narrow to
       // Uint8Array<ArrayBuffer> for the DOM Blob constructor's BlobPart type.
       const blob = new Blob([bytes as Uint8Array<ArrayBuffer>], {
         type: "image/webp",
       });
-      const url = URL.createObjectURL(blob);
-      const dimensions = await readImageDimensions(url);
       const result: ProcessedResult = {
-        url,
+        url: URL.createObjectURL(blob),
         bytes,
         size: blob.size,
         filename: buildOutputName(file.name, targetWidth),
-        dimensions,
+        // Reported by the Wasm core, so the label doesn't depend on the browser
+        // decoding our own output.
+        dimensions: { width, height },
         durationMs: performance.now() - startedAt,
       };
       setItems((prev) =>
@@ -224,28 +239,21 @@ export function ImageOptimizePlugin() {
     }
   }
 
-  function downloadZip() {
+  function downloadAll() {
     const results = items
       .map((item) => item.result)
       .filter((result): result is ProcessedResult => result !== null);
     if (results.length === 0) return;
 
-    const used = new Set<string>();
-    const files: Record<string, Uint8Array> = {};
-    for (const result of results) {
-      const name = uniqueName(result.filename, used);
-      used.add(name);
-      files[name] = result.bytes;
-    }
-    // WebP is already compressed, so store (level 0) — smaller CPU cost, no size loss.
-    const zipped = zipSync(files, { level: 0 });
-    const blob = new Blob([zipped as BlobPart], { type: "application/zip" });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = `dabang-webp-${results.length}张.zip`;
-    anchor.click();
-    setTimeout(() => URL.revokeObjectURL(url), 0);
+    // downloadZip stores rather than deflates: WebP is already compressed, so
+    // deflating costs CPU for no size win.
+    downloadZip(
+      results.map((result) => ({
+        filename: result.filename,
+        bytes: result.bytes,
+      })),
+      `dabang-webp-${results.length}张.zip`,
+    );
   }
 
   const summary = buildSummary(items);
@@ -274,7 +282,7 @@ export function ImageOptimizePlugin() {
             <span>
               <BoltIcon />
               <b>本地高速处理</b>
-              <small>Rust + Wasm</small>
+              <small>Rust + libwebp</small>
             </span>
             <span>
               <ImageIcon />
@@ -291,62 +299,13 @@ export function ImageOptimizePlugin() {
 
         <section className="workspace" aria-label="图片处理工作区">
           <div className="workspace-main">
-            <div
-              className={`drop-zone${isDragging ? " is-dragging" : ""}${items.length > 0 ? " is-compact" : ""}`}
-              onDragEnter={(event) => {
-                event.preventDefault();
-                setIsDragging(true);
-              }}
-              onDragOver={(event) => event.preventDefault()}
-              onDragLeave={(event) => {
-                if (
-                  !event.currentTarget.contains(event.relatedTarget as Node)
-                ) {
-                  setIsDragging(false);
-                }
-              }}
-              onDrop={(event) => {
-                event.preventDefault();
-                setIsDragging(false);
-                void addFiles(event.dataTransfer.files);
-              }}
-            >
-              <button
-                className={`drop-prompt${items.length > 0 ? " compact" : ""}`}
-                type="button"
-                onClick={() => inputRef.current?.click()}
-              >
-                <span className="upload-icon">
-                  <UploadIcon />
-                </span>
-                {items.length > 0 ? (
-                  <>
-                    <strong>继续添加图片</strong>
-                    <span>已选 {items.length} 张 · 支持一次多选</span>
-                  </>
-                ) : (
-                  <>
-                    <strong>拖入商品图片，可一次多张</strong>
-                    <span>
-                      支持 JPG / PNG / BMP / WebP / GIF / TIFF / ICO，单张最大
-                      100 MB
-                    </span>
-                    <span className="choose-button">选择图片</span>
-                  </>
-                )}
-              </button>
-              <input
-                ref={inputRef}
-                className="visually-hidden"
-                type="file"
-                multiple
-                accept="image/jpeg,image/png,image/bmp,image/webp,image/gif,image/tiff,image/x-icon,image/vnd.microsoft.icon,.jpg,.jpeg,.png,.bmp,.webp,.gif,.tif,.tiff,.ico"
-                onChange={(event) => {
-                  void addFiles(event.target.files ?? undefined);
-                  event.target.value = "";
-                }}
-              />
-            </div>
+            <ImageDropZone
+              itemCount={items.length}
+              accept="image/jpeg,image/png,image/bmp,image/webp,image/gif,image/tiff,image/x-icon,image/vnd.microsoft.icon,.jpg,.jpeg,.png,.bmp,.webp,.gif,.tif,.tiff,.ico"
+              title="拖入商品图片，可一次多张"
+              hint="支持 JPG / PNG / BMP / WebP / GIF / TIFF / ICO，单张最大 100 MB"
+              onFiles={(files) => void addFiles(files)}
+            />
 
             {error && (
               <div className="error-message" role="alert">
@@ -393,7 +352,7 @@ export function ImageOptimizePlugin() {
                 <button
                   className="download-all"
                   type="button"
-                  onClick={downloadZip}
+                  onClick={downloadAll}
                   disabled={doneCount === 0 || isProcessing}
                 >
                   <DownloadIcon />
@@ -495,8 +454,8 @@ export function ImageOptimizePlugin() {
               <input
                 id="target-width"
                 type="number"
-                min="1"
-                max="8192"
+                min={TARGET_WIDTH_RANGE.min}
+                max={TARGET_WIDTH_RANGE.max}
                 step="1"
                 value={targetWidth}
                 onChange={(event) => setTargetWidth(Number(event.target.value))}
@@ -511,27 +470,94 @@ export function ImageOptimizePlugin() {
               <label className="field-label" htmlFor="quality">
                 图片质量
               </label>
-              <output htmlFor="quality">{quality}%</output>
+              <output htmlFor="quality">{encode.quality}%</output>
             </div>
             <input
               id="quality"
               className="quality-slider"
               type="range"
-              min="1"
-              max="100"
-              value={quality}
-              onChange={(event) => setQuality(Number(event.target.value))}
+              min={QUALITY_RANGE.min}
+              max={QUALITY_RANGE.max}
+              value={encode.quality}
+              onChange={(event) =>
+                setEncode((prev) => ({
+                  ...prev,
+                  quality: Number(event.target.value),
+                }))
+              }
             />
             <div className="slider-scale">
               <span>更小</span>
               <span>更清晰</span>
             </div>
 
+            <button
+              className="advanced-toggle"
+              type="button"
+              aria-expanded={showAdvanced}
+              onClick={() => setShowAdvanced((prev) => !prev)}
+            >
+              <ChevronIcon open={showAdvanced} />
+              高级设置
+            </button>
+
+            {showAdvanced && (
+              <div className="advanced-panel">
+                <div className="slider-heading">
+                  <label className="field-label" htmlFor="method">
+                    压缩强度
+                  </label>
+                  <output htmlFor="method">
+                    {METHOD_LABELS[encode.method] ?? encode.method}
+                  </output>
+                </div>
+                <input
+                  id="method"
+                  className="quality-slider"
+                  type="range"
+                  min={METHOD_RANGE.min}
+                  max={METHOD_RANGE.max}
+                  value={encode.method}
+                  onChange={(event) =>
+                    setEncode((prev) => ({
+                      ...prev,
+                      method: Number(event.target.value),
+                    }))
+                  }
+                />
+                <div className="slider-scale">
+                  <span>编码更快</span>
+                  <span>文件更小</span>
+                </div>
+                <p className="field-help">
+                  在同一质量档下多花时间找压缩空间。照片类图片可小 40%
+                  以上，噪点很重的图几乎没有效果。</p>
+
+                <label className="checkbox-field" htmlFor="sharp-yuv">
+                  <input
+                    id="sharp-yuv"
+                    type="checkbox"
+                    checked={encode.useSharpYuv}
+                    onChange={(event) =>
+                      setEncode((prev) => ({
+                        ...prev,
+                        useSharpYuv: event.target.checked,
+                      }))
+                    }
+                  />
+                  <span>
+                    <strong>锐利色度采样</strong>
+                    <small>改善饱和色边缘的溢色，编码更慢。</small>
+                  </span>
+                </label>
+              </div>
+            )}
+
             <div className="local-note">
               <LockIcon />
               <div>
                 <strong>文件不会离开设备</strong>
-                <span>图片字节直接交给浏览器中的 Wasm 模块。</span>
+                <span>图片字节只在浏览器的 Wasm 模块之间流转。</span>
               </div>
             </div>
 
@@ -580,7 +606,7 @@ export function ImageOptimizePlugin() {
             <li>
               <span>02</span>
               <strong>计算</strong>
-              <p>Rust Wasm 逐张完成解码、缩放和编码。</p>
+              <p>Rust Wasm 解码并缩放，libwebp 完成 WebP 编码。</p>
             </li>
             <li>
               <span>03</span>
@@ -636,177 +662,3 @@ function normalizeError(error: unknown): string {
   return typeof error === "string" ? error : "图片处理失败，请换一张图片重试。";
 }
 
-function LockIcon() {
-  return (
-    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
-      <rect
-        x="4"
-        y="8"
-        width="12"
-        height="9"
-        rx="2"
-        stroke="currentColor"
-        strokeWidth="1.6"
-      />
-      <path
-        d="M7 8V6a3 3 0 0 1 6 0v2"
-        stroke="currentColor"
-        strokeWidth="1.6"
-      />
-    </svg>
-  );
-}
-
-function UploadIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path
-        d="M12 16V5m0 0L8 9m4-4 4 4M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-function DownloadIcon() {
-  return (
-    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
-      <path
-        d="M10 3v9m0 0 3.5-3.5M10 12 6.5 8.5M4 14v2a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-2"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-function RetryIcon() {
-  return (
-    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
-      <path
-        d="M15.5 6.5A6 6 0 1 0 16.5 11"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-      />
-      <path
-        d="M16.5 3.5V7H13"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-function CloseIcon() {
-  return (
-    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
-      <path
-        d="M6 6l8 8M14 6l-8 8"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
-
-function BoltIcon() {
-  return (
-    <svg viewBox="0 0 18 18" fill="none" aria-hidden="true">
-      <path
-        d="m10.3 1.8-6 8h4l-.6 6.4 6-8h-4l.6-6.4Z"
-        stroke="currentColor"
-        strokeWidth="1.4"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-function ImageIcon() {
-  return (
-    <svg viewBox="0 0 18 18" fill="none" aria-hidden="true">
-      <rect
-        x="2.2"
-        y="3"
-        width="13.6"
-        height="12"
-        rx="2"
-        stroke="currentColor"
-        strokeWidth="1.4"
-      />
-      <path
-        d="m4.5 12 3-3 2.3 2.2 1.6-1.6 2.2 2.4"
-        stroke="currentColor"
-        strokeWidth="1.4"
-        strokeLinejoin="round"
-      />
-      <circle cx="11.8" cy="6.7" r="1.1" fill="currentColor" />
-    </svg>
-  );
-}
-
-function ShieldIcon() {
-  return (
-    <svg viewBox="0 0 18 18" fill="none" aria-hidden="true">
-      <path
-        d="M9 1.8 14.5 4v4.2c0 3.5-2.2 6.3-5.5 8-3.3-1.7-5.5-4.5-5.5-8V4L9 1.8Z"
-        stroke="currentColor"
-        strokeWidth="1.4"
-      />
-      <path
-        d="m6.5 8.8 1.6 1.6 3.4-3.5"
-        stroke="currentColor"
-        strokeWidth="1.4"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-function SparkIcon() {
-  return (
-    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
-      <path
-        d="M10 2.5c.5 3.3 2.2 5 5.5 5.5-3.3.5-5 2.2-5.5 5.5C9.5 10.2 7.8 8.5 4.5 8 7.8 7.5 9.5 5.8 10 2.5Z"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M15.5 12.5c.2 1.4 1 2.2 2.4 2.4-1.4.2-2.2 1-2.4 2.4-.2-1.4-1-2.2-2.4-2.4 1.4-.2 2.2-1 2.4-2.4Z"
-        fill="currentColor"
-      />
-    </svg>
-  );
-}
-
-function SpinnerIcon() {
-  return (
-    <svg className="spinner" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-      <circle
-        cx="10"
-        cy="10"
-        r="7"
-        stroke="currentColor"
-        strokeOpacity=".28"
-        strokeWidth="2"
-      />
-      <path
-        d="M10 3a7 7 0 0 1 7 7"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}

@@ -477,6 +477,62 @@
     font-size: 10px;
   }
 
+  .advanced-toggle {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    margin-top: 22px;
+    padding: 0;
+    border: 0;
+    color: var(--green);
+    background: transparent;
+    font-size: 12px;
+    font-weight: 750;
+    cursor: pointer;
+  }
+  .advanced-toggle .chevron {
+    width: 14px;
+    height: 14px;
+    transition: transform 0.15s ease;
+  }
+  .advanced-toggle .chevron.is-open {
+    transform: rotate(90deg);
+  }
+
+  .advanced-panel {
+    margin-top: 16px;
+    padding: 16px 14px 14px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: #fff;
+  }
+
+  .checkbox-field {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    margin-top: 18px;
+    cursor: pointer;
+  }
+  .checkbox-field input {
+    margin-top: 2px;
+    accent-color: var(--green);
+    cursor: pointer;
+  }
+  .checkbox-field span {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .checkbox-field strong {
+    font-size: 11px;
+  }
+  .checkbox-field small {
+    color: #858a83;
+    font-size: 10px;
+    line-height: 1.45;
+  }
+
   .local-note {
     display: flex;
     gap: 11px;

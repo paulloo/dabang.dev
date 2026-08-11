@@ -14,6 +14,7 @@ import { Route as VideoCompressRouteImport } from './../routes/video-compress'
 import { Route as PdfToolkitRouteImport } from './../routes/pdf-toolkit'
 import { Route as ImagePrivacyRouteImport } from './../routes/image-privacy'
 import { Route as ImageOptimizeRouteImport } from './../routes/image-optimize'
+import { Route as ImageAdjustRouteImport } from './../routes/image-adjust'
 import { Route as BackgroundRemoverRouteImport } from './../routes/background-remover'
 import { Route as AiChatRouteImport } from './../routes/ai-chat'
 import { Route as IndexRouteImport } from './../routes/index'
@@ -43,6 +44,11 @@ const ImageOptimizeRoute = ImageOptimizeRouteImport.update({
   path: '/image-optimize',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ImageAdjustRoute = ImageAdjustRouteImport.update({
+  id: '/image-adjust',
+  path: '/image-adjust',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const BackgroundRemoverRoute = BackgroundRemoverRouteImport.update({
   id: '/background-remover',
   path: '/background-remover',
@@ -63,6 +69,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/ai-chat': typeof AiChatRoute
   '/background-remover': typeof BackgroundRemoverRoute
+  '/image-adjust': typeof ImageAdjustRoute
   '/image-optimize': typeof ImageOptimizeRoute
   '/image-privacy': typeof ImagePrivacyRoute
   '/pdf-toolkit': typeof PdfToolkitRoute
@@ -73,6 +80,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/ai-chat': typeof AiChatRoute
   '/background-remover': typeof BackgroundRemoverRoute
+  '/image-adjust': typeof ImageAdjustRoute
   '/image-optimize': typeof ImageOptimizeRoute
   '/image-privacy': typeof ImagePrivacyRoute
   '/pdf-toolkit': typeof PdfToolkitRoute
@@ -84,6 +92,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/ai-chat': typeof AiChatRoute
   '/background-remover': typeof BackgroundRemoverRoute
+  '/image-adjust': typeof ImageAdjustRoute
   '/image-optimize': typeof ImageOptimizeRoute
   '/image-privacy': typeof ImagePrivacyRoute
   '/pdf-toolkit': typeof PdfToolkitRoute
@@ -96,6 +105,7 @@ export interface FileRouteTypes {
     | '/'
     | '/ai-chat'
     | '/background-remover'
+    | '/image-adjust'
     | '/image-optimize'
     | '/image-privacy'
     | '/pdf-toolkit'
@@ -106,6 +116,7 @@ export interface FileRouteTypes {
     | '/'
     | '/ai-chat'
     | '/background-remover'
+    | '/image-adjust'
     | '/image-optimize'
     | '/image-privacy'
     | '/pdf-toolkit'
@@ -116,6 +127,7 @@ export interface FileRouteTypes {
     | '/'
     | '/ai-chat'
     | '/background-remover'
+    | '/image-adjust'
     | '/image-optimize'
     | '/image-privacy'
     | '/pdf-toolkit'
@@ -127,6 +139,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AiChatRoute: typeof AiChatRoute
   BackgroundRemoverRoute: typeof BackgroundRemoverRoute
+  ImageAdjustRoute: typeof ImageAdjustRoute
   ImageOptimizeRoute: typeof ImageOptimizeRoute
   ImagePrivacyRoute: typeof ImagePrivacyRoute
   PdfToolkitRoute: typeof PdfToolkitRoute
@@ -171,6 +184,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ImageOptimizeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/image-adjust': {
+      id: '/image-adjust'
+      path: '/image-adjust'
+      fullPath: '/image-adjust'
+      preLoaderRoute: typeof ImageAdjustRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/background-remover': {
       id: '/background-remover'
       path: '/background-remover'
@@ -199,6 +219,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AiChatRoute: AiChatRoute,
   BackgroundRemoverRoute: BackgroundRemoverRoute,
+  ImageAdjustRoute: ImageAdjustRoute,
   ImageOptimizeRoute: ImageOptimizeRoute,
   ImagePrivacyRoute: ImagePrivacyRoute,
   PdfToolkitRoute: PdfToolkitRoute,

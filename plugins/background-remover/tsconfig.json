@@ -7,10 +7,15 @@
     "types": ["@webgpu/types", "vite/client"],
     "paths": {
       "@repo/plugin-sdk": ["../../packages/plugin-sdk"],
-      "@repo/plugin-sdk/*": ["../../packages/plugin-sdk/*"]
+      "@repo/plugin-sdk/*": ["../../packages/plugin-sdk/*"],
+      "@repo/image-core": ["../../packages/image-core"],
+      "@repo/image-core/*": ["../../packages/image-core/*"]
     }
   },
   "include": ["**/*.ts", "**/*.tsx", "manifest.json"],
   "exclude": ["**/node_modules/**/*", "dist"],
-  "references": [{ "path": "../../packages/plugin-sdk" }]
+  "references": [
+    { "path": "../../packages/plugin-sdk" },
+    { "path": "../../packages/image-core" }
+  ]
 }

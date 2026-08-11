@@ -27,17 +27,26 @@ describe("background remover batch", () => {
       "文件超过 100MB 上限",
     );
   });
-  it("builds output names and summaries", () => {
+  it("builds output names", () => {
     expect(buildOutputName("a.jpg", "png")).toBe("a-无背景.png");
+    expect(buildOutputName("a.png", "jpg")).toBe("a-无背景.jpg");
+  });
+
+  it("summarises the queue", () => {
     const items = [
-      { status: "ready" },
-      { status: "done" },
-      { status: "error" },
+      { status: "ready", file: file("a.jpg", "image/jpeg", 1000), result: null },
+      {
+        status: "done",
+        file: file("b.jpg", "image/jpeg", 1000),
+        result: { size: 400 },
+      },
+      { status: "error", file: file("c.jpg", "image/jpeg", 1000), result: null },
     ] as QueueItem[];
-    expect(buildSummary(items)).toEqual({
-      readyCount: 1,
-      doneCount: 1,
-      errorCount: 1,
-    });
+
+    const summary = buildSummary(items);
+    expect(summary.pendingCount).toBe(1);
+    expect(summary.doneCount).toBe(1);
+    expect(summary.errorCount).toBe(1);
+    expect(summary.savings).toBe(60);
   });
 });

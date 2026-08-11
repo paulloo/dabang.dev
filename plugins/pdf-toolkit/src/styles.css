@@ -123,7 +123,8 @@
     background: transparent;
     cursor: pointer;
   }
-  .pdf-selection {
+  .pdf-selection,
+  .pdf-image-options {
     display: grid;
     gap: 1rem;
     padding: 1.1rem;
@@ -131,27 +132,66 @@
     border-radius: 0.85rem;
     background: var(--surface);
   }
-  .pdf-selection > label {
+  .pdf-selection > label,
+  .pdf-image-options > label,
+  .pdf-image-options fieldset > label:not(:has(input[type="radio"])) {
     display: grid;
     gap: 0.4rem;
     font-weight: 650;
   }
   .pdf-selection input[type="text"],
-  .pdf-selection > label input {
+  .pdf-selection > label input,
+  .pdf-image-options label input:not([type="radio"]):not([type="checkbox"]) {
     padding: 0.7rem;
     border: 1px solid var(--line);
     border-radius: 0.55rem;
     background: var(--paper);
     font: inherit;
   }
-  .pdf-selection fieldset {
+  .pdf-selection fieldset,
+  .pdf-image-options fieldset {
     display: flex;
     gap: 1.2rem;
     border: 0;
     padding: 0;
   }
-  .pdf-selection legend {
+  .pdf-selection legend,
+  .pdf-image-options legend {
     margin-bottom: 0.5rem;
+    font-weight: 650;
+  }
+  /* 分辨率一栏叠了预设按钮与自定义输入，横排会挤，改为纵向堆叠。 */
+  .pdf-image-options fieldset:has(.pdf-dpi-presets) {
+    flex-direction: column;
+    gap: 0.7rem;
+  }
+  .pdf-dpi-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+  .pdf-dpi-presets button {
+    padding: 0.5rem 0.9rem;
+    border: 1px solid var(--line);
+    border-radius: 0.5rem;
+    background: var(--paper);
+    font: inherit;
+    cursor: pointer;
+  }
+  .pdf-dpi-presets button.active {
+    border-color: var(--green);
+    color: var(--green);
+    background: var(--green-soft);
+    font-weight: 700;
+  }
+  .pdf-quality input[type="range"] {
+    width: 100%;
+    accent-color: var(--green);
+  }
+  .pdf-transparent {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
     font-weight: 650;
   }
   .page-grid {
@@ -216,11 +256,17 @@
     color: #b54425;
     font-size: 0.8rem;
   }
+  .pdf-actionbar > .pdf-note {
+    margin: 0.55rem 0 0;
+    color: var(--muted);
+    font-size: 0.8rem;
+  }
   @media (max-width: 600px) {
     .pdf-tabs {
       flex-direction: column;
     }
-    .pdf-selection fieldset {
+    .pdf-selection fieldset,
+    .pdf-image-options fieldset {
       flex-direction: column;
     }
   }

@@ -5,6 +5,12 @@
 **/dist/
 **/*.tsbuildinfo
 
+# Rust / Wasm plugin cores
+# The build artifacts are throwaway; the wasm-pack output under src/wasm/pkg is
+# vendored and committed on purpose, and Cargo.lock is committed so the wasm a
+# contributor rebuilds matches the one that shipped.
+**/rust/target/
+
 # Git worktrees (agent scratch workspaces — never commit these; a committed
 # worktree becomes a bare gitlink with no .gitmodules and breaks CI checkout)
 .claude/worktrees/

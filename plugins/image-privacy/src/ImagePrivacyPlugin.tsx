@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { zipSync } from "fflate";
+import { downloadZip } from "@repo/image-core";
 import { usePluginWorker } from "@repo/plugin-sdk";
 import { readMetadata, type MetadataReport } from "./lib/metadata";
 import {
@@ -9,23 +9,6 @@ import {
   type QueueItem,
 } from "./lib/privacy-batch";
 import type { StripRequestPayload, StripResult } from "./protocol";
-
-// De-dupes a proposed zip entry name against names already used in this zip,
-// appending a numeric suffix before the extension on collision (e.g.
-// "IMG_0001-clean.jpg" -> "IMG_0001-clean-2.jpg" -> "IMG_0001-clean-3.jpg").
-function uniqueZipEntryName(name: string, used: ReadonlySet<string>): string {
-  if (!used.has(name)) return name;
-  const dot = name.lastIndexOf(".");
-  const base = dot > 0 ? name.slice(0, dot) : name;
-  const ext = dot > 0 ? name.slice(dot) : "";
-  let counter = 2;
-  let candidate = `${base}-${counter}${ext}`;
-  while (used.has(candidate)) {
-    counter += 1;
-    candidate = `${base}-${counter}${ext}`;
-  }
-  return candidate;
-}
 
 // Renders a raw metadata value for the expandable field list; keeps the
 // contract simple (no per-type formatting) since these are debug-facing.
@@ -90,7 +73,7 @@ export function ImagePrivacyPlugin() {
     return () => {
       for (const item of itemsRef.current) {
         URL.revokeObjectURL(item.sourceUrl);
-        if (item.clean) URL.revokeObjectURL(item.clean.url);
+        if (item.result) URL.revokeObjectURL(item.result.url);
       }
     };
   }, []);
@@ -123,7 +106,7 @@ export function ImagePrivacyPlugin() {
         sourceUrl: URL.createObjectURL(file),
         report: null,
         status: "reading",
-        clean: null,
+        result: null,
         error: null,
       });
     }
@@ -150,7 +133,7 @@ export function ImagePrivacyPlugin() {
     const target = itemsRef.current.find((item) => item.id === id);
     if (target) {
       URL.revokeObjectURL(target.sourceUrl);
-      if (target.clean) URL.revokeObjectURL(target.clean.url);
+      if (target.result) URL.revokeObjectURL(target.result.url);
     }
     setItems((prev) => prev.filter((item) => item.id !== id));
   }
@@ -158,7 +141,7 @@ export function ImagePrivacyPlugin() {
   function clearAll() {
     for (const item of itemsRef.current) {
       URL.revokeObjectURL(item.sourceUrl);
-      if (item.clean) URL.revokeObjectURL(item.clean.url);
+      if (item.result) URL.revokeObjectURL(item.result.url);
     }
     setItems([]);
     setError(null);
@@ -181,7 +164,7 @@ export function ImagePrivacyPlugin() {
         });
         patch(item.id, {
           status: "done",
-          clean: {
+          result: {
             bytes: result.bytes,
             url: URL.createObjectURL(blob),
             size: result.bytes.byteLength,
@@ -197,29 +180,18 @@ export function ImagePrivacyPlugin() {
     setIsProcessing(false);
   }
 
-  function downloadZip() {
-    const done = itemsRef.current.filter((item) => item.clean);
-    if (done.length === 0) return;
-    const usedNames = new Set<string>();
-    const entries: Record<string, Uint8Array> = {};
-    for (const item of done) {
-      const name = uniqueZipEntryName(buildOutputName(item.file.name), usedNames);
-      usedNames.add(name);
-      entries[name] = item.clean!.bytes;
-    }
-    const zipped = zipSync(entries);
-    const url = URL.createObjectURL(
-      new Blob([zipped.buffer as ArrayBuffer], { type: "application/zip" }),
+  function downloadAll() {
+    // buildZip de-dupes entry names, so two folders' worth of IMG_0001.jpg
+    // survive the flattening.
+    downloadZip(
+      itemsRef.current
+        .filter((item) => item.result)
+        .map((item) => ({
+          filename: buildOutputName(item.file.name),
+          bytes: item.result!.bytes,
+        })),
+      "image-privacy-clean.zip",
     );
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = "image-privacy-clean.zip";
-    // Anchor must be in the DOM and the blob URL kept alive past the click
-    // for the browser to reliably start the download (esp. larger zips).
-    document.body.appendChild(anchor);
-    anchor.click();
-    document.body.removeChild(anchor);
-    setTimeout(() => URL.revokeObjectURL(url), 0);
   }
 
   const summary = buildSummary(items);
@@ -397,17 +369,17 @@ export function ImagePrivacyPlugin() {
                     </div>
 
                     <div className="privacy-action">
-                      {item.status === "done" && item.clean ? (
+                      {item.status === "done" && item.result ? (
                         <>
                           <a
                             className="download-button"
-                            href={item.clean.url}
+                            href={item.result.url}
                             download={buildOutputName(item.file.name)}
                           >
                             下载
                           </a>
                           <span className="clean-size">
-                            {formatBytes(item.clean.size)}
+                            {formatBytes(item.result.size)}
                           </span>
                         </>
                       ) : (
@@ -443,7 +415,7 @@ export function ImagePrivacyPlugin() {
                   <button
                     type="button"
                     className="ghost-button"
-                    onClick={downloadZip}
+                    onClick={downloadAll}
                   >
                     打包下载 ZIP
                   </button>

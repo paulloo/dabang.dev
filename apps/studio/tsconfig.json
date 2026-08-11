@@ -11,6 +11,8 @@
       "@repo/plugin-background-remover/*": [
         "../../plugins/background-remover/*"
       ],
+      "@repo/plugin-image-adjust": ["../../plugins/image-adjust"],
+      "@repo/plugin-image-adjust/*": ["../../plugins/image-adjust/*"],
       "@repo/plugin-image-optimize": ["../../plugins/image-optimize"],
       "@repo/plugin-image-optimize/*": ["../../plugins/image-optimize/*"],
       "@repo/plugin-image-privacy": ["../../plugins/image-privacy"],
@@ -23,6 +25,8 @@
       "@repo/plugin-video-resize/*": ["../../plugins/video-resize/*"],
       "@repo/video-core": ["../../packages/video-core"],
       "@repo/video-core/*": ["../../packages/video-core/*"],
+      "@repo/image-core": ["../../packages/image-core"],
+      "@repo/image-core/*": ["../../packages/image-core/*"],
       "@repo/plugin-sdk": ["../../packages/plugin-sdk"],
       "@repo/plugin-sdk/*": ["../../packages/plugin-sdk/*"],
       "@repo/ui": ["../../packages/ui"],
@@ -33,6 +37,7 @@
   "exclude": ["**/dist/**/*", "**/node_modules/**/*"],
   "references": [
     { "path": "../../packages/plugin-sdk" },
+    { "path": "../../packages/image-core" },
     { "path": "../../packages/ui" }
   ]
 }

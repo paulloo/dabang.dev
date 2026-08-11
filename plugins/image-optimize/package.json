@@ -13,8 +13,9 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@jsquash/webp": "1.5.0",
+    "@repo/image-core": "workspace:*",
     "@repo/plugin-sdk": "workspace:*",
-    "fflate": "^0.8.2",
     "react": "^19.2.3",
     "react-dom": "^19.2.3"
   },

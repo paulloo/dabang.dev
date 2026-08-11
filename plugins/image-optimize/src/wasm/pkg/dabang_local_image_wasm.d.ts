@@ -1,13 +1,37 @@
 /* tslint:disable */
 /* eslint-disable */
 
-export function resize_to_webp(input: Uint8Array, target_width: number, quality: number): Uint8Array;
+/**
+ * A decoded, orientation-corrected, resized frame ready for WebP encoding.
+ */
+export class DecodedImage {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    /**
+     * Consumes the image so the pixel buffer moves out instead of being cloned.
+     * The `DecodedImage` handle is dead once this returns.
+     */
+    take_rgba(): Uint8Array;
+    readonly height: number;
+    readonly width: number;
+}
+
+/**
+ * Decodes `input`, applies its Exif orientation, and scales it to
+ * `target_width` keeping the aspect ratio.
+ */
+export function decode_and_resize(input: Uint8Array, target_width: number): DecodedImage;
 
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
 
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
-    readonly resize_to_webp: (a: number, b: number, c: number, d: number, e: number) => void;
+    readonly __wbg_decodedimage_free: (a: number, b: number) => void;
+    readonly decode_and_resize: (a: number, b: number, c: number, d: number) => void;
+    readonly decodedimage_take_rgba: (a: number, b: number) => void;
+    readonly decodedimage_height: (a: number) => number;
+    readonly decodedimage_width: (a: number) => number;
     readonly __wbindgen_add_to_stack_pointer: (a: number) => number;
     readonly __wbindgen_export: (a: number, b: number) => number;
     readonly __wbindgen_export2: (a: number, b: number, c: number) => void;

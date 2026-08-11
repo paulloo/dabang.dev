@@ -6,13 +6,27 @@ import {
   parsePageRange,
   toReorderSequence,
   toSplitSelection,
+  type PageRangeParse,
 } from "./lib/page-range";
+import {
+  buildPageImageName,
+  buildZipEntries,
+  buildZipName,
+} from "./lib/image-output";
 import {
   buildOutputName,
   pdfBaseName,
   uniqueName,
   validateFile,
 } from "./lib/pdf-batch";
+import {
+  DEFAULT_DPI,
+  DEFAULT_QUALITY,
+  DPI_PRESETS,
+  IMAGE_FORMATS,
+  validateDpi,
+  type ImageFormat,
+} from "./lib/render-options";
 import type {
   MergePayload,
   MergeResult,
@@ -25,7 +39,24 @@ import type {
   SplitResult,
 } from "./protocol";
 
-type Mode = "merge" | "split" | "reorder";
+type Mode = "merge" | "split" | "reorder" | "image";
+type Progress = { done: number; total: number };
+type ParsedRange = Extract<PageRangeParse, { ok: true }>;
+
+const MODE_LABELS: Record<Mode, string> = {
+  merge: "合并",
+  split: "拆分 / 提取",
+  reorder: "重排 / 删除",
+  image: "转图片",
+};
+
+const EXPORT_LABELS: Record<Mode, string> = {
+  merge: "导出合并结果",
+  split: "导出所选页面",
+  reorder: "导出重排结果",
+  image: "导出图片",
+};
+
 type PdfItem = {
   id: string;
   file: File;
@@ -55,8 +86,14 @@ export function PdfToolkitPlugin() {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [rangeInput, setRangeInput] = useState("");
   const [grouping, setGrouping] = useState<SplitGrouping>("single");
+  const [format, setFormat] = useState<ImageFormat>("png");
+  const [dpiInput, setDpiInput] = useState(String(DEFAULT_DPI));
+  const [quality, setQuality] = useState(DEFAULT_QUALITY);
+  const [transparent, setTransparent] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState<Progress | null>(null);
   const [opError, setOpError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const { run } = usePluginWorker(
     () =>
@@ -80,6 +117,8 @@ export function PdfToolkitPlugin() {
       : selection && !selection.ok
         ? selection.error
         : null;
+  const formatSpec = IMAGE_FORMATS[format];
+  const dpiParse = validateDpi(dpiInput);
 
   function patch(id: string, values: Partial<PdfItem>): void {
     setItems((current) =>
@@ -164,81 +203,145 @@ export function PdfToolkitPlugin() {
     }
   }
 
-  async function exportPdf(): Promise<void> {
+  /**
+   * 单文件模式共用的前置校验。连 range 一起返回，调用方才能拿到已收窄的类型，
+   * 不必对 `parsed` 做非空断言。
+   */
+  function requireTarget(): { target: PdfItem; range: ParsedRange } {
+    if (!active) throw new Error("请先选择一份可用的 PDF");
+    if (!parsed?.ok) throw new Error(rangeError ?? "请输入页码范围");
+    return { target: active, range: parsed };
+  }
+
+  async function exportMerge(): Promise<void> {
+    const ready = items.filter((item) => item.status === "ready");
+    if (ready.length < 2) throw new Error("至少需要两份可用的 PDF 才能合并");
+    const files = await Promise.all(
+      ready.map((item) => item.file.arrayBuffer()),
+    );
+    const result = await run<MergePayload, MergeResult>(
+      "merge",
+      { files },
+      undefined,
+      files,
+    );
+    download(result.bytes, "合并结果.pdf", "application/pdf");
+  }
+
+  async function exportReorder(): Promise<void> {
+    const { target, range } = requireTarget();
+    const sequence = toReorderSequence(range);
+    if (!sequence.ok) throw new Error(sequence.error);
+    if (!sequence.order.length) throw new Error("重排后至少要保留一页");
+    const fileBytes = await target.file.arrayBuffer();
+    const result = await run<ReorderPayload, ReorderResult>(
+      "reorder",
+      { fileBytes, order: sequence.order },
+      undefined,
+      [fileBytes],
+    );
+    download(
+      result.bytes,
+      buildOutputName(target.file.name, "重排"),
+      "application/pdf",
+    );
+  }
+
+  async function exportSplit(): Promise<void> {
+    const { target, range } = requireTarget();
+    const split = toSplitSelection(range);
+    const groups = grouping === "single" ? [split.merged] : split.groups;
+    const fileBytes = await target.file.arrayBuffer();
+    const result = await run<SplitPayload, SplitResult>(
+      "split",
+      { fileBytes, groups, grouping },
+      undefined,
+      [fileBytes],
+    );
+    if (grouping === "single") {
+      download(
+        result.outputs[0].bytes,
+        buildOutputName(target.file.name, "页面"),
+        "application/pdf",
+      );
+      return;
+    }
+    const used = new Set<string>();
+    const entries: Record<string, Uint8Array> = {};
+    for (const output of result.outputs) {
+      const name = uniqueName(
+        `${pdfBaseName(target.file.name)}-${output.label}.pdf`,
+        used,
+      );
+      used.add(name);
+      entries[name] = output.bytes;
+    }
+    download(
+      zipSync(entries, { level: 0 }),
+      `${pdfBaseName(target.file.name)}-拆分.zip`,
+      "application/zip",
+    );
+  }
+
+  async function exportImages(): Promise<void> {
+    const { target, range } = requireTarget();
+    if (!dpiParse.ok) throw new Error(dpiParse.error);
+    const pages = toSplitSelection(range).merged;
+    if (!pages.length) throw new Error("请至少选择一页");
+
+    // pdfjs 约 1MB，只有真正导图片的用户才需要付这份加载成本。
+    const { renderPdfPages } = await import("./lib/render-pages");
+    const outputs = await renderPdfPages({
+      fileBytes: await target.file.arrayBuffer(),
+      pages,
+      dpi: dpiParse.dpi,
+      format,
+      quality,
+      transparent,
+      onProgress: (done, total) => setProgress({ done, total }),
+    });
+
+    const clamped = outputs.filter((output) => output.clamped);
+    if (clamped.length) {
+      setNotice(
+        `有 ${clamped.length} 页超出单页像素上限，已按比例降到 ${dpiParse.dpi} DPI 以下导出。`,
+      );
+    }
+
+    const { extension, mime } = formatSpec;
+    if (outputs.length === 1) {
+      download(
+        outputs[0].bytes,
+        buildPageImageName(target.file.name, outputs[0].page, extension),
+        mime,
+      );
+      return;
+    }
+    download(
+      // 图片本身已压缩，再做 deflate 只是白烧 CPU。
+      zipSync(buildZipEntries(target.file.name, outputs, extension), {
+        level: 0,
+      }),
+      buildZipName(target.file.name),
+      "application/zip",
+    );
+  }
+
+  async function runExport(): Promise<void> {
     setOpError(null);
+    setNotice(null);
+    setProgress(null);
     setBusy(true);
     try {
-      if (mode === "merge") {
-        const ready = items.filter((item) => item.status === "ready");
-        if (ready.length < 2)
-          throw new Error("至少需要两份可用的 PDF 才能合并");
-        const files = await Promise.all(
-          ready.map((item) => item.file.arrayBuffer()),
-        );
-        const result = await run<MergePayload, MergeResult>(
-          "merge",
-          { files },
-          undefined,
-          files,
-        );
-        download(result.bytes, "合并结果.pdf", "application/pdf");
-        return;
-      }
-      if (!active) throw new Error("请先选择一份可用的 PDF");
-      if (!parsed?.ok) throw new Error(rangeError ?? "请输入页码范围");
-      const fileBytes = await active.file.arrayBuffer();
-      if (mode === "reorder") {
-        const sequence = toReorderSequence(parsed);
-        if (!sequence.ok) throw new Error(sequence.error);
-        if (!sequence.order.length) throw new Error("重排后至少要保留一页");
-        const result = await run<ReorderPayload, ReorderResult>(
-          "reorder",
-          { fileBytes, order: sequence.order },
-          undefined,
-          [fileBytes],
-        );
-        download(
-          result.bytes,
-          buildOutputName(active.file.name, "重排"),
-          "application/pdf",
-        );
-        return;
-      }
-      const split = toSplitSelection(parsed);
-      const groups = grouping === "single" ? [split.merged] : split.groups;
-      const result = await run<SplitPayload, SplitResult>(
-        "split",
-        { fileBytes, groups, grouping },
-        undefined,
-        [fileBytes],
-      );
-      if (grouping === "single") {
-        download(
-          result.outputs[0].bytes,
-          buildOutputName(active.file.name, "页面"),
-          "application/pdf",
-        );
-      } else {
-        const used = new Set<string>();
-        const entries: Record<string, Uint8Array> = {};
-        for (const output of result.outputs) {
-          const name = uniqueName(
-            `${pdfBaseName(active.file.name)}-${output.label}.pdf`,
-            used,
-          );
-          used.add(name);
-          entries[name] = output.bytes;
-        }
-        download(
-          zipSync(entries, { level: 0 }),
-          `${pdfBaseName(active.file.name)}-拆分.zip`,
-          "application/zip",
-        );
-      }
+      if (mode === "merge") await exportMerge();
+      else if (mode === "reorder") await exportReorder();
+      else if (mode === "image") await exportImages();
+      else await exportSplit();
     } catch (error) {
       setOpError(message(error));
     } finally {
       setBusy(false);
+      setProgress(null);
     }
   }
 
@@ -246,12 +349,12 @@ export function PdfToolkitPlugin() {
     <div className="app-shell tool-page pdf-tool">
       <header className="pdf-hero">
         <p>LOCAL-FIRST DOCUMENT TOOL</p>
-        <h1>PDF 合并、拆分与重排</h1>
+        <h1>PDF 合并、拆分、重排与转图片</h1>
         <span>所有文件只在浏览器本地处理，不上传、不联网。</span>
       </header>
       <main className="pdf-workspace">
         <nav className="pdf-tabs" aria-label="处理模式">
-          {(["merge", "split", "reorder"] as const).map((value) => (
+          {(["merge", "split", "reorder", "image"] as const).map((value) => (
             <button
               key={value}
               className={mode === value ? "active" : ""}
@@ -259,13 +362,10 @@ export function PdfToolkitPlugin() {
               onClick={() => {
                 setMode(value);
                 setOpError(null);
+                setNotice(null);
               }}
             >
-              {
-                { merge: "合并", split: "拆分 / 提取", reorder: "重排 / 删除" }[
-                  value
-                ]
-              }
+              {MODE_LABELS[value]}
             </button>
           ))}
         </nav>
@@ -421,28 +521,108 @@ export function PdfToolkitPlugin() {
               })}
             </div>
             <p className="pdf-note">
-              复制页面时，书签、大纲等文档级结构可能不会保留。
+              {mode === "image"
+                ? "导出为图片会丢失文字层，结果无法再检索或复制文本。"
+                : "复制页面时，书签、大纲等文档级结构可能不会保留。"}
             </p>
+          </section>
+        )}
+
+        {mode === "image" && active && (
+          <section className="pdf-image-options">
+            <fieldset>
+              <legend>输出格式</legend>
+              {(Object.keys(IMAGE_FORMATS) as ImageFormat[]).map((value) => (
+                <label key={value}>
+                  <input
+                    type="radio"
+                    name="image-format"
+                    checked={format === value}
+                    onChange={() => setFormat(value)}
+                  />{" "}
+                  {IMAGE_FORMATS[value].label}
+                </label>
+              ))}
+            </fieldset>
+
+            <fieldset>
+              <legend>分辨率</legend>
+              <div className="pdf-dpi-presets">
+                {DPI_PRESETS.map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    className={dpiInput === String(preset) ? "active" : ""}
+                    onClick={() => setDpiInput(String(preset))}
+                  >
+                    {preset} DPI
+                  </button>
+                ))}
+              </div>
+              <label>
+                自定义 DPI
+                <input
+                  value={dpiInput}
+                  inputMode="numeric"
+                  onChange={(event) => setDpiInput(event.target.value)}
+                />
+              </label>
+              {!dpiParse.ok && (
+                <p className="pdf-error" role="alert">
+                  {dpiParse.error}
+                </p>
+              )}
+            </fieldset>
+
+            {formatSpec.supportsQuality && (
+              <label className="pdf-quality">
+                画质 {Math.round(quality * 100)}%
+                <input
+                  type="range"
+                  min={0.1}
+                  max={1}
+                  step={0.05}
+                  value={quality}
+                  onChange={(event) => setQuality(Number(event.target.value))}
+                />
+              </label>
+            )}
+
+            {formatSpec.supportsAlpha ? (
+              <label className="pdf-transparent">
+                <input
+                  type="checkbox"
+                  checked={transparent}
+                  onChange={(event) => setTransparent(event.target.checked)}
+                />{" "}
+                保留透明背景
+              </label>
+            ) : (
+              <p className="pdf-note">JPEG 不支持透明通道，一律输出白底。</p>
+            )}
           </section>
         )}
 
         <div className="pdf-actionbar">
           <button
             type="button"
-            disabled={busy}
-            onClick={() => void exportPdf()}
+            disabled={busy || (mode === "image" && !dpiParse.ok)}
+            onClick={() => void runExport()}
           >
             {busy
-              ? "处理中…"
-              : mode === "merge"
-                ? "导出合并结果"
-                : mode === "split"
-                  ? "导出所选页面"
-                  : "导出重排结果"}
+              ? progress
+                ? `正在渲染 ${progress.done} / ${progress.total} 页`
+                : "处理中…"
+              : EXPORT_LABELS[mode]}
           </button>
           {opError && (
             <p className="pdf-error" role="alert">
               {opError}
+            </p>
+          )}
+          {notice && (
+            <p className="pdf-note" role="status">
+              {notice}
             </p>
           )}
         </div>

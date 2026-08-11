@@ -13,9 +13,9 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@repo/image-core": "workspace:*",
     "@repo/plugin-sdk": "workspace:*",
     "exifr": "^7.1.3",
-    "fflate": "^0.8.2",
     "react": "^19.2.3",
     "react-dom": "^19.2.3"
   },

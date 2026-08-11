@@ -2,11 +2,17 @@
   "id": "dev.dabang.pdf.toolkit",
   "name": "PDF Toolkit",
   "version": "0.1.0",
-  "description": "在浏览器内合并、拆分与重排 PDF 页面，文件不出设备，支持多份导出为 ZIP。",
+  "description": "在浏览器内合并、拆分、重排 PDF 页面，或按指定 DPI 转成 PNG / JPEG / WebP 图片，文件不出设备，支持多份导出为 ZIP。",
   "entry": "./src/PdfToolkitPlugin.tsx",
   "permissions": ["file:read"],
   "network": false,
   "inputs": ["application/pdf"],
-  "outputs": ["application/pdf", "application/zip"],
+  "outputs": [
+    "application/pdf",
+    "application/zip",
+    "image/png",
+    "image/jpeg",
+    "image/webp"
+  ],
   "capabilities": ["batch", "offline"]
 }

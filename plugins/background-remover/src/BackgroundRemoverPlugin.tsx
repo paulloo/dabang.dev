@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { zipSync } from "fflate";
+import { downloadZip } from "@repo/image-core";
 import { usePluginWorker } from "@repo/plugin-sdk";
 import {
   MODEL_LABEL,
@@ -289,27 +289,16 @@ export function BackgroundRemoverPlugin() {
     setItems((current) => current.filter((entry) => entry.id !== id));
   }
 
-  function downloadZip(): void {
-    const entries: Record<string, Uint8Array> = {};
-    for (const item of items) {
-      if (!item.result) continue;
-      const dot = item.result.name.lastIndexOf(".");
-      const base = item.result.name.slice(0, dot);
-      const extension = item.result.name.slice(dot);
-      let name = item.result.name;
-      let index = 2;
-      while (entries[name]) name = `${base}-${index++}${extension}`;
-      entries[name] = item.result.bytes;
-    }
-    const bytes = zipSync(entries, { level: 0 });
-    const url = URL.createObjectURL(
-      new Blob([bytes as Uint8Array<ArrayBuffer>], { type: "application/zip" }),
+  function downloadAll(): void {
+    downloadZip(
+      items
+        .filter((item) => item.result)
+        .map((item) => ({
+          filename: item.result!.name,
+          bytes: item.result!.bytes,
+        })),
+      "抠图结果.zip",
     );
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = "抠图结果.zip";
-    anchor.click();
-    setTimeout(() => URL.revokeObjectURL(url), 0);
   }
 
   const summary = buildSummary(items);
@@ -532,7 +521,7 @@ export function BackgroundRemoverPlugin() {
             {busy ? "处理中…" : `开始抠图 (${items.length})`}
           </button>
           {summary.doneCount > 1 && (
-            <button type="button" disabled={busy} onClick={downloadZip}>
+            <button type="button" disabled={busy} onClick={downloadAll}>
               下载 ZIP ({summary.doneCount})
             </button>
           )}

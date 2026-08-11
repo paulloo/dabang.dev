@@ -6,7 +6,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./manifest.json": "./manifest.json",
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./vite-assets": "./vite-assets.mjs"
   },
   "scripts": {
     "test": "vitest",
@@ -16,6 +17,7 @@
     "@repo/plugin-sdk": "workspace:*",
     "fflate": "^0.8.2",
     "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^6.2.108",
     "react": "^19.2.3",
     "react-dom": "^19.2.3"
   },

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import type { PluginWorkerRequest, PluginWorkerResponse } from "./worker-protocol";
 
 type ProgressHandler = (progress: number, message?: string) => void;
@@ -6,6 +6,19 @@ type ProgressHandler = (progress: number, message?: string) => void;
 export function usePluginWorker(createWorker: () => Worker) {
   const workerRef = useRef<Worker | null>(null);
   const pendingRejectsRef = useRef(new Map<string, (reason: unknown) => void>());
+
+  /*
+   * `run` must keep a stable identity across renders.
+   *
+   * Callers put it in effect dependency arrays, and an effect that both depends
+   * on `run` and sets state creates an infinite loop: set state -> re-render ->
+   * new `run` -> effect re-runs -> set state. Anything that request generation
+   * guards against staleness then discards its own results forever.
+   *
+   * So the factory lives in a ref: always current, never a dependency.
+   */
+  const createWorkerRef = useRef(createWorker);
+  createWorkerRef.current = createWorker;
 
   useEffect(() => {
     const pendingRejects = pendingRejectsRef.current;
@@ -22,14 +35,40 @@ export function usePluginWorker(createWorker: () => Worker) {
     };
   }, []);
 
-  function ensureWorker(): Worker {
-    if (!workerRef.current) {
-      workerRef.current = createWorker();
+  const failPending = useCallback((message: string): void => {
+    for (const reject of pendingRejectsRef.current.values()) {
+      reject(new Error(message));
     }
-    return workerRef.current;
-  }
+    pendingRejectsRef.current.clear();
+  }, []);
 
-  function run<TPayload, TResult>(
+  const ensureWorker = useCallback((): Worker => {
+    if (workerRef.current) return workerRef.current;
+
+    const worker = createWorkerRef.current();
+
+    // A worker that throws while evaluating its module never sends a reply, so
+    // without this every pending run() would stay unsettled forever and the UI
+    // would sit on a spinner with no error. The usual cause is the worker
+    // reaching a DOM-only module: Vite's dev-mode React Refresh preamble
+    // dereferences `window`, which does not exist in a worker.
+    worker.addEventListener("error", (event) => {
+      failPending(event.message || "Worker failed to start");
+      // The worker is unusable; drop it so the next call builds a fresh one
+      // rather than posting into a dead port.
+      worker.terminate();
+      if (workerRef.current === worker) workerRef.current = null;
+    });
+
+    worker.addEventListener("messageerror", () => {
+      failPending("Worker sent a message that could not be deserialized");
+    });
+
+    workerRef.current = worker;
+    return worker;
+  }, [failPending]);
+
+  const run = useCallback(function run<TPayload, TResult>(
     type: string,
     payload: TPayload,
     onProgress?: ProgressHandler,
@@ -59,7 +98,7 @@ export function usePluginWorker(createWorker: () => Worker) {
       const request: PluginWorkerRequest<TPayload> = { requestId, type, payload };
       worker.postMessage(request, { transfer });
     });
-  }
+  }, [ensureWorker]);
 
   return { run };
 }

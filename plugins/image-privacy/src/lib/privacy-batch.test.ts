@@ -47,17 +47,50 @@ describe("buildOutputName", () => {
 });
 
 describe("buildSummary", () => {
+  function item(
+    status: string,
+    hasGps: boolean | null,
+    size: number | null,
+  ): QueueItem {
+    return {
+      status,
+      report: hasGps === null ? null : { hasGps },
+      file: file("a.jpg", "image/jpeg", 1000),
+      result: size === null ? null : { size },
+    } as unknown as QueueItem;
+  }
+
   it("counts statuses and gps hits", () => {
-    const items = [
-      { status: "done", report: { hasGps: true } },
-      { status: "done", report: { hasGps: false } },
-      { status: "error", report: null },
-      { status: "ready", report: { hasGps: true } },
-    ] as unknown as QueueItem[];
-    const s = buildSummary(items);
+    const s = buildSummary([
+      item("done", true, 400),
+      item("done", false, 600),
+      item("error", null, null),
+      item("ready", true, null),
+    ]);
+
     expect(s.doneCount).toBe(2);
     expect(s.errorCount).toBe(1);
     expect(s.readyCount).toBe(1);
     expect(s.gpsCount).toBe(2);
+  });
+
+  it("counts only 'ready' as ready, not every unfinished phase", () => {
+    // The clean-all button keys off readyCount; counting files still being read
+    // would offer to strip data that has not been parsed yet.
+    const s = buildSummary([
+      item("reading", null, null),
+      item("cleaning", null, null),
+      item("ready", null, null),
+    ]);
+
+    expect(s.readyCount).toBe(1);
+    expect(s.pendingCount).toBe(3);
+  });
+
+  it("carries the shared size figures through", () => {
+    const s = buildSummary([item("done", false, 400)]);
+    expect(s.totalBefore).toBe(1000);
+    expect(s.totalAfter).toBe(400);
+    expect(s.savings).toBe(60);
   });
 });
