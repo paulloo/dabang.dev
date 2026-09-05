@@ -8,6 +8,7 @@ import {
 import {
   buildCatalog,
   filterCatalog,
+  getNetworkBadgeLabel,
   groupByCategory,
   presentCategories,
   type CatalogEntry,
@@ -255,7 +256,7 @@ function ToolCard({ entry }: { entry: CatalogEntry }) {
       <div className="studio-card-topline">
         <span className="studio-card-status">
           <i aria-hidden="true" />
-          {manifest.network === false ? "Local only" : "Network opt-in"}
+          {getNetworkBadgeLabel(manifest.network)}
         </span>
       </div>
 

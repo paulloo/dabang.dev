@@ -85,6 +85,14 @@ export function deriveTags(manifest: PluginManifest): string[] {
   return tags;
 }
 
+/** Short badge label for the tool card's top-line status indicator. */
+export function getNetworkBadgeLabel(network: PluginManifest["network"]): string {
+  if (network === false) return "Local only";
+  if (network === "model-download-only") return "One-time download";
+  if (network === "optional-model-download") return "Local first";
+  return "Network opt-in";
+}
+
 export function toCatalogEntry(
   manifest: PluginManifest,
   route: string,
