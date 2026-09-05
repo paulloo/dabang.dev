@@ -15,3 +15,6 @@ export type { Handle } from "./src/geometry/hit-test";
 export { HANDLES, hitTestHandle, hitTestRects } from "./src/geometry/hit-test";
 
 export { moveRect, resizeRect } from "./src/geometry/resize";
+
+export type { CoverageMask } from "./src/geometry/mask";
+export { rectMask, strokeMask } from "./src/geometry/mask";
