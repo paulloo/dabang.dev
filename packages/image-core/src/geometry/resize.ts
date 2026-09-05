@@ -1,5 +1,5 @@
 import type { Handle } from "./hit-test";
-import { cleanFloat, clampRect, normalizeRect, type NormRect } from "./rect";
+import { cleanFloat, clampRect, type NormRect } from "./rect";
 
 /** 归一化下的最小边长。低于此值下游的按块遍历会除零。 */
 const MIN_SIDE = 0.002;
@@ -18,7 +18,7 @@ const EDGES: Record<Handle, { left: number; top: number; right: number; bottom: 
 
 /**
  * 按边而不是按角计算：把矩形拆成四条边，手柄决定哪几条边跟随指针。
- * 拖过对边时宽高变负，交给 `normalizeRect` 翻正——这正是「拖过头会翻转」的直觉行为。
+ * 拖过对边时宽高变负，由 `clampRect` 翻正（其中调用 `normalizeRect`）——这正是「拖过头会翻转」的直觉行为。
  */
 export function resizeRect(
   rect: NormRect,
@@ -32,14 +32,12 @@ export function resizeRect(
   const right = rect.x + rect.width + dx * edges.right;
   const bottom = rect.y + rect.height + dy * edges.bottom;
 
-  const flipped = normalizeRect({
+  const clamped = clampRect({
     x: left,
     y: top,
     width: right - left,
     height: bottom - top,
   });
-
-  const clamped = clampRect(flipped);
   return {
     ...clamped,
     width: Math.max(MIN_SIDE, clamped.width),
