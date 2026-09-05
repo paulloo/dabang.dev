@@ -17,3 +17,7 @@ export {
   listCachedModels,
 } from "./src/cache";
 export { migrateLegacyKeys } from "./src/migrate";
+export type { Backend, CapabilityReport } from "./src/ort/capability";
+export { detectBackend } from "./src/ort/capability";
+export type { ArtifactSet, WasmArtifacts } from "./src/ort/runtime-paths";
+export { detectJspi, resolveWasmPaths } from "./src/ort/runtime-paths";
