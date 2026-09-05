@@ -1,5 +1,6 @@
 import { MODEL_CACHE_NAME, modelCacheKey } from "./cache-key";
 import { downloadModel, type ProgressFn } from "./fetch";
+import { migrateLegacyKeys } from "./migrate";
 import type { ModelAsset } from "./registry";
 
 export type CacheStatus = "checking" | "cached" | "missing" | "unknown";
@@ -24,6 +25,7 @@ export async function getCacheStatus(
 ): Promise<CacheStatus> {
   try {
     const cache = await opener(MODEL_CACHE_NAME);
+    await migrateLegacyKeys(asset, cache);
     return (await cache.match(modelCacheKey(asset))) ? "cached" : "missing";
   } catch {
     // 隐私模式或被策略禁用时 caches 会抛。这不是错误，只是无从得知。
@@ -68,6 +70,8 @@ export async function fetchModel(
   const { signal, fetchImpl, opener = defaultOpener } = options;
   const key = modelCacheKey(asset);
   const cache = await opener(MODEL_CACHE_NAME);
+
+  await migrateLegacyKeys(asset, cache);
 
   const cached = await cache.match(key);
   if (cached) return cached.arrayBuffer();

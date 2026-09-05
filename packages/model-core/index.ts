@@ -16,3 +16,4 @@ export {
   getCacheStatus,
   listCachedModels,
 } from "./src/cache";
+export { migrateLegacyKeys } from "./src/migrate";

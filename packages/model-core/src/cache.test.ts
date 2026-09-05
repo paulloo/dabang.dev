@@ -117,4 +117,21 @@ describe("缓存", () => {
     expect(list[0].bytes).toBe(PAYLOAD.length); // actual cached payload
     expect(list[0].bytes).not.toBe(cachedWithFakeSize.sizeBytes); // not the declared size
   });
+
+  it("fetchModel 会先迁移旧键，因此不重新下载", async () => {
+    const asset = await makeAsset();
+    const withLegacy: ModelAsset = { ...asset, legacyCacheKeys: ["https://old.test/m"] };
+    const { opener, store } = fakeCache();
+    store.set("https://old.test/m", PAYLOAD.slice().buffer);
+    const fetchImpl = vi.fn();
+
+    const buffer = await fetchModel(withLegacy, () => {}, {
+      opener,
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+
+    expect(new Uint8Array(buffer)).toEqual(PAYLOAD);
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(store.has("https://old.test/m")).toBe(false);
+  });
 });
