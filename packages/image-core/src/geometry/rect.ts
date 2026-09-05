@@ -16,7 +16,7 @@ function clamp01(value: number): number {
   return Math.min(1, Math.max(0, value));
 }
 
-function cleanFloat(value: number): number {
+export function cleanFloat(value: number): number {
   // Round to 15 decimal places to eliminate floating-point errors
   return Math.round(value * 1e15) / 1e15;
 }

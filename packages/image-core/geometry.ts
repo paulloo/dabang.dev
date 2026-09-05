@@ -13,3 +13,5 @@ export {
 
 export type { Handle } from "./src/geometry/hit-test";
 export { HANDLES, hitTestHandle, hitTestRects } from "./src/geometry/hit-test";
+
+export { moveRect, resizeRect } from "./src/geometry/resize";
