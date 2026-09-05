@@ -255,6 +255,16 @@
         "react": ">=19.2.3",
       },
     },
+    "packages/model-core": {
+      "name": "@repo/model-core",
+      "version": "0.0.0",
+      "devDependencies": {
+        "@repo/typescript-config": "workspace:*",
+        "happy-dom": "^20.0.11",
+        "typescript": "~6.0.2",
+        "vitest": "~4.0.16",
+      },
+    },
     "packages/plugin-sdk": {
       "name": "@repo/plugin-sdk",
       "version": "0.0.0",
@@ -1091,6 +1101,8 @@
     "@repo/email": ["@repo/email@workspace:apps/email"],
 
     "@repo/image-core": ["@repo/image-core@workspace:packages/image-core"],
+
+    "@repo/model-core": ["@repo/model-core@workspace:packages/model-core"],
 
     "@repo/plugin-ai-chat": ["@repo/plugin-ai-chat@workspace:plugins/ai-chat"],
 
