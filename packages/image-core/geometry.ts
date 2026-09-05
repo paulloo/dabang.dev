@@ -10,3 +10,6 @@ export {
   toNormRect,
   toPixelRect,
 } from "./src/geometry/rect";
+
+export type { Handle } from "./src/geometry/hit-test";
+export { HANDLES, hitTestHandle, hitTestRects } from "./src/geometry/hit-test";
