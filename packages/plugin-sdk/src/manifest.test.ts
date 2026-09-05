@@ -38,4 +38,18 @@ describe("parsePluginManifest", () => {
       parsePluginManifest({ ...validManifest, permissions: ["file:delete"] }),
     ).toThrow();
   });
+
+  it("accepts optional-model-download network state", () => {
+    const manifest = parsePluginManifest({
+      ...validManifest,
+      network: "optional-model-download",
+    });
+    expect(manifest.network).toBe("optional-model-download");
+  });
+
+  it("still rejects unknown network states", () => {
+    expect(() =>
+      parsePluginManifest({ ...validManifest, network: "sometimes" }),
+    ).toThrow();
+  });
 });

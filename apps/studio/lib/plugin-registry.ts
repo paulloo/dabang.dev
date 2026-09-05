@@ -47,5 +47,7 @@ export function describeNetwork(network: PluginManifest["network"]): string {
     return "No network access — files never leave this device.";
   if (network === "model-download-only")
     return "One-time model download, then fully on-device.";
+  if (network === "optional-model-download")
+    return "核心功能不联网；仅在使用可选的模型功能时一次性下载。";
   return "Requires network access.";
 }

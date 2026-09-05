@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildRegistry } from "./plugin-registry";
+import { buildRegistry, describeNetwork } from "./plugin-registry";
 
 function manifest(id: string) {
   return {
@@ -26,5 +26,18 @@ describe("buildRegistry", () => {
     expect(() => buildRegistry([manifest("a"), manifest("a")])).toThrow(
       /Duplicate plugin manifest id: a/,
     );
+  });
+});
+
+describe("describeNetwork", () => {
+  it("returns distinct copy for optional-model-download vs other states", () => {
+    const descriptions = [
+      describeNetwork(false),
+      describeNetwork(true),
+      describeNetwork("model-download-only"),
+      describeNetwork("optional-model-download"),
+    ];
+    const unique = new Set(descriptions);
+    expect(unique.size).toBe(4);
   });
 });
