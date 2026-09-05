@@ -22,7 +22,11 @@ describe("hitTestHandle", () => {
   });
 
   it("角优先于边——两者在角上都满足容差", () => {
-    expect(hitTestHandle({ x: 0.2005, y: 0.2005 }, rect, size, 10)).toBe("nw");
+    // 小矩形：x:0.2, y:0.2, width:0.02, height:0.02 → 像素 200,200 → 220,220
+    // nw 在 200,200；n 在 210,200；w 在 200,210。点 200.5,200.5 距 nw 只有 0.7px，
+    // 距 n 和 w 的轴向距离 10px，都在 10px 容差内。只有角优先才能命中 nw。
+    const smallRect = { x: 0.2, y: 0.2, width: 0.02, height: 0.02 };
+    expect(hitTestHandle({ x: 0.2005, y: 0.2005 }, smallRect, size, 10)).toBe("nw");
   });
 
   it("矩形正中不命中任何手柄", () => {
@@ -56,5 +60,13 @@ describe("hitTestRects", () => {
 
   it("都不命中返回 null", () => {
     expect(hitTestRects({ x: 0.9, y: 0.9 }, entries)).toBeNull();
+  });
+
+  it("空列表返回 null", () => {
+    expect(hitTestRects({ x: 0.3, y: 0.3 }, [])).toBeNull();
+  });
+
+  it("点在所有矩形外返回 null", () => {
+    expect(hitTestRects({ x: 0.8, y: 0.8 }, entries)).toBeNull();
   });
 });
