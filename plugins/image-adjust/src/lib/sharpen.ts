@@ -1,5 +1,9 @@
-import { gaussianBlur } from "./blur";
-import { assertPixels, clonePixels, type Pixels } from "./pixels";
+import {
+  assertPixels,
+  clonePixels,
+  gaussianBlur,
+  type Pixels,
+} from "@repo/image-core/pixels";
 
 /**
  * @file Unsharp mask.

@@ -6,6 +6,7 @@
   "exports": {
     ".": "./index.ts",
     "./io": "./io.ts",
+    "./pixels": "./pixels.ts",
     "./styles.css": "./src/styles/image-core.css",
     "./package.json": "./package.json"
   },

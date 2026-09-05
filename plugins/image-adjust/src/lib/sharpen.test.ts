@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { unsharpMask } from "./sharpen";
-import type { Pixels } from "./pixels";
+import type { Pixels } from "@repo/image-core/pixels";
 
 function solid(
   width: number,
