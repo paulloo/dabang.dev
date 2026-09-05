@@ -121,6 +121,50 @@ describe("downloadModel", () => {
     expect(restartIndex).toBeGreaterThan(0);
   });
 
+  it("全部镜像耗尽后的错误信息区分每个镜像的失败原因（HTTP 状态 vs 校验失败）", async () => {
+    const asset = await assetFor(PAYLOAD, ["https://a.test/m", "https://b.test/m"]);
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(new Response("nope", { status: 503 }))
+      .mockResolvedValueOnce(streamed(LFS_POINTER));
+
+    let thrown: unknown;
+    try {
+      await downloadModel(asset, () => {}, {
+        fetchImpl: fetchImpl as unknown as typeof fetch,
+      });
+    } catch (error) {
+      thrown = error;
+    }
+
+    expect(thrown).toBeInstanceOf(Error);
+    const message = (thrown as Error).message;
+    expect(message).toContain("https://a.test/m");
+    expect(message).toContain("503");
+    expect(message).toContain("https://b.test/m");
+    expect(message).toContain("校验失败");
+  });
+
+  it("全部镜像耗尽后的错误携带 cause 链", async () => {
+    const asset = await assetFor(PAYLOAD, ["https://a.test/m", "https://b.test/m"]);
+    const fetchImpl = vi.fn(async () => streamed(LFS_POINTER));
+
+    let thrown: unknown;
+    try {
+      await downloadModel(asset, () => {}, {
+        fetchImpl: fetchImpl as unknown as typeof fetch,
+      });
+    } catch (error) {
+      thrown = error;
+    }
+
+    expect(thrown).toBeInstanceOf(Error);
+    const cause = (thrown as Error).cause;
+    expect(Array.isArray(cause)).toBe(true);
+    expect(cause as Error[]).toHaveLength(2);
+    expect((cause as Error[])[0]).toBeInstanceOf(Error);
+  });
+
   it("已 abort 的 signal 直接抛 AbortError，不发请求", async () => {
     const asset = await assetFor(PAYLOAD, ["https://a.test/m"]);
     const controller = new AbortController();

@@ -48,12 +48,31 @@ async function readBody(
   return bytes.buffer;
 }
 
+/** 一个镜像的失败记录：URL + 失败原因，用于诊断信息，不参与控制流。 */
+type MirrorFailure = {
+  url: string;
+  error: Error;
+};
+
+function toError(value: unknown): Error {
+  return value instanceof Error ? value : new Error(String(value));
+}
+
+/** 把逐镜像失败记录拼成一条可读摘要，附在最终抛出的错误信息里。 */
+function summarizeFailures(failures: readonly MirrorFailure[]): string {
+  return failures.map((failure) => `${failure.url} → ${failure.error.message}`).join("; ");
+}
+
 /**
  * 逐个镜像尝试，直到拿到校验通过的字节。
  *
  * 校验失败之所以也降级而非直接失败：CDN 返回错误页、或仓库用 git-lfs 时返回 131 字节的
  * 指针文本，HTTP 状态码同样是 200，内容却不是模型。把这种情况当作「这个镜像不可用」，
  * 比让整个下载失败更贴近现实。（实测：cdn.jsdelivr.net 经 GitHub 取 opencv_zoo 即如此。）
+ *
+ * 每个镜像的失败原因都会被记录下来（网络错误 / HTTP 状态 / 校验失败），而不是被
+ * `continue` 悄悄吞掉——用户排查「镜像降级到底有没有真的发生」时，需要知道每一个
+ * 镜像具体是怎么失败的，而不只是「全部失败了」。
  */
 export async function downloadModel(
   asset: ModelAsset,
@@ -62,6 +81,7 @@ export async function downloadModel(
 ): Promise<ArrayBuffer> {
   const { signal, fetchImpl = fetch } = options;
   const expected = asset.sha256.toLowerCase();
+  const failures: MirrorFailure[] = [];
 
   for (const url of asset.mirrors) {
     if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
@@ -70,19 +90,29 @@ export async function downloadModel(
 
     try {
       const response = await fetchImpl(url, { signal });
-      if (!response.ok) continue;
+      if (!response.ok) {
+        failures.push({ url, error: new Error(`HTTP ${response.status}`) });
+        continue;
+      }
 
       const buffer = await readBody(response, onProgress);
       if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
-      if ((await sha256Hex(buffer)) !== expected) continue;
+      if ((await sha256Hex(buffer)) !== expected) {
+        failures.push({ url, error: new Error("校验失败") });
+        continue;
+      }
 
       return buffer;
     } catch (error) {
       // 用户主动取消不是「这个镜像不行」，不能吞掉去试下一个。
       if (error instanceof DOMException && error.name === "AbortError") throw error;
+      failures.push({ url, error: toError(error) });
       continue;
     }
   }
 
-  throw new Error("模型下载失败：所有下载源均不可用，请检查网络后重试。");
+  throw new Error(
+    `模型下载失败：所有下载源均不可用，请检查网络后重试。（${summarizeFailures(failures)}）`,
+    { cause: failures.map((failure) => failure.error) },
+  );
 }
