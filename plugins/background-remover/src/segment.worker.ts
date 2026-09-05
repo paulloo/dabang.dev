@@ -2,23 +2,23 @@ import * as ort from "onnxruntime-web/webgpu";
 import standardMjs from "onnxruntime-web/ort-wasm-simd-threaded.mjs?url";
 import standardWasm from "onnxruntime-web/ort-wasm-simd-threaded.wasm?url";
 // The `.jsep` build is deliberately not imported — see ArtifactSet in
-// ./lib/runtime-paths. It is unusable under ORT 1.27 and its 26.8 MB wasm
-// exceeds Cloudflare's 25 MiB per-asset limit, failing the deploy.
+// @repo/model-core's runtime-paths. It is unusable under ORT 1.27 and its
+// 26.8 MB wasm exceeds Cloudflare's 25 MiB per-asset limit, failing the deploy.
 import asyncifyMjs from "onnxruntime-web/ort-wasm-simd-threaded.asyncify.mjs?url";
 import asyncifyWasm from "onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm?url";
 import jspiMjs from "onnxruntime-web/ort-wasm-simd-threaded.jspi.mjs?url";
 import jspiWasm from "onnxruntime-web/ort-wasm-simd-threaded.jspi.wasm?url";
+import {
+  detectJspi,
+  resolveWasmPaths,
+  type ArtifactSet,
+} from "@repo/model-core";
 import type {
   PluginWorkerRequest,
   PluginWorkerResponse,
 } from "@repo/plugin-sdk";
 import { PREPROCESS_CONFIG } from "./config";
 import { toTensor } from "./lib/preprocess";
-import {
-  detectJspi,
-  resolveWasmPaths,
-  type ArtifactSet,
-} from "./lib/runtime-paths";
 import type {
   InitPayload,
   InitResult,
