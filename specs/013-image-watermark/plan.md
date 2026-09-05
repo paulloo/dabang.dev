@@ -25,6 +25,7 @@
 
 - **不新增运行时依赖。** 中文字体走系统字体栈，不内置字体文件。
 - **Worker 内只能从 `@repo/image-core/io`、`/geometry`、`/pixels` 引入**，禁止用根 barrel。
+- **新建包或插件时，必须把 `{ "path": "./<dir>" }` 加进仓库根 `tsconfig.json` 的 `references`。** 漏掉会让 `bun typecheck`（`tsc --build`）不独立构建该 project，只靠消费方传递引用带过，包内部无人 import 的类型错误因此不被发现。（Task 1 建 model-core 时漏了这一步，由 Task 6+7 补上。）
 - 预览代理图最长边固定为 **1600**（`PREVIEW_MAX_SIDE`），对应 spec 的「预览跑在最长边 ≤ 1600px 的代理图上」。该常量定义在插件的 `protocol.ts` 并被外壳复用，不要在两处各写一个字面量。
 
 ## File Structure

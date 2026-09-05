@@ -28,6 +28,7 @@
 - 提交信息格式 `<type>: <description>`，**不加署名**。
 - 预览代理图最长边固定为 **1600**（`PREVIEW_MAX_SIDE`），对应 spec 的「预览跑在最长边 ≤ 1600px 的代理图上」。该常量定义在插件的 `protocol.ts` 并被外壳复用，不要在两处各写一个字面量。
 - 新包只要带 `vite.config.ts`（`defineProject({ test: { environment: "happy-dom" } })`）即被根 `vitest.workspace.ts` 的 `packages/*` / `plugins/*` 通配自动纳入，**不要改工作区配置**。
+- **新建包或插件时，必须把 `{ "path": "./<dir>" }` 加进仓库根 `tsconfig.json` 的 `references`。** 漏掉会让 `bun typecheck`（`tsc --build`）不独立构建该 project，只靠消费方传递引用带过，包内部无人 import 的类型错误因此不被发现。（Task 1 建 model-core 时漏了这一步，由 Task 6+7 补上。）
 - Worker 内**只能**从 `@repo/image-core/io`、`@repo/image-core/geometry`、`@repo/image-core/pixels`、`@repo/model-core` 引入，**禁止**从 `@repo/image-core` 根 barrel 引入（根 barrel 导出 `.tsx`，Vite 的 React Refresh preamble 会在 Worker 里解引用 `window` 并杀死 worker）。
 
 ## File Structure
