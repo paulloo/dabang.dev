@@ -103,14 +103,18 @@ describe("缓存", () => {
 
   it("listCachedModels 只列出已缓存的，并给出真实字节数", async () => {
     const cached = await makeAsset();
+    // Declare a sizeBytes that differs from actual cached payload, to prove we read real bytes
+    const cachedWithFakeSize = { ...cached, sizeBytes: PAYLOAD.length + 1000 };
     const absent: ModelAsset = { ...cached, id: "other-model" };
     const { opener, store } = fakeCache();
-    store.set(modelCacheKey(cached), PAYLOAD.slice().buffer);
+    store.set(modelCacheKey(cachedWithFakeSize), PAYLOAD.slice().buffer);
 
-    const list = await listCachedModels([cached, absent], opener);
+    const list = await listCachedModels([cachedWithFakeSize, absent], opener);
 
     expect(list).toHaveLength(1);
     expect(list[0].asset.id).toBe("test-model");
-    expect(list[0].bytes).toBe(PAYLOAD.length);
+    // Verify it reports actual cached bytes, not declared sizeBytes
+    expect(list[0].bytes).toBe(PAYLOAD.length); // actual cached payload
+    expect(list[0].bytes).not.toBe(cachedWithFakeSize.sizeBytes); // not the declared size
   });
 });
