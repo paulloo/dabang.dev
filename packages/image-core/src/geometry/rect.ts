@@ -41,22 +41,31 @@ export function clampRect(rect: NormRect): NormRect {
   return {
     x,
     y,
-    width: cleanFloat(Math.min(normalized.width - (x - normalized.x), 1 - x)),
-    height: cleanFloat(Math.min(normalized.height - (y - normalized.y), 1 - y)),
+    width: cleanFloat(Math.max(0, Math.min(normalized.width - (x - normalized.x), 1 - x))),
+    height: cleanFloat(Math.max(0, Math.min(normalized.height - (y - normalized.y), 1 - y))),
   };
 }
 
 export function toPixelRect(rect: NormRect, size: Size): PixelRect {
   const safe = clampRect(rect);
-  const x = Math.round(safe.x * size.width);
-  const y = Math.round(safe.y * size.height);
-  return {
-    x,
-    y,
-    // 至少 1 像素：零宽区域会让后续的「按块遍历」除零，也让遮罩数组长度为 0。
-    width: Math.max(1, Math.min(Math.round(safe.width * size.width), size.width - x)),
-    height: Math.max(1, Math.min(Math.round(safe.height * size.height), size.height - y)),
-  };
+  let x = Math.round(safe.x * size.width);
+  let y = Math.round(safe.y * size.height);
+  let width = Math.max(1, Math.round(safe.width * size.width));
+  let height = Math.max(1, Math.round(safe.height * size.height));
+
+  // 至少 1 像素，但不超出画布边界：调整位置而非宽高
+  if (x + width > size.width) {
+    x = Math.max(0, size.width - width);
+  }
+  if (y + height > size.height) {
+    y = Math.max(0, size.height - height);
+  }
+
+  // 最终再次验证宽高在边界内
+  width = Math.min(width, size.width - x);
+  height = Math.min(height, size.height - y);
+
+  return { x, y, width, height };
 }
 
 export function toNormRect(rect: PixelRect, size: Size): NormRect {
