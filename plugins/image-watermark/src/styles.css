@@ -1,0 +1,46 @@
+/*
+ * Only what is specific to the watermark tool. The shell, drop zone, buttons
+ * and tokens come from @repo/image-core/styles.css, scoped to .image-tool.
+ * This is a walking skeleton — later tasks add the layout/parameter controls.
+ */
+@scope (.image-watermark-tool) {
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 32px;
+    align-items: end;
+    padding: 44px 0 30px;
+  }
+
+  .eyebrow {
+    margin: 0 0 12px;
+    color: var(--green);
+    font-size: 11px;
+    font-weight: 750;
+    letter-spacing: 0.16em;
+  }
+
+  .hero h1 {
+    margin: 0;
+    color: var(--ink);
+    font-family: Georgia, "Noto Serif SC", serif;
+    font-size: 42px;
+    font-weight: 500;
+    line-height: 1.16;
+  }
+
+  .hero-copy {
+    max-width: 520px;
+    margin: 16px 0 0;
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.7;
+  }
+
+  @media (max-width: 900px) {
+    .hero {
+      grid-template-columns: minmax(0, 1fr);
+      align-items: start;
+    }
+  }
+}

@@ -4,6 +4,7 @@ import backgroundRemoverManifestRaw from "@repo/plugin-background-remover/manife
 import imageAdjustManifestRaw from "@repo/plugin-image-adjust/manifest.json";
 import imageOptimizeManifestRaw from "@repo/plugin-image-optimize/manifest.json";
 import imagePrivacyManifestRaw from "@repo/plugin-image-privacy/manifest.json";
+import imageWatermarkManifestRaw from "@repo/plugin-image-watermark/manifest.json";
 import pdfToolkitManifestRaw from "@repo/plugin-pdf-toolkit/manifest.json";
 import videoCompressManifestRaw from "@repo/plugin-video-compress/manifest.json";
 import videoResizeManifestRaw from "@repo/plugin-video-resize/manifest.json";
@@ -24,6 +25,7 @@ export const pluginRegistry: PluginManifest[] = buildRegistry([
   imageOptimizeManifestRaw,
   imagePrivacyManifestRaw,
   imageAdjustManifestRaw,
+  imageWatermarkManifestRaw,
   backgroundRemoverManifestRaw,
   pdfToolkitManifestRaw,
   videoCompressManifestRaw,
@@ -35,6 +37,7 @@ export const pluginRoutes: Record<string, string> = {
   "dev.dabang.image.optimize": "/image-optimize",
   "dev.dabang.image.privacy": "/image-privacy",
   "dev.dabang.image.adjust": "/image-adjust",
+  "dev.dabang.image.watermark": "/image-watermark",
   "dev.dabang.image.background-remover": "/background-remover",
   "dev.dabang.pdf.toolkit": "/pdf-toolkit",
   "dev.dabang.video.compress": "/video-compress",

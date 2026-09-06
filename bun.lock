@@ -158,6 +158,7 @@
         "@repo/plugin-image-adjust": "workspace:*",
         "@repo/plugin-image-optimize": "workspace:*",
         "@repo/plugin-image-privacy": "workspace:*",
+        "@repo/plugin-image-watermark": "workspace:*",
         "@repo/plugin-pdf-toolkit": "workspace:*",
         "@repo/plugin-sdk": "workspace:*",
         "@repo/plugin-video-compress": "workspace:*",
@@ -442,6 +443,24 @@
         "@repo/image-core": "workspace:*",
         "@repo/plugin-sdk": "workspace:*",
         "exifr": "^7.1.3",
+        "react": "^19.2.3",
+        "react-dom": "^19.2.3",
+      },
+      "devDependencies": {
+        "@repo/typescript-config": "workspace:*",
+        "@types/react": "^19.2.7",
+        "@types/react-dom": "^19.2.3",
+        "happy-dom": "^20.0.11",
+        "typescript": "~6.0.2",
+        "vitest": "~4.0.16",
+      },
+    },
+    "plugins/image-watermark": {
+      "name": "@repo/plugin-image-watermark",
+      "version": "0.1.0",
+      "dependencies": {
+        "@repo/image-core": "workspace:*",
+        "@repo/plugin-sdk": "workspace:*",
         "react": "^19.2.3",
         "react-dom": "^19.2.3",
       },
@@ -1115,6 +1134,8 @@
     "@repo/plugin-image-optimize": ["@repo/plugin-image-optimize@workspace:plugins/image-optimize"],
 
     "@repo/plugin-image-privacy": ["@repo/plugin-image-privacy@workspace:plugins/image-privacy"],
+
+    "@repo/plugin-image-watermark": ["@repo/plugin-image-watermark@workspace:plugins/image-watermark"],
 
     "@repo/plugin-pdf-toolkit": ["@repo/plugin-pdf-toolkit@workspace:plugins/pdf-toolkit"],
 

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { buildRegistry, describeNetwork } from "./plugin-registry";
+import {
+  buildRegistry,
+  describeNetwork,
+  pluginRegistry,
+  pluginRoutes,
+} from "./plugin-registry";
 
 function manifest(id: string) {
   return {
@@ -26,6 +31,32 @@ describe("buildRegistry", () => {
     expect(() => buildRegistry([manifest("a"), manifest("a")])).toThrow(
       /Duplicate plugin manifest id: a/,
     );
+  });
+});
+
+describe("image-watermark registration", () => {
+  // Split into three assertions (manifest present / route mapped / network
+  // flag) rather than one test with several expects, so a broken route
+  // mapping fails distinguishably from a missing manifest entry or a wrong
+  // network flag instead of the first failing assertion masking the rest.
+  it("注册了 image-watermark manifest", () => {
+    const manifest = pluginRegistry.find(
+      (entry) => entry.id === "dev.dabang.image.watermark",
+    );
+    expect(manifest).toBeDefined();
+  });
+
+  it("image-watermark 路由可达", () => {
+    expect(pluginRoutes["dev.dabang.image.watermark"]).toBe(
+      "/image-watermark",
+    );
+  });
+
+  it("image-watermark 全程不联网", () => {
+    const manifest = pluginRegistry.find(
+      (entry) => entry.id === "dev.dabang.image.watermark",
+    );
+    expect(manifest?.network).toBe(false);
   });
 });
 

@@ -19,6 +19,7 @@
     { "path": "./plugins/image-adjust" },
     { "path": "./plugins/image-optimize" },
     { "path": "./plugins/image-privacy" },
+    { "path": "./plugins/image-watermark" },
     { "path": "./plugins/pdf-toolkit" },
     { "path": "./plugins/video-compress" },
     { "path": "./plugins/video-resize" },
