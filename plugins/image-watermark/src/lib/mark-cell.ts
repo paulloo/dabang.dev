@@ -25,6 +25,24 @@ export function outlinePadding(sizePx: number, outline: Outline): number {
   return 0;
 }
 
+/**
+ * 文字单元格的高度。
+ *
+ * 优先用真实字形度量（`actualBoundingBoxAscent` + `actualBoundingBoxDescent`），
+ * 但部分浏览器对某些输入（空字符串、纯 ASCII）会把这两个字段报成 0 或干脆不
+ * 支持（`undefined`），那种情况必须退回按字号估算的行高，否则单元格会塌缩成
+ * 一条线。用 `Math.max` 而不是「度量可用就整个替换」：度量可用时只会让格子
+ * 更高，永远不会比字号估算更矮，因此不会在原本工作正常的浏览器上引入新的裁
+ * 切——只会在度量比估算更高时（例如带下延部分的字符、高变音符号、emoji）
+ * 补足原来会被裁掉的那部分。
+ */
+export function textCellHeight(sizePx: number, ascent: number, descent: number): number {
+  const heuristic = sizePx * 1.2;
+  const safeAscent = Number.isFinite(ascent) ? ascent : 0;
+  const safeDescent = Number.isFinite(descent) ? descent : 0;
+  return Math.max(1, Math.ceil(Math.max(heuristic, safeAscent + safeDescent)));
+}
+
 /** Logo 单元格按短边宽度百分比缩放后的像素尺寸，保持 Logo 原始宽高比不变形。 */
 export function logoCellSize(widthPct: number, canvas: Size, aspectRatio: number): Size {
   const width = resolveSizePx(widthPct, canvas);

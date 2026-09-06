@@ -11,7 +11,7 @@
 
 import type { Size } from "@repo/image-core/geometry";
 import { anchorPosition, freePosition, resolveSizePx } from "./layout";
-import { logoCellSize, outlinePadding } from "./mark-cell";
+import { logoCellSize, outlinePadding, textCellHeight } from "./mark-cell";
 import { tileGrid } from "./tile";
 import { drawTextMark, fontString } from "./text-layer";
 import type { Placement, Source, WatermarkSettings } from "./watermark-settings";
@@ -65,9 +65,12 @@ function renderTextCell(source: Extract<Source, { kind: "text" }>, canvasSize: S
 
   const padding = outlinePadding(sizePx, source.outline);
   const textWidth = Math.max(1, Math.ceil(metrics.width));
-  // 用字号本身近似行高（含常见字体的顶部/底部空隙），比逐字体查
-  // actualBoundingBox* 更稳：后者在部分浏览器对空字符串或纯 ASCII 返回 0。
-  const textHeight = Math.max(1, Math.ceil(sizePx * 1.2));
+  // 优先用真实字形度量，字号估算只做下限——理由见 textCellHeight 的文档注释。
+  const textHeight = textCellHeight(
+    sizePx,
+    metrics.actualBoundingBoxAscent,
+    metrics.actualBoundingBoxDescent,
+  );
 
   const cell = new OffscreenCanvas(textWidth + padding * 2, textHeight + padding * 2);
   const ctx = context2d(cell);

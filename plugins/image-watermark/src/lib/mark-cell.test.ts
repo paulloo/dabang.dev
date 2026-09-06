@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { logoCellSize, outlinePadding } from "./mark-cell";
+import { logoCellSize, outlinePadding, textCellHeight } from "./mark-cell";
 
 describe("outlinePadding", () => {
   it("outline 为 none 时不需要额外边距", () => {
@@ -13,6 +13,27 @@ describe("outlinePadding", () => {
 
   it("描边边距随字号增大——大字号需要更粗的描边", () => {
     expect(outlinePadding(200, "stroke")).toBeGreaterThan(outlinePadding(20, "stroke"));
+  });
+});
+
+describe("textCellHeight", () => {
+  it("度量为 0（浏览器不支持或空字符串）时退回按字号估算的行高", () => {
+    // 手算：100 * 1.2 = 120。
+    expect(textCellHeight(100, 0, 0)).toBe(120);
+  });
+
+  it("度量为 undefined（浏览器完全不支持该字段）时同样退回估算行高", () => {
+    expect(textCellHeight(100, Number.NaN, Number.NaN)).toBe(120);
+  });
+
+  it("真实度量比估算行高更高时——例如带下延部分的字符、emoji——采用真实度量", () => {
+    // 手算：ascent 10 + descent 150 = 160，大于估算的 120，取较大者。
+    expect(textCellHeight(100, 10, 150)).toBe(160);
+  });
+
+  it("真实度量比估算行高更矮时，仍然采用估算行高作为下限", () => {
+    // 手算：ascent 5 + descent 10 = 15，小于估算的 120，取较大者。
+    expect(textCellHeight(100, 5, 10)).toBe(120);
   });
 });
 
