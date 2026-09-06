@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { anchorPosition, freePosition, resolveSizePx, shortSide } from "./layout";
+import { anchorPosition, freePosition, resolveSizePx } from "./layout";
 
 const landscape = { width: 4000, height: 3000 };
 const portrait = { width: 800, height: 1200 };
@@ -76,9 +76,13 @@ describe("anchorPosition", () => {
   });
 
   it("水印比画布还大时不产生正的越界坐标", () => {
+    // 断言精确值而不是 <= 0：只判断"不是正数"会被一个天真的
+    // Math.max(0, ...) 防御性钳制蒙混过去——0 <= 0 依然成立，但那已经不是
+    // "水印左上角跑到画布外"该有的结果了。精确值能同时抓住这种钳制和符号
+    // 反转两类回归。
     const huge = { width: 2000, height: 2000 };
     const position = anchorPosition("br", 0, 0, canvas, huge);
-    expect(position.x).toBeLessThanOrEqual(0);
+    expect(position.x).toBe(canvas.width - huge.width);
   });
 });
 
@@ -99,21 +103,26 @@ describe("freePosition", () => {
 });
 
 describe("批量正确性验收标准：同一套设置在悬殊尺寸的画布上视觉比例一致", () => {
-  it("4000×3000、800×600、3000×400 三张画布上，同一 sizePct 解析出的水印占短边比例相同", () => {
+  it("4000×3000、800×600、3000×400 三张画布上，同一 sizePct 解析出的水印与各自的参照方块完全一致", () => {
     // 这是插件的头号验收标准：同一套参数丢进批量任务，落到 4000px 大图、800px
     // 截图、3000×400 的横幅banner上，水印看起来必须是同一个视觉比例。上面的用例分别
     // 验证了短边解析、横竖构图等单项行为，但从未把三张悬殊尺寸的画布放在一起断言过。
-    const canvases = [
-      { width: 4000, height: 3000 },
-      { width: 800, height: 600 },
-      { width: 3000, height: 400 },
-    ];
+    //
+    // 断言方式：给每张画布配一个边长等于其短边的参照正方形——正方形的长边恒等于
+    // 短边，不受"按哪条边解析"这个选择的影响，因此是独立于被测函数的基准。
+    // 不能写成 resolveSizePx(pct, canvas) / shortSide(canvas) 再比较比值：分母
+    // 用的是同一个（可能被改坏的）shortSide，无论它内部选长边还是短边，比值都会
+    // 自洽地约成 pct / 100，这样的断言测不出短边选择是否正确（Task 3 review round
+    // 1 发现的问题，与上面"横竖构图"用例最初的缺陷同源）。
     const sizePct = 8;
+    const cases = [
+      { canvas: { width: 4000, height: 3000 }, reference: { width: 3000, height: 3000 } }, // 短边 3000
+      { canvas: { width: 800, height: 600 }, reference: { width: 600, height: 600 } }, // 短边 600
+      { canvas: { width: 3000, height: 400 }, reference: { width: 400, height: 400 } }, // 短边 400
+    ];
 
-    const ratios = canvases.map((canvas) => resolveSizePx(sizePct, canvas) / shortSide(canvas));
-
-    for (const ratio of ratios) {
-      expect(ratio).toBeCloseTo(ratios[0], 6);
+    for (const { canvas, reference } of cases) {
+      expect(resolveSizePx(sizePct, canvas)).toBe(resolveSizePx(sizePct, reference));
     }
   });
 });
