@@ -11,6 +11,7 @@ import {
   useCallback,
   useEffect,
   useRef,
+  type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactElement,
 } from "react";
@@ -23,6 +24,10 @@ export type WatermarkPreviewProps = {
   statusMessage: string | null;
   onFreeMove: (x: number, y: number) => void;
 };
+
+// 与 CropCanvas 的 KEYBOARD_PAN_STEP 同思路：每次方向键移动画布的一小截，
+// 数值大到看得见效果、小到不会一下子把水印甩出画面。
+const KEYBOARD_NUDGE_STEP = 0.02;
 
 function clamp01(value: number): number {
   return Math.min(1, Math.max(0, value));
@@ -52,7 +57,13 @@ export function WatermarkPreview(props: WatermarkPreviewProps): ReactElement {
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas || !bitmap) return;
+    if (!canvas) return;
+    if (!bitmap) {
+      // 没有新位图了（比如切到下一张还没渲染完）——清空画布,不然用户看到的
+      // 是上一张图的水印残影,却以为那就是当前效果。
+      canvas.getContext("2d")?.clearRect(0, 0, canvas.width, canvas.height);
+      return;
+    }
     if (canvas.width !== bitmap.width) canvas.width = bitmap.width;
     if (canvas.height !== bitmap.height) canvas.height = bitmap.height;
     canvas.getContext("2d")?.putImageData(bitmap, 0, 0);
@@ -101,6 +112,26 @@ export function WatermarkPreview(props: WatermarkPreviewProps): ReactElement {
     [reportFreeMove],
   );
 
+  // role="application" 把全部键盘语义都交给了这个组件,所以拖拽的等价键盘
+  // 操作必须真的存在——否则辅助技术用户拿到的是一个自称能响应键盘、实际
+  // 什么都不做的黑箱。方向键按 free 模式当前坐标微调,anchor / tile 模式
+  // 下位置不是单点、没有「微调」的意义,原样忽略。
+  const handleKeyDown = useCallback(
+    (event: ReactKeyboardEvent<HTMLDivElement>) => {
+      if (placement.mode !== "free") return;
+      let dx = 0;
+      let dy = 0;
+      if (event.key === "ArrowLeft") dx = -KEYBOARD_NUDGE_STEP;
+      else if (event.key === "ArrowRight") dx = KEYBOARD_NUDGE_STEP;
+      else if (event.key === "ArrowUp") dy = -KEYBOARD_NUDGE_STEP;
+      else if (event.key === "ArrowDown") dy = KEYBOARD_NUDGE_STEP;
+      else return;
+      event.preventDefault();
+      onFreeMove(clamp01(placement.x + dx), clamp01(placement.y + dy));
+    },
+    [placement, onFreeMove],
+  );
+
   if (!source) {
     return (
       <div className="watermark-preview watermark-preview-empty">
@@ -113,11 +144,13 @@ export function WatermarkPreview(props: WatermarkPreviewProps): ReactElement {
     <div
       className="watermark-preview"
       role="application"
-      aria-label={isFree ? "水印预览，可拖拽调整位置" : "水印预览"}
+      aria-label={isFree ? "水印预览，可拖拽或用方向键调整位置" : "水印预览"}
+      tabIndex={isFree ? 0 : -1}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerUp}
+      onKeyDown={handleKeyDown}
     >
       <canvas
         ref={canvasRef}
@@ -129,7 +162,9 @@ export function WatermarkPreview(props: WatermarkPreviewProps): ReactElement {
         <div className="watermark-preview-status">{statusMessage}</div>
       )}
       {!statusMessage && isFree && (
-        <span className="watermark-preview-hint">拖拽水印可调整位置</span>
+        <span className="watermark-preview-hint">
+          拖拽或用方向键调整水印位置
+        </span>
       )}
     </div>
   );
