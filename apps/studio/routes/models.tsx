@@ -13,6 +13,7 @@ type LoadState = "loading" | "ready" | "unavailable";
 export function ModelsPage() {
   const [state, setState] = useState<LoadState>("loading");
   const [cached, setCached] = useState<CachedModel[]>([]);
+  const [clearError, setClearError] = useState<string | null>(null);
 
   const refresh = useCallback(() => {
     setState("loading");
@@ -29,7 +30,16 @@ export function ModelsPage() {
 
   const handleClear = useCallback(
     (model: CachedModel) => {
-      void clearModel(model.asset).then(refresh);
+      setClearError(null);
+      clearModel(model.asset)
+        // 清除同样可能被隐私模式或策略拒绝——和读取路径一样，把它当成
+        // 已知的失败态而不是让异常裸奔，并如实告诉用户。
+        .catch(() => {
+          setClearError(`清除${model.asset.label}失败，请重试。`);
+        })
+        // 无论成功还是失败都要重新读取一次：失败时这能确认列表没有撒谎
+        // （模型其实还在），成功时这是原有行为。
+        .finally(refresh);
     },
     [refresh],
   );
@@ -40,6 +50,8 @@ export function ModelsPage() {
       <p>
         模型只存在这台设备的浏览器缓存里，从不上传。清除后再次使用相关功能会重新下载。
       </p>
+
+      {clearError && <p>{clearError}</p>}
 
       {state === "loading" && <p>正在读取本机缓存…</p>}
       {state === "unavailable" && (
@@ -61,6 +73,7 @@ export function ModelsPage() {
                 <button
                   type="button"
                   className="studio-textbtn"
+                  aria-label={`清除 ${model.asset.label}`}
                   onClick={() => handleClear(model)}
                 >
                   清除
