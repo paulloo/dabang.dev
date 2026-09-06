@@ -241,6 +241,7 @@ function StudioHome() {
 
       <footer className="studio-home-footer">
         <span>DABANG LOCAL · WORKSPACE</span>
+        <Link to="/models">已下载的模型</Link>
         <a href="https://dabang.dev">
           Build a plugin <span aria-hidden="true">↗</span>
         </a>

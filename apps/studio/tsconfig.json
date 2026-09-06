@@ -27,6 +27,8 @@
       "@repo/video-core/*": ["../../packages/video-core/*"],
       "@repo/image-core": ["../../packages/image-core"],
       "@repo/image-core/*": ["../../packages/image-core/*"],
+      "@repo/model-core": ["../../packages/model-core"],
+      "@repo/model-core/*": ["../../packages/model-core/*"],
       "@repo/plugin-sdk": ["../../packages/plugin-sdk"],
       "@repo/plugin-sdk/*": ["../../packages/plugin-sdk/*"],
       "@repo/ui": ["../../packages/ui"],
@@ -38,6 +40,7 @@
   "references": [
     { "path": "../../packages/plugin-sdk" },
     { "path": "../../packages/image-core" },
+    { "path": "../../packages/model-core" },
     { "path": "../../packages/ui" }
   ]
 }

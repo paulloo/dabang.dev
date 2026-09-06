@@ -23,6 +23,7 @@
     "@repo/plugin-video-resize": "workspace:*",
     "@repo/plugin-sdk": "workspace:*",
     "@repo/image-core": "workspace:*",
+    "@repo/model-core": "workspace:*",
     "@repo/ui": "workspace:*",
     "@tanstack/react-router": "^1.144.0",
     "react-dom": "^19.2.3",

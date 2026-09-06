@@ -152,6 +152,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@repo/image-core": "workspace:*",
+        "@repo/model-core": "workspace:*",
         "@repo/plugin-ai-chat": "workspace:*",
         "@repo/plugin-background-remover": "workspace:*",
         "@repo/plugin-image-adjust": "workspace:*",

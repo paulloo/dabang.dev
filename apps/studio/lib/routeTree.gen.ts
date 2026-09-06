@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './../routes/__root'
 import { Route as VideoResizeRouteImport } from './../routes/video-resize'
 import { Route as VideoCompressRouteImport } from './../routes/video-compress'
 import { Route as PdfToolkitRouteImport } from './../routes/pdf-toolkit'
+import { Route as ModelsRouteImport } from './../routes/models'
 import { Route as ImagePrivacyRouteImport } from './../routes/image-privacy'
 import { Route as ImageOptimizeRouteImport } from './../routes/image-optimize'
 import { Route as ImageAdjustRouteImport } from './../routes/image-adjust'
@@ -32,6 +33,11 @@ const VideoCompressRoute = VideoCompressRouteImport.update({
 const PdfToolkitRoute = PdfToolkitRouteImport.update({
   id: '/pdf-toolkit',
   path: '/pdf-toolkit',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ModelsRoute = ModelsRouteImport.update({
+  id: '/models',
+  path: '/models',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ImagePrivacyRoute = ImagePrivacyRouteImport.update({
@@ -72,6 +78,7 @@ export interface FileRoutesByFullPath {
   '/image-adjust': typeof ImageAdjustRoute
   '/image-optimize': typeof ImageOptimizeRoute
   '/image-privacy': typeof ImagePrivacyRoute
+  '/models': typeof ModelsRoute
   '/pdf-toolkit': typeof PdfToolkitRoute
   '/video-compress': typeof VideoCompressRoute
   '/video-resize': typeof VideoResizeRoute
@@ -83,6 +90,7 @@ export interface FileRoutesByTo {
   '/image-adjust': typeof ImageAdjustRoute
   '/image-optimize': typeof ImageOptimizeRoute
   '/image-privacy': typeof ImagePrivacyRoute
+  '/models': typeof ModelsRoute
   '/pdf-toolkit': typeof PdfToolkitRoute
   '/video-compress': typeof VideoCompressRoute
   '/video-resize': typeof VideoResizeRoute
@@ -95,6 +103,7 @@ export interface FileRoutesById {
   '/image-adjust': typeof ImageAdjustRoute
   '/image-optimize': typeof ImageOptimizeRoute
   '/image-privacy': typeof ImagePrivacyRoute
+  '/models': typeof ModelsRoute
   '/pdf-toolkit': typeof PdfToolkitRoute
   '/video-compress': typeof VideoCompressRoute
   '/video-resize': typeof VideoResizeRoute
@@ -108,6 +117,7 @@ export interface FileRouteTypes {
     | '/image-adjust'
     | '/image-optimize'
     | '/image-privacy'
+    | '/models'
     | '/pdf-toolkit'
     | '/video-compress'
     | '/video-resize'
@@ -119,6 +129,7 @@ export interface FileRouteTypes {
     | '/image-adjust'
     | '/image-optimize'
     | '/image-privacy'
+    | '/models'
     | '/pdf-toolkit'
     | '/video-compress'
     | '/video-resize'
@@ -130,6 +141,7 @@ export interface FileRouteTypes {
     | '/image-adjust'
     | '/image-optimize'
     | '/image-privacy'
+    | '/models'
     | '/pdf-toolkit'
     | '/video-compress'
     | '/video-resize'
@@ -142,6 +154,7 @@ export interface RootRouteChildren {
   ImageAdjustRoute: typeof ImageAdjustRoute
   ImageOptimizeRoute: typeof ImageOptimizeRoute
   ImagePrivacyRoute: typeof ImagePrivacyRoute
+  ModelsRoute: typeof ModelsRoute
   PdfToolkitRoute: typeof PdfToolkitRoute
   VideoCompressRoute: typeof VideoCompressRoute
   VideoResizeRoute: typeof VideoResizeRoute
@@ -168,6 +181,13 @@ declare module '@tanstack/react-router' {
       path: '/pdf-toolkit'
       fullPath: '/pdf-toolkit'
       preLoaderRoute: typeof PdfToolkitRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/models': {
+      id: '/models'
+      path: '/models'
+      fullPath: '/models'
+      preLoaderRoute: typeof ModelsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/image-privacy': {
@@ -222,6 +242,7 @@ const rootRouteChildren: RootRouteChildren = {
   ImageAdjustRoute: ImageAdjustRoute,
   ImageOptimizeRoute: ImageOptimizeRoute,
   ImagePrivacyRoute: ImagePrivacyRoute,
+  ModelsRoute: ModelsRoute,
   PdfToolkitRoute: PdfToolkitRoute,
   VideoCompressRoute: VideoCompressRoute,
   VideoResizeRoute: VideoResizeRoute,
