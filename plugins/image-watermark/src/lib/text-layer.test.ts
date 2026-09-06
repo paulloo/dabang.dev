@@ -1,5 +1,50 @@
 import { describe, expect, it } from "vitest";
-import { FONT_STACK, fontString, outlineColorFor, shadowFor, strokeWidthFor } from "./text-layer";
+import {
+  FONT_STACK,
+  drawTextMark,
+  fontString,
+  outlineColorFor,
+  shadowFor,
+  strokeWidthFor,
+} from "./text-layer";
+
+/** `drawTextMark` 会读写的那部分 canvas 上下文接口，用于构造测试替身。 */
+type StubTextContext = Pick<
+  OffscreenCanvasRenderingContext2D,
+  | "font"
+  | "textBaseline"
+  | "fillStyle"
+  | "strokeStyle"
+  | "lineWidth"
+  | "shadowColor"
+  | "shadowBlur"
+  | "shadowOffsetX"
+  | "shadowOffsetY"
+  | "fillText"
+  | "strokeText"
+>;
+
+/**
+ * `OffscreenCanvasRenderingContext2D` 的最小替身：只记录 `drawTextMark` 会
+ * 读写的那几个属性，`fillText`/`strokeText` 是空操作。真实的文字度量和渲染
+ * 在 happy-dom 下测不了，但「调用后 ctx 上留下了什么阴影状态」不涉及度量，
+ * 用这个替身可以放心断言。
+ */
+function createStubContext(): StubTextContext {
+  return {
+    font: "",
+    textBaseline: "alphabetic",
+    fillStyle: "#000000",
+    strokeStyle: "#000000",
+    lineWidth: 1,
+    shadowColor: "rgba(0, 0, 0, 0)",
+    shadowBlur: 0,
+    shadowOffsetX: 0,
+    shadowOffsetY: 0,
+    fillText: () => {},
+    strokeText: () => {},
+  };
+}
 
 describe("FONT_STACK", () => {
   it("以 sans-serif 收尾，保证任何系统都有回退", () => {
@@ -58,5 +103,21 @@ describe("outlineColorFor", () => {
 
   it("无法解析的颜色退回黑色描边", () => {
     expect(outlineColorFor("nope")).toBe("#000000");
+  });
+});
+
+describe("drawTextMark", () => {
+  it("阴影状态不会从一次 shadow 绘制泄漏到下一次绘制——ctx 会在 tile / worker 里被复用", () => {
+    const ctx = createStubContext();
+    const call = (outline: "none" | "shadow") =>
+      drawTextMark(ctx as unknown as OffscreenCanvasRenderingContext2D, "水印", 40, 400, "#ffffff", outline);
+
+    call("shadow");
+    expect(ctx.shadowBlur).toBeGreaterThan(0);
+
+    call("none");
+    expect(ctx.shadowBlur).toBe(0);
+    expect(ctx.shadowOffsetX).toBe(0);
+    expect(ctx.shadowOffsetY).toBe(0);
   });
 });

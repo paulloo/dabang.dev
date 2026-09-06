@@ -56,9 +56,15 @@ export function outlineColorFor(fillColor: string): string {
 /**
  * 在 canvas 上绘制一行水印文字。
  *
- * `OffscreenCanvas` 的文字度量无法在 happy-dom 下单测，因此本函数不测试——
- * 所有能抽成纯函数的决策（字体字符串、描边宽度、阴影参数、描边配色）都已经
- * 在上面测过，这里只是把它们原样应用到 `ctx` 上，保持函数本身足够薄。
+ * `OffscreenCanvas` 的文字度量无法在 happy-dom 下单测，因此本函数的文字渲染
+ * 效果不测试——所有能抽成纯函数的决策（字体字符串、描边宽度、阴影参数、描边
+ * 配色）都已经在上面测过，这里只是把它们原样应用到 `ctx` 上，保持函数本身
+ * 足够薄。但阴影状态的复位是可观察、需要测的行为，见 `text-layer.test.ts`。
+ *
+ * 每次调用先把阴影状态复位到 canvas 默认值，再按 `outline` 决定是否重新开启：
+ * `ctx` 在 tile 模式或 worker 里会被复用于连续多次绘制，若不复位，一次
+ * `"shadow"` 绘制留下的 `shadow*` 会原样带进下一次 `"stroke"` 或 `"none"`
+ * 绘制——描边被意外弄虚，或者一次跟文字无关的 `drawImage` 也被蒙上阴影。
  */
 export function drawTextMark(
   ctx: OffscreenCanvasRenderingContext2D,
@@ -68,6 +74,11 @@ export function drawTextMark(
   color: string,
   outline: Outline,
 ): void {
+  ctx.shadowColor = "rgba(0, 0, 0, 0)";
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetX = 0;
+  ctx.shadowOffsetY = 0;
+
   ctx.font = fontString(sizePx, weight);
   ctx.textBaseline = "top";
   ctx.fillStyle = color;
