@@ -37,6 +37,8 @@ export type UseBatchExportOptions = {
   run: RunFn;
   patchItem: (id: string, patch: Partial<WatermarkQueueItem>) => void;
   createObjectUrl: (blob: Blob) => string;
+  /** 撤销一个不再需要的 object URL——重新导出时用来放掉上一轮的结果。 */
+  revokeObjectUrl: (url: string | null | undefined) => void;
 };
 
 export type UseBatchExportResult = {
@@ -56,7 +58,15 @@ type RenderOutcome =
   | { status: "done"; result: WatermarkResult; succeeded: Succeeded }
   | { status: "error"; error: string };
 
-/** 单张图的渲染 + 命名 + 打包成 Blob，成功/失败都不抛出——调用方按返回值分支。 */
+/**
+ * 单张图的渲染 + 命名 + 打包成 Blob，成功/失败都不抛出——调用方按返回值分支。
+ *
+ * `item` 是这一轮开始前的队列快照，因此 `item.result` 是上一轮（如果有）留下的
+ * 结果。重新导出（调整参数后再点一次「批量导出」）是这个工具的常规操作,不是
+ * 边缘情况——每次都新建一个 object URL 却不撤销上一个,一轮撤销不掉就会在
+ * 会话里一直攒着。做法与 image-optimize 的 retry 路径一致：新 Blob 造出来、
+ * 确认这一项会成功之后,才撤销旧的——万一 render 半途抛错,旧的下载链接还能用。
+ */
 async function renderQueueItem(
   item: WatermarkQueueItem,
   clamped: WatermarkSettings,
@@ -64,6 +74,7 @@ async function renderQueueItem(
   usedNames: Set<string>,
   run: RunFn,
   createObjectUrl: (blob: Blob) => string,
+  revokeObjectUrl: (url: string | null | undefined) => void,
 ): Promise<RenderOutcome> {
   try {
     const format = resolveExportFormat(outputFormat, item.file.type);
@@ -77,10 +88,12 @@ async function renderQueueItem(
     usedNames.add(filename);
     const mime = IMAGE_FORMATS[format].mime;
     const blob = new Blob([rendered.bytes as BlobPart], { type: mime });
+    const url = createObjectUrl(blob);
+    if (item.result) revokeObjectUrl(item.result.url); // 重新导出：放掉上一轮的结果
     const result: WatermarkResult = {
       bytes: rendered.bytes,
       size: blob.size,
-      url: createObjectUrl(blob),
+      url,
       filename,
       format,
       clamped: rendered.clamped,
@@ -123,6 +136,7 @@ export function useBatchExport({
   run,
   patchItem,
   createObjectUrl,
+  revokeObjectUrl,
 }: UseBatchExportOptions): UseBatchExportResult {
   const [isExporting, setIsExporting] = useState(false);
   const [progress, setProgress] = useState<BatchExportProgress | null>(null);
@@ -153,6 +167,7 @@ export function useBatchExport({
         usedNames,
         run,
         createObjectUrl,
+        revokeObjectUrl,
       );
       if (outcome.status === "done") {
         succeeded.push(outcome.succeeded);
@@ -166,7 +181,16 @@ export function useBatchExport({
     setIsExporting(false);
     setProgress(null);
     downloadResults(succeeded, items.length, setError);
-  }, [items, settings, hasLogo, outputFormat, run, patchItem, createObjectUrl]);
+  }, [
+    items,
+    settings,
+    hasLogo,
+    outputFormat,
+    run,
+    patchItem,
+    createObjectUrl,
+    revokeObjectUrl,
+  ]);
 
   return { isExporting, progress, error, exportAll };
 }

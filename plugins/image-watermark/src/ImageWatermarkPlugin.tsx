@@ -112,6 +112,7 @@ export function ImageWatermarkPlugin() {
     run,
     patchItem,
     createObjectUrl: objectUrls.create,
+    revokeObjectUrl: objectUrls.revoke,
   });
 
   const selectedItem = items.find((item) => item.id === selectedId) ?? items[0] ?? null;
