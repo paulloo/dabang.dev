@@ -1,0 +1,30 @@
+/*
+ * Only what is specific to the mosaic tool. The shell, drop zone, buttons and
+ * tokens come from @repo/image-core/styles.css, scoped to .image-tool.
+ * This is a walking-skeleton layout only — the region/canvas UI lands in
+ * later tasks and will extend this sheet rather than replace it.
+ */
+@scope (.image-mosaic-tool) {
+  .mosaic-shell {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 32px 0 44px;
+  }
+
+  .mosaic-shell h1 {
+    margin: 0;
+    color: var(--ink);
+    font-family: Georgia, "Noto Serif SC", serif;
+    font-size: 32px;
+    font-weight: 500;
+  }
+
+  .mosaic-shell p {
+    margin: 0;
+    max-width: 560px;
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.7;
+  }
+}

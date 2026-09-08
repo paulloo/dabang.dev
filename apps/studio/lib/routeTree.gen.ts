@@ -16,6 +16,7 @@ import { Route as ModelsRouteImport } from './../routes/models'
 import { Route as ImageWatermarkRouteImport } from './../routes/image-watermark'
 import { Route as ImagePrivacyRouteImport } from './../routes/image-privacy'
 import { Route as ImageOptimizeRouteImport } from './../routes/image-optimize'
+import { Route as ImageMosaicRouteImport } from './../routes/image-mosaic'
 import { Route as ImageAdjustRouteImport } from './../routes/image-adjust'
 import { Route as BackgroundRemoverRouteImport } from './../routes/background-remover'
 import { Route as AiChatRouteImport } from './../routes/ai-chat'
@@ -56,6 +57,11 @@ const ImageOptimizeRoute = ImageOptimizeRouteImport.update({
   path: '/image-optimize',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ImageMosaicRoute = ImageMosaicRouteImport.update({
+  id: '/image-mosaic',
+  path: '/image-mosaic',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ImageAdjustRoute = ImageAdjustRouteImport.update({
   id: '/image-adjust',
   path: '/image-adjust',
@@ -82,6 +88,7 @@ export interface FileRoutesByFullPath {
   '/ai-chat': typeof AiChatRoute
   '/background-remover': typeof BackgroundRemoverRoute
   '/image-adjust': typeof ImageAdjustRoute
+  '/image-mosaic': typeof ImageMosaicRoute
   '/image-optimize': typeof ImageOptimizeRoute
   '/image-privacy': typeof ImagePrivacyRoute
   '/image-watermark': typeof ImageWatermarkRoute
@@ -95,6 +102,7 @@ export interface FileRoutesByTo {
   '/ai-chat': typeof AiChatRoute
   '/background-remover': typeof BackgroundRemoverRoute
   '/image-adjust': typeof ImageAdjustRoute
+  '/image-mosaic': typeof ImageMosaicRoute
   '/image-optimize': typeof ImageOptimizeRoute
   '/image-privacy': typeof ImagePrivacyRoute
   '/image-watermark': typeof ImageWatermarkRoute
@@ -109,6 +117,7 @@ export interface FileRoutesById {
   '/ai-chat': typeof AiChatRoute
   '/background-remover': typeof BackgroundRemoverRoute
   '/image-adjust': typeof ImageAdjustRoute
+  '/image-mosaic': typeof ImageMosaicRoute
   '/image-optimize': typeof ImageOptimizeRoute
   '/image-privacy': typeof ImagePrivacyRoute
   '/image-watermark': typeof ImageWatermarkRoute
@@ -124,6 +133,7 @@ export interface FileRouteTypes {
     | '/ai-chat'
     | '/background-remover'
     | '/image-adjust'
+    | '/image-mosaic'
     | '/image-optimize'
     | '/image-privacy'
     | '/image-watermark'
@@ -137,6 +147,7 @@ export interface FileRouteTypes {
     | '/ai-chat'
     | '/background-remover'
     | '/image-adjust'
+    | '/image-mosaic'
     | '/image-optimize'
     | '/image-privacy'
     | '/image-watermark'
@@ -150,6 +161,7 @@ export interface FileRouteTypes {
     | '/ai-chat'
     | '/background-remover'
     | '/image-adjust'
+    | '/image-mosaic'
     | '/image-optimize'
     | '/image-privacy'
     | '/image-watermark'
@@ -164,6 +176,7 @@ export interface RootRouteChildren {
   AiChatRoute: typeof AiChatRoute
   BackgroundRemoverRoute: typeof BackgroundRemoverRoute
   ImageAdjustRoute: typeof ImageAdjustRoute
+  ImageMosaicRoute: typeof ImageMosaicRoute
   ImageOptimizeRoute: typeof ImageOptimizeRoute
   ImagePrivacyRoute: typeof ImagePrivacyRoute
   ImageWatermarkRoute: typeof ImageWatermarkRoute
@@ -224,6 +237,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ImageOptimizeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/image-mosaic': {
+      id: '/image-mosaic'
+      path: '/image-mosaic'
+      fullPath: '/image-mosaic'
+      preLoaderRoute: typeof ImageMosaicRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/image-adjust': {
       id: '/image-adjust'
       path: '/image-adjust'
@@ -260,6 +280,7 @@ const rootRouteChildren: RootRouteChildren = {
   AiChatRoute: AiChatRoute,
   BackgroundRemoverRoute: BackgroundRemoverRoute,
   ImageAdjustRoute: ImageAdjustRoute,
+  ImageMosaicRoute: ImageMosaicRoute,
   ImageOptimizeRoute: ImageOptimizeRoute,
   ImagePrivacyRoute: ImagePrivacyRoute,
   ImageWatermarkRoute: ImageWatermarkRoute,

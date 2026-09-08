@@ -2,6 +2,7 @@ import { parsePluginManifest, type PluginManifest } from "@repo/plugin-sdk";
 import aiChatManifestRaw from "@repo/plugin-ai-chat/manifest.json";
 import backgroundRemoverManifestRaw from "@repo/plugin-background-remover/manifest.json";
 import imageAdjustManifestRaw from "@repo/plugin-image-adjust/manifest.json";
+import imageMosaicManifestRaw from "@repo/plugin-image-mosaic/manifest.json";
 import imageOptimizeManifestRaw from "@repo/plugin-image-optimize/manifest.json";
 import imagePrivacyManifestRaw from "@repo/plugin-image-privacy/manifest.json";
 import imageWatermarkManifestRaw from "@repo/plugin-image-watermark/manifest.json";
@@ -24,6 +25,7 @@ export function buildRegistry(rawManifests: unknown[]): PluginManifest[] {
 export const pluginRegistry: PluginManifest[] = buildRegistry([
   imageOptimizeManifestRaw,
   imagePrivacyManifestRaw,
+  imageMosaicManifestRaw,
   imageAdjustManifestRaw,
   imageWatermarkManifestRaw,
   backgroundRemoverManifestRaw,
@@ -36,6 +38,7 @@ export const pluginRegistry: PluginManifest[] = buildRegistry([
 export const pluginRoutes: Record<string, string> = {
   "dev.dabang.image.optimize": "/image-optimize",
   "dev.dabang.image.privacy": "/image-privacy",
+  "dev.dabang.image.mosaic": "/image-mosaic",
   "dev.dabang.image.adjust": "/image-adjust",
   "dev.dabang.image.watermark": "/image-watermark",
   "dev.dabang.image.background-remover": "/background-remover",

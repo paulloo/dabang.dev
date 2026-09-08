@@ -60,6 +60,30 @@ describe("image-watermark registration", () => {
   });
 });
 
+describe("image-mosaic registration", () => {
+  // Same split-assertion shape as the image-watermark suite above: each of
+  // registration / route mapping / network flag gets its own `it`, so a
+  // regression in one is never masked by the assertion above it failing
+  // first in a combined test.
+  it("注册了 image-mosaic manifest", () => {
+    const manifest = pluginRegistry.find(
+      (entry) => entry.id === "dev.dabang.image.mosaic",
+    );
+    expect(manifest).toBeDefined();
+  });
+
+  it("image-mosaic 路由可达", () => {
+    expect(pluginRoutes["dev.dabang.image.mosaic"]).toBe("/image-mosaic");
+  });
+
+  it("image-mosaic 声明为可选模型下载", () => {
+    const manifest = pluginRegistry.find(
+      (entry) => entry.id === "dev.dabang.image.mosaic",
+    );
+    expect(manifest?.network).toBe("optional-model-download");
+  });
+});
+
 describe("describeNetwork", () => {
   it("returns distinct copy for optional-model-download vs other states", () => {
     const descriptions = [

@@ -156,6 +156,7 @@
         "@repo/plugin-ai-chat": "workspace:*",
         "@repo/plugin-background-remover": "workspace:*",
         "@repo/plugin-image-adjust": "workspace:*",
+        "@repo/plugin-image-mosaic": "workspace:*",
         "@repo/plugin-image-optimize": "workspace:*",
         "@repo/plugin-image-privacy": "workspace:*",
         "@repo/plugin-image-watermark": "workspace:*",
@@ -401,6 +402,24 @@
     },
     "plugins/image-adjust": {
       "name": "@repo/plugin-image-adjust",
+      "version": "0.1.0",
+      "dependencies": {
+        "@repo/image-core": "workspace:*",
+        "@repo/plugin-sdk": "workspace:*",
+        "react": "^19.2.3",
+        "react-dom": "^19.2.3",
+      },
+      "devDependencies": {
+        "@repo/typescript-config": "workspace:*",
+        "@types/react": "^19.2.7",
+        "@types/react-dom": "^19.2.3",
+        "happy-dom": "^20.0.11",
+        "typescript": "~6.0.2",
+        "vitest": "~4.0.16",
+      },
+    },
+    "plugins/image-mosaic": {
+      "name": "@repo/plugin-image-mosaic",
       "version": "0.1.0",
       "dependencies": {
         "@repo/image-core": "workspace:*",
@@ -1130,6 +1149,8 @@
     "@repo/plugin-background-remover": ["@repo/plugin-background-remover@workspace:plugins/background-remover"],
 
     "@repo/plugin-image-adjust": ["@repo/plugin-image-adjust@workspace:plugins/image-adjust"],
+
+    "@repo/plugin-image-mosaic": ["@repo/plugin-image-mosaic@workspace:plugins/image-mosaic"],
 
     "@repo/plugin-image-optimize": ["@repo/plugin-image-optimize@workspace:plugins/image-optimize"],
 
