@@ -27,4 +27,94 @@
     font-size: 14px;
     line-height: 1.7;
   }
+
+  /* 区域交互画布：矩形是绝对定位的 DOM 元素,笔画是覆盖 canvas——
+     touch-action: none 是必须的,否则触屏拖拽会被页面滚动抢走。 */
+  .mosaic-canvas {
+    position: relative;
+    width: 100%;
+    max-width: 720px;
+    overflow: hidden;
+    background: #111;
+    border-radius: 8px;
+    touch-action: none;
+    user-select: none;
+  }
+
+  .mosaic-canvas-empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    aspect-ratio: 4 / 3;
+    color: var(--muted);
+    font-size: 14px;
+  }
+
+  .mosaic-canvas-base,
+  .mosaic-canvas-brush {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+
+  .mosaic-rect {
+    position: absolute;
+    box-sizing: border-box;
+    border: 1.5px solid rgba(255, 255, 255, 0.75);
+    background: rgba(37, 99, 235, 0.18);
+    touch-action: none;
+    cursor: move;
+  }
+
+  .mosaic-rect:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 1px;
+  }
+
+  .mosaic-rect.is-selected {
+    border-color: #2563eb;
+    background: rgba(37, 99, 235, 0.28);
+  }
+
+  .mosaic-create-preview {
+    position: absolute;
+    box-sizing: border-box;
+    border: 1.5px dashed rgba(255, 255, 255, 0.85);
+    background: rgba(255, 255, 255, 0.12);
+    pointer-events: none;
+  }
+
+  .mosaic-handle {
+    position: absolute;
+    width: 10px;
+    height: 10px;
+    margin: -5px;
+    border: 1px solid #2563eb;
+    background: #fff;
+    border-radius: 2px;
+    touch-action: none;
+  }
+
+  .mosaic-handle.is-n  { left: 50%; top: 0; cursor: n-resize; }
+  .mosaic-handle.is-ne { left: 100%; top: 0; cursor: ne-resize; }
+  .mosaic-handle.is-e  { left: 100%; top: 50%; cursor: e-resize; }
+  .mosaic-handle.is-se { left: 100%; top: 100%; cursor: se-resize; }
+  .mosaic-handle.is-s  { left: 50%; top: 100%; cursor: s-resize; }
+  .mosaic-handle.is-sw { left: 0; top: 100%; cursor: sw-resize; }
+  .mosaic-handle.is-w  { left: 0; top: 50%; cursor: w-resize; }
+  .mosaic-handle.is-nw { left: 0; top: 0; cursor: nw-resize; }
+
+  .mosaic-brush-hint {
+    position: absolute;
+    left: 8px;
+    bottom: 8px;
+    padding: 2px 8px;
+    color: #fff;
+    background: rgba(0, 0, 0, 0.55);
+    border-radius: 4px;
+    font-size: 12px;
+    pointer-events: none;
+  }
 }
