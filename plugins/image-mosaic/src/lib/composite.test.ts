@@ -39,6 +39,37 @@ describe("cropPixels", () => {
     expect(crop.height).toBe(5);
     expect(pixelAt(crop, 0, 0)).toEqual([10, 20, 30, 255]);
   });
+
+  it("非零起点、非零角上的偏移与步幅都要对——单色源图测不出行列错位", () => {
+    // 6×5 的标记图：像素 (x,y) 的值固定为 [x, y, x*10+y, 255]，逐像素互不相同。
+    // 上面那条用统一颜色填满整图的旧测试，无论 cropPixels 是否把 x/y 弄反、
+    // 或把步幅错用成 bbox.width，读到的都还是同一个颜色——测不出任何错位。
+    // 这里的取值只是「给每个像素造一个独一无二的标记」，和 cropPixels 内部的
+    // 下标/步幅算法无关，所以期望值可以直接手算，不会跟被测代码算重了。
+    const width = 6;
+    const height = 5;
+    const data = new Uint8ClampedArray(width * height * 4);
+    for (let y = 0; y < height; y += 1) {
+      for (let x = 0; x < width; x += 1) {
+        const index = (y * width + x) * 4;
+        data[index] = x;
+        data[index + 1] = y;
+        data[index + 2] = x * 10 + y;
+        data[index + 3] = 255;
+      }
+    }
+    const source: Pixels = { data: data as Uint8ClampedArray<ArrayBuffer>, width, height };
+
+    // bbox.x !== bbox.y（2 与 1），x/y 互换的 bug 会现形；
+    // bbox.width(3) !== source.width(6)，步幅用错也会现形。
+    const crop = cropPixels(source, { x: 2, y: 1, width: 3, height: 3 });
+
+    // 角 (0,0) 对应源图 (2,1)：手算 [2, 1, 2*10+1, 255] = [2, 1, 21, 255]。
+    expect(pixelAt(crop, 0, 0)).toEqual([2, 1, 21, 255]);
+    // 角 (2,2)（非原点角）对应源图 (2+2, 1+2) = (4,3)：
+    // 手算 [4, 3, 4*10+3, 255] = [4, 3, 43, 255]。
+    expect(pixelAt(crop, 2, 2)).toEqual([4, 3, 43, 255]);
+  });
 });
 
 describe("applyRegions", () => {
