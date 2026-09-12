@@ -1,26 +1,388 @@
 /**
- * @file 插件外壳：目前只是一个可渲染的占位骨架，负责接线路由与放置一个空的
- * 拖入区。区域模型、像素合成、交互画布与人脸检测都在后续任务里补上——这里
- * 不做任何裁剪/打码逻辑。
+ * @file 插件外壳：文件加载、区域状态、去抖预览、按住对比原图、导出，全部在这里接线。
+ *
+ * 不做几何或像素运算——那些都在 Task 16-22 的 `lib/*`、`worker.ts`、`RegionCanvas.tsx`
+ * 里，这里只负责把用户输入变成对的 worker 请求，把 worker 的结果变成对的界面状态。
+ *
+ * 笔刷工具的 UI（工具切换里的「笔刷」选项、粗细滑杆）与撤销栈刻意留到下一个任务：
+ * `RegionCanvas` 已经实现了完整的笔刷手势状态机（Task 22），但把它接进这个外壳、
+ * 加上历史栈，是下一批用户可见的交付物，不属于本次「组装与导出」。
  */
-import { ImageDropZone } from "@repo/image-core";
+import { useEffect, useRef, useState } from "react";
+import {
+  IMAGE_FORMATS,
+  ImageDropZone,
+  createFileValidator,
+  downloadBlob,
+  formatBytes,
+  WEB_RASTER,
+  type ImageFormat,
+} from "@repo/image-core";
+import { usePluginWorker } from "@repo/plugin-sdk";
+import { RegionCanvas, type MosaicTool } from "./RegionCanvas";
+import { RegionList } from "./RegionList";
+import { buildMosaicOutputName } from "./lib/export-settings";
+import {
+  addRegion,
+  createRegion,
+  removeRegion,
+  updateRegion,
+  type Region,
+  type Shape,
+} from "./lib/regions";
+import { PREVIEW_MAX_SIDE } from "./protocol";
+import type {
+  ExportPayload,
+  ExportResult,
+  LoadPayload,
+  LoadResult,
+  PreviewPayload,
+  PreviewResult,
+} from "./protocol";
 
-const ACCEPT = "image/jpeg,image/png,image/webp";
+const ACCEPT = "image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp";
+const PREVIEW_DEBOUNCE_MS = 80;
+// 笔刷工具还没有 UI 入口（见上方文件说明），但 RegionCanvas 的 props 要求给一个
+// 半径值。真正可调的滑杆随笔刷 UI 一起在下一个任务加入。
+const PLACEHOLDER_BRUSH_RADIUS = 24;
+const DEFAULT_EXPORT_FORMAT: ImageFormat = "png";
+const DEFAULT_EXPORT_QUALITY = 0.9;
+
+const validateFile = createFileValidator(WEB_RASTER);
+
+type Loaded = {
+  file: File;
+  sourceWidth: number;
+  sourceHeight: number;
+  clamped: boolean;
+  /** 未经处理的代理图，供「按住对比原图」与首帧展示复用。 */
+  original: ImageData;
+};
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : "处理失败，请重试。";
+}
+
+/** 包一层 ImageData，不复制字节——这块内存是从 worker transfer 过来的，只有这一个持有者。 */
+function toImageData(bytes: Uint8Array, width: number, height: number): ImageData {
+  return new ImageData(
+    new Uint8ClampedArray(bytes.buffer as ArrayBuffer, bytes.byteOffset, bytes.length),
+    width,
+    height,
+  );
+}
 
 export function ImageMosaicPlugin() {
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [regions, setRegions] = useState<Region[]>([]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [tool, setTool] = useState<MosaicTool>("rect");
+  const [compareOriginal, setCompareOriginal] = useState(false);
+  const [previewBitmap, setPreviewBitmap] = useState<ImageData | null>(null);
+  const [previewError, setPreviewError] = useState<string | null>(null);
+  const [format, setFormat] = useState<ImageFormat>(DEFAULT_EXPORT_FORMAT);
+  const [quality, setQuality] = useState(DEFAULT_EXPORT_QUALITY);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // usePluginWorker 无法取消一次已发出的请求；单调递增的序号让过时的预览结果
+  // 到达时能识别出自己已经作废，而不是覆盖当前更新的画面。
+  const previewSeqRef = useRef(0);
+
+  const { run } = usePluginWorker(
+    () => new Worker(new URL("./worker.ts", import.meta.url), { type: "module" }),
+  );
+
+  useEffect(() => {
+    return () => {
+      void run("release", {}).catch(() => {
+        /* 卸载时释放失败无从补救，也不影响用户——吞掉即可。 */
+      });
+    };
+  }, [run]);
+
+  // 预览：区域或图片变化后去抖 80ms 再发一次 preview，与 image-adjust 的节奏一致。
+  // 没有任何区域时直接展示原图，跳过 worker 往返——这既是优化，也让「刚加载完、
+  // 还没画任何区域」时预览能立刻出现，而不用等一次空操作的 preview 请求。
+  useEffect(() => {
+    if (!loaded) {
+      setPreviewBitmap(null);
+      return;
+    }
+
+    const seq = (previewSeqRef.current += 1);
+
+    if (regions.length === 0) {
+      setPreviewBitmap(loaded.original);
+      setPreviewError(null);
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      run<PreviewPayload, PreviewResult>("preview", { regions })
+        .then((result) => {
+          if (seq !== previewSeqRef.current) return; // 已经被后来的变更取代
+          setPreviewBitmap(toImageData(result.bytes, result.width, result.height));
+          setPreviewError(null);
+        })
+        .catch((caught: unknown) => {
+          if (seq !== previewSeqRef.current) return;
+          setPreviewError(errorMessage(caught));
+        });
+    }, PREVIEW_DEBOUNCE_MS);
+
+    return () => clearTimeout(timer);
+  }, [loaded, regions, run]);
+
+  async function addFiles(files: FileList | File[] | undefined) {
+    const file = (files ? Array.from(files) : [])[0];
+    if (!file) return;
+
+    const rejection = validateFile(file);
+    if (rejection) {
+      setError(`${file.name}：${rejection}`);
+      return;
+    }
+
+    setError(null);
+    setBusy(true);
+    try {
+      const result = await run<LoadPayload, LoadResult>("load", {
+        file,
+        maxSide: PREVIEW_MAX_SIDE,
+      });
+      const original = toImageData(result.bytes, result.width, result.height);
+      previewSeqRef.current += 1;
+      setLoaded({
+        file,
+        sourceWidth: result.sourceWidth,
+        sourceHeight: result.sourceHeight,
+        clamped: result.clamped,
+        original,
+      });
+      setRegions([]);
+      setSelectedId(null);
+      setPreviewBitmap(original);
+    } catch (caught) {
+      setError(errorMessage(caught));
+      setLoaded(null);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function reset() {
+    previewSeqRef.current += 1;
+    setLoaded(null);
+    setRegions([]);
+    setSelectedId(null);
+    setPreviewBitmap(null);
+    setError(null);
+    void run("release", {}).catch(() => {
+      /* 释放缓存失败不影响后续换图重新 load */
+    });
+  }
+
+  function handleCreate(shape: Shape) {
+    const region = createRegion(shape);
+    setRegions((prev) => addRegion(prev, region));
+    setSelectedId(region.id);
+    // 画完立刻能拖动/缩放它，而不必再多点一次「选择」工具。
+    setTool("select");
+  }
+
+  function handleChangeShape(id: string, shape: Shape) {
+    setRegions((prev) => updateRegion(prev, id, { shape }));
+  }
+
+  function handleUpdateRegion(id: string, patch: Partial<Omit<Region, "id">>) {
+    setRegions((prev) => updateRegion(prev, id, patch));
+  }
+
+  function handleDeleteRegion(id: string) {
+    setRegions((prev) => removeRegion(prev, id));
+    setSelectedId((prev) => (prev === id ? null : prev));
+  }
+
+  async function handleExport() {
+    if (!loaded) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await run<ExportPayload, ExportResult>("export", {
+        regions,
+        format,
+        quality,
+      });
+      const blob = new Blob([result.bytes as BlobPart], { type: IMAGE_FORMATS[format].mime });
+      downloadBlob(blob, buildMosaicOutputName(loaded.file.name, format));
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const source = loaded ? { width: loaded.original.width, height: loaded.original.height } : null;
+
   return (
     <div className="app-shell tool-page image-tool image-mosaic-tool">
-      <main className="mosaic-shell">
-        <h1>图片打码</h1>
-        <p>框选或涂抹要遮住的区域，处理全程在本机完成，图片不会上传。</p>
-        <ImageDropZone
-          itemCount={0}
-          accept={ACCEPT}
-          hint="支持 JPG / PNG / WebP，单张图片"
-          title="拖入一张图片"
-          multiple={false}
-          onFiles={() => {}}
-        />
+      <main id="top">
+        <section className="hero">
+          <div className="hero-copy-group">
+            <p className="eyebrow">LOCAL-FIRST IMAGE TOOL</p>
+            <h1>图片打码</h1>
+            <p className="hero-copy">
+              框选或涂抹要遮住的区域，马赛克、模糊或纯色遮盖任选，处理全程在本机完成，
+              图片不会上传。
+            </p>
+          </div>
+        </section>
+
+        <section className="workspace" aria-label="打码工作区">
+          <div className="workspace-main">
+            {loaded ? (
+              <RegionCanvas
+                previewBitmap={previewBitmap}
+                source={source}
+                regions={regions}
+                selectedId={selectedId}
+                tool={tool}
+                brushRadius={PLACEHOLDER_BRUSH_RADIUS}
+                compareOriginal={compareOriginal}
+                originalBitmap={loaded.original}
+                onSelect={setSelectedId}
+                onCreate={handleCreate}
+                onChangeShape={handleChangeShape}
+                onDelete={handleDeleteRegion}
+              />
+            ) : (
+              <ImageDropZone
+                itemCount={0}
+                accept={ACCEPT}
+                multiple={false}
+                title="拖入一张图片"
+                hint="支持 JPG / PNG / WebP，单张最大 100 MB"
+                onFiles={(files) => void addFiles(files)}
+              />
+            )}
+
+            {error && (
+              <div className="error-message" role="alert">
+                {error}
+              </div>
+            )}
+            {previewError && (
+              <div className="error-message" role="alert">
+                {previewError}
+              </div>
+            )}
+
+            {loaded && (
+              <div className="stage-bar">
+                <div className="stage-meta">
+                  <strong title={loaded.file.name}>{loaded.file.name}</strong>
+                  <span>
+                    {loaded.sourceWidth} × {loaded.sourceHeight} · {formatBytes(loaded.file.size)}
+                    {loaded.clamped && " · 超出像素上限，导出将等比缩小"}
+                  </span>
+                </div>
+                <div className="stage-actions">
+                  <button
+                    type="button"
+                    className="ghost-button"
+                    onPointerDown={() => setCompareOriginal(true)}
+                    onPointerUp={() => setCompareOriginal(false)}
+                    onPointerLeave={() => setCompareOriginal(false)}
+                    disabled={regions.length === 0}
+                  >
+                    按住对比原图
+                  </button>
+                  <button type="button" className="ghost-button" onClick={reset}>
+                    换一张
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <aside className="mosaic-controls-aside" aria-label="打码参数">
+            <div className="mode-switch" role="group" aria-label="工具">
+              <button
+                type="button"
+                className={tool === "select" ? "is-active" : ""}
+                onClick={() => setTool("select")}
+              >
+                选择
+              </button>
+              <button
+                type="button"
+                className={tool === "rect" ? "is-active" : ""}
+                onClick={() => setTool("rect")}
+              >
+                矩形
+              </button>
+            </div>
+
+            <RegionList
+              regions={regions}
+              selectedId={selectedId}
+              onSelect={setSelectedId}
+              onUpdate={handleUpdateRegion}
+              onDelete={handleDeleteRegion}
+            />
+
+            <div className="field">
+              <label htmlFor="mosaic-format">导出格式</label>
+              <select
+                id="mosaic-format"
+                value={format}
+                onChange={(event) => setFormat(event.target.value as ImageFormat)}
+              >
+                {(Object.keys(IMAGE_FORMATS) as ImageFormat[]).map((key) => (
+                  <option key={key} value={key}>
+                    {IMAGE_FORMATS[key].label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {IMAGE_FORMATS[format].supportsQuality && (
+              <div className="field">
+                <label>
+                  <span>质量</span>
+                  <b>{quality}</b>
+                </label>
+                <input
+                  type="range"
+                  min={0.1}
+                  max={1}
+                  step={0.05}
+                  value={quality}
+                  onChange={(event) => setQuality(Number(event.target.value))}
+                />
+              </div>
+            )}
+
+            <button
+              type="button"
+              className="download-all"
+              onClick={() => void handleExport()}
+              disabled={!loaded || busy}
+            >
+              {busy ? "处理中…" : "导出图片"}
+            </button>
+
+            <p className="mosaic-note">
+              只有<b>纯色块</b>是不可逆的。马赛克与模糊仍保留残余信息，对小字号文字尤其
+              可能被复原——遮盖敏感信息请用纯色块。
+            </p>
+            <p className="mosaic-note">
+              导出会顺带清除原图的 EXIF 等元数据。若只想清理元数据而不改动画面，请用
+              <a href="/image-privacy">图片隐私清理</a>。
+            </p>
+          </aside>
+        </section>
       </main>
     </div>
   );
