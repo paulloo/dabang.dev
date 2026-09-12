@@ -3,27 +3,92 @@
 // 显式逐文件覆盖：仓库根的 vitest.workspace.ts 不能可靠地把每个 project 自己的
 // environment 传下来（与 RegionCanvas.test.tsx / RegionList.test.tsx 同样的理由）。
 //
-// 这里只测「不挂真实 canvas / worker 也能验证」的那部分表层：两条必须出现的安全
-// 提示文案、以及未加载图片时工具切换按钮的激活态。加载图片、预览、导出都要经过
-// `usePluginWorker`，而 happy-dom 没有 `Worker` 全局——真实交互链路留给手动走查
-// （task-23-report.md 里的浏览器验证）。这不是在假装测了 worker：下面从不断言
-// 任何 postMessage 调用或 worker 收到的载荷，Worker 桩只是为了让「卸载时释放」
-// 的 effect 不在 happy-dom 里因 `Worker is not defined` 而抛错。
+// 大部分用例测的是「不挂真实 canvas / worker 也能验证」的表层：两条必须出现的
+// 安全提示文案、未加载图片时工具切换按钮的激活态。真实的预览/导出像素链路留给
+// 手动走查（task-23-report.md 里的浏览器验证），happy-dom 没有 `Worker` 全局，
+// 也没有真实的图片解码能力，测不出那部分。
+//
+// 「创建区域后」这组用例是例外：它验证的是 handleCreate 这个纯粹的状态转移
+// （工具是否保持在 rect、新区域是否被选中），这段逻辑完全在 React 状态里，不碰
+// 像素，但要触发它必须先让 `loaded` 变真、挂出一个真实的 RegionCanvas。为此这里
+// 用一个真的会收发消息的 FakeWorker，回声固定的 4x4 空白位图去满足 load 的往返。
+// 这依然不是在测 worker——下面从不断言 postMessage 收到了什么或被调用几次，
+// FakeWorker 只是把组件推进到「已加载」状态的必要脚手架。
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { ImageMosaicPlugin } from "./ImageMosaicPlugin";
 
-/** 什么都不做的最小桩：只需要 `new Worker(...)` 不抛错，不需要真的收发消息。 */
-class NoopWorker {
-  addEventListener(): void {}
-  removeEventListener(): void {}
-  postMessage(): void {}
+type FakeMessage = { data: { requestId: string; status: "done"; result: unknown } };
+
+/**
+ * 一个真正能收发消息的最小桩：`load`/`preview`/`export` 一律回声一张 4x4 的
+ * 空白位图，`release` 回声 null。不做任何真实解码/像素运算，也不校验收到的
+ * payload——只是把 usePluginWorker 的往返跑通。
+ */
+class FakeWorker {
+  private listeners = new Map<string, Set<(event: FakeMessage) => void>>();
+
+  addEventListener(type: string, fn: (event: FakeMessage) => void): void {
+    if (!this.listeners.has(type)) this.listeners.set(type, new Set());
+    this.listeners.get(type)?.add(fn);
+  }
+
+  removeEventListener(type: string, fn: (event: FakeMessage) => void): void {
+    this.listeners.get(type)?.delete(fn);
+  }
+
+  postMessage(request: { requestId: string; type: string }): void {
+    queueMicrotask(() => {
+      const message: FakeMessage = { data: buildFakeResponse(request) };
+      for (const fn of this.listeners.get("message") ?? []) fn(message);
+    });
+  }
+
   terminate(): void {}
 }
 
+function buildFakeResponse(request: {
+  requestId: string;
+  type: string;
+}): FakeMessage["data"] {
+  const bytes = new Uint8Array(4 * 4 * 4);
+  const { requestId, type } = request;
+  if (type === "load") {
+    return {
+      requestId,
+      status: "done",
+      result: { bytes, width: 4, height: 4, sourceWidth: 4, sourceHeight: 4, ratio: 1, clamped: false },
+    };
+  }
+  if (type === "preview") {
+    return { requestId, status: "done", result: { bytes, width: 4, height: 4 } };
+  }
+  if (type === "export") {
+    return { requestId, status: "done", result: { bytes, width: 4, height: 4, clamped: false } };
+  }
+  return { requestId, status: "done", result: null }; // release
+}
+
+/**
+ * happy-dom has no global `ImageData` — `toImageData()` in the plugin calls
+ * `new ImageData(...)` to wrap worker bytes, which throws `ImageData is not
+ * defined` without this. Minimal polyfill, not a mock of application logic.
+ */
+class FakeImageData {
+  data: Uint8ClampedArray;
+  width: number;
+  height: number;
+  constructor(data: Uint8ClampedArray, width: number, height?: number) {
+    this.data = data;
+    this.width = width;
+    this.height = height ?? data.length / (4 * width);
+  }
+}
+
 beforeAll(() => {
-  (globalThis as { Worker?: unknown }).Worker = NoopWorker;
+  (globalThis as { Worker?: unknown }).Worker = FakeWorker;
+  (globalThis as { ImageData?: unknown }).ImageData = FakeImageData;
 });
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -113,5 +178,99 @@ describe("ImageMosaicPlugin: 未加载图片时的初始状态", () => {
     );
     expect(exportButton).toBeInstanceOf(HTMLButtonElement);
     expect((exportButton as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
+describe("ImageMosaicPlugin: 创建区域后的工具与选中状态", () => {
+  // happy-dom 没实现指针捕获，也没有真实布局；组件在 pointerdown 里调
+  // setPointerCapture，画布尺寸换算靠 getBoundingClientRect——两者都要桩掉，
+  // 与 RegionCanvas.test.tsx 同样的理由。
+  beforeEach(() => {
+    Element.prototype.setPointerCapture = vi.fn();
+    Element.prototype.releasePointerCapture = vi.fn();
+  });
+
+  function selectFile(panel: HTMLElement, file: File): void {
+    const input = panel.querySelector<HTMLInputElement>('input[type="file"]');
+    if (!input) throw new Error("未找到文件选择输入框");
+    Object.defineProperty(input, "files", { value: [file], configurable: true });
+    act(() => void input.dispatchEvent(new Event("change", { bubbles: true })));
+  }
+
+  async function mountLoaded(): Promise<HTMLElement> {
+    const panel = mount();
+    const file = new File([new Uint8Array(10)], "test.png", { type: "image/png" });
+    selectFile(panel, file);
+    // 让 FakeWorker 的 queueMicrotask 回复、usePluginWorker 的 promise 解决、
+    // addFiles 里的 setLoaded 都跑完——一次 setTimeout(0) 足够排在所有微任务后面。
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    return panel;
+  }
+
+  function stubCanvasBounds(canvas: Element): void {
+    Object.defineProperty(canvas, "getBoundingClientRect", {
+      value: () => ({
+        x: 0, y: 0, left: 0, top: 0, right: 400, bottom: 400,
+        width: 400, height: 400, toJSON: () => ({}),
+      }),
+      configurable: true,
+    });
+  }
+
+  function pointer(target: Element, type: string, clientX: number, clientY: number): void {
+    const event = new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1 });
+    Object.defineProperties(event, {
+      clientX: { value: clientX },
+      clientY: { value: clientY },
+    });
+    act(() => void target.dispatchEvent(event));
+  }
+
+  function drag(target: Element, from: [number, number], to: [number, number]): void {
+    pointer(target, "pointerdown", from[0], from[1]);
+    pointer(target, "pointermove", to[0], to[1]);
+    pointer(target, "pointerup", to[0], to[1]);
+  }
+
+  function activeToolLabel(panel: HTMLElement): string | undefined {
+    return Array.from(panel.querySelectorAll<HTMLButtonElement>(".mode-switch button")).find(
+      (btn) => btn.className.includes("is-active"),
+    )?.textContent;
+  }
+
+  it("画完一个矩形后仍停留在矩形工具，新区域被自动选中", async () => {
+    const panel = await mountLoaded();
+    const canvas = panel.querySelector(".mosaic-canvas");
+    if (!(canvas instanceof HTMLElement)) throw new Error("画布未挂载");
+    stubCanvasBounds(canvas);
+
+    drag(canvas, [50, 50], [150, 150]);
+
+    // 主要场景是一张照片里遮住好几张脸：画完一个之后工具必须还是矩形，
+    // 不能被悄悄切回选择——否则每画一个都要多点一次工具栏。
+    expect(activeToolLabel(panel)).toBe("矩形");
+
+    const rows = panel.querySelectorAll(".mosaic-region-row");
+    expect(rows).toHaveLength(1);
+    expect(rows[0].className).toContain("is-selected");
+  });
+
+  it("可以连续画两个矩形而不用碰工具栏，新画的那个被选中", async () => {
+    const panel = await mountLoaded();
+    const canvas = panel.querySelector(".mosaic-canvas");
+    if (!(canvas instanceof HTMLElement)) throw new Error("画布未挂载");
+    stubCanvasBounds(canvas);
+
+    drag(canvas, [50, 50], [100, 100]);
+    drag(canvas, [200, 200], [260, 260]);
+
+    expect(activeToolLabel(panel)).toBe("矩形");
+
+    const rows = panel.querySelectorAll(".mosaic-region-row");
+    expect(rows).toHaveLength(2);
+    expect(rows[0].className).not.toContain("is-selected");
+    expect(rows[1].className).toContain("is-selected");
   });
 });

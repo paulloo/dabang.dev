@@ -187,8 +187,15 @@ export function ImageMosaicPlugin() {
     const region = createRegion(shape);
     setRegions((prev) => addRegion(prev, region));
     setSelectedId(region.id);
-    // 画完立刻能拖动/缩放它，而不必再多点一次「选择」工具。
-    setTool("select");
+    // 工具刻意保持在 rect：主要场景是一张照片里遮住好几张脸，每画完一个都要
+    // 切回「选择」再切回「矩形」才能画下一个，会打断连续框选的节奏。新区域
+    // 立刻被选中，缩放（拖手柄）与删除因此不用先手动选中它——这两者与 tool
+    // 无关，RegionCanvas 的手柄/列表事件都不看 tool 状态。
+    //
+    // 拖动移动是例外：RegionCanvas 里 tool === "rect" 时任何画布拖拽都会创建
+    // 新矩形（这是它跟"点已选中区域来移动"分支互斥的方式），所以刚画完的区域
+    // 想靠拖动它本体来移动，仍需先切到「选择」工具——这不是这次改动引入的
+    // 限制，是 RegionCanvas 手势状态机本身的设计（见其 beginGesture）。
   }
 
   function handleChangeShape(id: string, shape: Shape) {
