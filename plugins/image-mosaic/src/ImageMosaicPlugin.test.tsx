@@ -273,4 +273,57 @@ describe("ImageMosaicPlugin: 创建区域后的工具与选中状态", () => {
     expect(rows[0].className).not.toContain("is-selected");
     expect(rows[1].className).toContain("is-selected");
   });
+
+  function selectToolButton(panel: HTMLElement): HTMLButtonElement {
+    const button = Array.from(panel.querySelectorAll<HTMLButtonElement>(".mode-switch button")).find(
+      (btn) => btn.textContent === "选择",
+    );
+    if (!button) throw new Error("未找到选择工具按钮");
+    return button;
+  }
+
+  function findButton(panel: HTMLElement, label: string): HTMLButtonElement {
+    const button = Array.from(panel.querySelectorAll("button")).find(
+      (btn) => btn.textContent === label,
+    );
+    if (!(button instanceof HTMLButtonElement)) throw new Error(`未找到「${label}」按钮`);
+    return button;
+  }
+
+  function rectLeftPercent(panel: HTMLElement): number {
+    const rect = panel.querySelector<HTMLElement>(".mosaic-rect");
+    if (!rect) throw new Error("矩形未渲染");
+    return Number.parseFloat(rect.style.left);
+  }
+
+  it("一次连续拖拽产生若干次 onChangeShape 之后，一次撤销回到拖拽前的位置——而不是拖拽中间的某一帧", async () => {
+    const panel = await mountLoaded();
+    const canvas = panel.querySelector(".mosaic-canvas");
+    if (!(canvas instanceof HTMLElement)) throw new Error("画布未挂载");
+    stubCanvasBounds(canvas);
+
+    // 先画一个矩形（这是它自己的一步历史），再切到「选择」工具才能拖动它本体。
+    drag(canvas, [50, 50], [150, 150]);
+    act(() => selectToolButton(panel).click());
+
+    const beforeDragLeft = rectLeftPercent(panel);
+
+    // 一次连续手势里产生好几次 pointermove（也就是好几次 onChangeShape）。
+    pointer(canvas, "pointerdown", 100, 100);
+    pointer(canvas, "pointermove", 110, 100);
+    pointer(canvas, "pointermove", 130, 100);
+    pointer(canvas, "pointermove", 160, 100);
+    pointer(canvas, "pointerup", 160, 100);
+
+    const afterDragLeft = rectLeftPercent(panel);
+    expect(afterDragLeft).not.toBeCloseTo(beforeDragLeft, 5);
+
+    act(() => findButton(panel, "撤销").click());
+
+    // 必须回到拖拽开始前的位置，而不是三次 pointermove 里任何一次的中间帧。
+    expect(rectLeftPercent(panel)).toBeCloseTo(beforeDragLeft, 5);
+
+    // 拖拽只应记为一步：这一次撤销之后，「创建区域」那一步仍然可撤销。
+    expect(findButton(panel, "撤销").disabled).toBe(false);
+  });
 });

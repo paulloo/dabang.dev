@@ -1,14 +1,14 @@
 /**
- * @file 插件外壳：文件加载、区域状态、去抖预览、按住对比原图、导出，全部在这里接线。
+ * @file 插件外壳：文件加载、区域状态、撤销栈、去抖预览、按住对比原图、导出，全部在这里接线。
  *
  * 不做几何或像素运算——那些都在 Task 16-22 的 `lib/*`、`worker.ts`、`RegionCanvas.tsx`
  * 里，这里只负责把用户输入变成对的 worker 请求，把 worker 的结果变成对的界面状态。
  *
- * 笔刷工具的 UI（工具切换里的「笔刷」选项、粗细滑杆）与撤销栈刻意留到下一个任务：
- * `RegionCanvas` 已经实现了完整的笔刷手势状态机（Task 22），但把它接进这个外壳、
- * 加上历史栈，是下一批用户可见的交付物，不属于本次「组装与导出」。
+ * 笔刷工具的 UI（工具切换里的「笔刷」选项、粗细滑杆）刻意留到下一个任务：
+ * `RegionCanvas` 已经实现了完整的笔刷手势状态机（Task 22），但把它接进这个外壳的
+ * 工具栏，是下一批用户可见的交付物，不属于本次「撤销栈」。
  */
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   IMAGE_FORMATS,
   ImageDropZone,
@@ -22,6 +22,15 @@ import { usePluginWorker } from "@repo/plugin-sdk";
 import { RegionCanvas, type MosaicTool } from "./RegionCanvas";
 import { RegionList } from "./RegionList";
 import { buildMosaicOutputName } from "./lib/export-settings";
+import {
+  canRedo,
+  canUndo,
+  initHistory,
+  pushHistory,
+  redo,
+  undo,
+  type History,
+} from "./lib/history";
 import {
   addRegion,
   createRegion,
@@ -74,7 +83,8 @@ function toImageData(bytes: Uint8Array, width: number, height: number): ImageDat
 
 export function ImageMosaicPlugin() {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
-  const [regions, setRegions] = useState<Region[]>([]);
+  const [history, setHistory] = useState<History<readonly Region[]>>(() => initHistory([]));
+  const regions = history.present;
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [tool, setTool] = useState<MosaicTool>("rect");
   const [compareOriginal, setCompareOriginal] = useState(false);
@@ -88,6 +98,19 @@ export function ImageMosaicPlugin() {
   // usePluginWorker 无法取消一次已发出的请求；单调递增的序号让过时的预览结果
   // 到达时能识别出自己已经作废，而不是覆盖当前更新的画面。
   const previewSeqRef = useRef(0);
+
+  // 拖拽（移动/缩放）合并成一步撤销：手势进行中只替换 present，不 push；
+  // draggingRef 标记「当前是否在一次手势中」，dragBaselineRef 存手势开始前
+  // 的完整 history，供手势结束时一次性 pushHistory(baseline, 最终 present)。
+  const draggingRef = useRef(false);
+  const dragBaselineRef = useRef<History<readonly Region[]> | null>(null);
+  // historyRef 镜像每次渲染时的最新 history，供事件处理函数在手势开始那一刻
+  // 同步读取——不能直接闭包 `history`（handleChangeShape 用 useCallback([])
+  // 固定引用，会拿到过期值），也不能在 setHistory 的更新函数里做这件事
+  // （React 的更新函数必须是纯函数，在 StrictMode 下会被调用两次，副作用
+  // 不安全）。
+  const historyRef = useRef(history);
+  historyRef.current = history;
 
   const { run } = usePluginWorker(
     () => new Worker(new URL("./worker.ts", import.meta.url), { type: "module" }),
@@ -134,6 +157,22 @@ export function ImageMosaicPlugin() {
     return () => clearTimeout(timer);
   }, [loaded, regions, run]);
 
+  // Ctrl+Z / Ctrl+Shift+Z（macOS 上是 Meta）撤销/重做快捷键。跳过原生表单
+  // 控件上的按键——颜色选择器、强度滑杆等自己的编辑历史不该被这里劫持。
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key.toLowerCase() !== "z" || !(event.ctrlKey || event.metaKey)) return;
+      const target = event.target;
+      if (target instanceof HTMLElement && ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)) {
+        return;
+      }
+      event.preventDefault();
+      setHistory((current) => (event.shiftKey ? redo(current) : undo(current)));
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
+
   async function addFiles(files: FileList | File[] | undefined) {
     const file = (files ? Array.from(files) : [])[0];
     if (!file) return;
@@ -160,7 +199,7 @@ export function ImageMosaicPlugin() {
         clamped: result.clamped,
         original,
       });
-      setRegions([]);
+      setHistory(initHistory([]));
       setSelectedId(null);
       setPreviewBitmap(original);
     } catch (caught) {
@@ -174,7 +213,7 @@ export function ImageMosaicPlugin() {
   function reset() {
     previewSeqRef.current += 1;
     setLoaded(null);
-    setRegions([]);
+    setHistory(initHistory([]));
     setSelectedId(null);
     setPreviewBitmap(null);
     setError(null);
@@ -185,7 +224,9 @@ export function ImageMosaicPlugin() {
 
   function handleCreate(shape: Shape) {
     const region = createRegion(shape);
-    setRegions((prev) => addRegion(prev, region));
+    // 新建区域是一次性的完整动作（onCreate 每次手势只触发一次），直接 push
+    // 一步，不需要像拖拽那样合并中间帧。
+    setHistory((current) => pushHistory(current, addRegion(current.present, region)));
     setSelectedId(region.id);
     // 工具刻意保持在 rect：主要场景是一张照片里遮住好几张脸，每画完一个都要
     // 切回「选择」再切回「矩形」才能画下一个，会打断连续框选的节奏。新区域
@@ -198,17 +239,46 @@ export function ImageMosaicPlugin() {
     // 限制，是 RegionCanvas 手势状态机本身的设计（见其 beginGesture）。
   }
 
-  function handleChangeShape(id: string, shape: Shape) {
-    setRegions((prev) => updateRegion(prev, id, { shape }));
-  }
+  // 拖拽（移动/缩放）与键盘微调都经过这里，每次 pointermove 或每次按键都调
+  // 一次。第一次调用时记下手势开始前的 history 作为基线，之后只替换
+  // present——真正 push 发生在 handleGestureEnd，那时才把"基线 -> 最终
+  // present"合并成一步，不管中途 onChangeShape 被调了多少次。
+  const handleChangeShape = useCallback((id: string, shape: Shape) => {
+    if (!draggingRef.current) {
+      draggingRef.current = true;
+      dragBaselineRef.current = historyRef.current;
+    }
+    setHistory((current) => ({ ...current, present: updateRegion(current.present, id, { shape }) }));
+  }, []);
+
+  // RegionCanvas 在一次移动/缩放拖拽的 pointerup/cancel,或一次键盘微调之后
+  // 调用一次——见 RegionCanvas.tsx 里 onGestureEnd 的注释。
+  const handleGestureEnd = useCallback(() => {
+    if (!draggingRef.current) return;
+    draggingRef.current = false;
+    const baseline = dragBaselineRef.current;
+    dragBaselineRef.current = null;
+    if (!baseline) return;
+    setHistory((current) => pushHistory(baseline, current.present));
+  }, []);
 
   function handleUpdateRegion(id: string, patch: Partial<Omit<Region, "id">>) {
-    setRegions((prev) => updateRegion(prev, id, patch));
+    // 效果/强度/颜色的修改来自列表控件（滑杆、下拉），每次 onChange 都是
+    // 独立的一步，不经过拖拽合并。
+    setHistory((current) => pushHistory(current, updateRegion(current.present, id, patch)));
   }
 
   function handleDeleteRegion(id: string) {
-    setRegions((prev) => removeRegion(prev, id));
+    setHistory((current) => pushHistory(current, removeRegion(current.present, id)));
     setSelectedId((prev) => (prev === id ? null : prev));
+  }
+
+  function handleUndo() {
+    setHistory(undo);
+  }
+
+  function handleRedo() {
+    setHistory(redo);
   }
 
   async function handleExport() {
@@ -262,6 +332,7 @@ export function ImageMosaicPlugin() {
                 onCreate={handleCreate}
                 onChangeShape={handleChangeShape}
                 onDelete={handleDeleteRegion}
+                onGestureEnd={handleGestureEnd}
               />
             ) : (
               <ImageDropZone
@@ -295,6 +366,26 @@ export function ImageMosaicPlugin() {
                   </span>
                 </div>
                 <div className="stage-actions">
+                  <button
+                    type="button"
+                    className="ghost-button"
+                    onClick={handleUndo}
+                    disabled={!canUndo(history)}
+                    aria-label="撤销"
+                    title="撤销（Ctrl+Z）"
+                  >
+                    撤销
+                  </button>
+                  <button
+                    type="button"
+                    className="ghost-button"
+                    onClick={handleRedo}
+                    disabled={!canRedo(history)}
+                    aria-label="重做"
+                    title="重做（Ctrl+Shift+Z）"
+                  >
+                    重做
+                  </button>
                   <button
                     type="button"
                     className="ghost-button"

@@ -45,6 +45,13 @@ export type RegionCanvasProps = {
   onCreate: (shape: Shape) => void;
   onChangeShape: (id: string, shape: Shape) => void;
   onDelete: (id: string) => void;
+  /**
+   * 一次「移动/缩放」变更彻底结束时触发一次——拖拽的抬指针，或键盘微调
+   * 的单次按键。`onChangeShape` 在拖拽过程中每次 pointermove 都会调用，
+   * 单独由它来判断"这算一步"会让调用方（外壳的撤销栈）没法把一次连续拖拽
+   * 合并成一步。可选：不传时（如既有测试的桩）不影响创建/删除等其他手势。
+   */
+  onGestureEnd?: () => void;
 };
 
 type Gesture =
@@ -110,6 +117,7 @@ export function RegionCanvas(props: RegionCanvasProps): ReactElement {
     onCreate,
     onChangeShape,
     onDelete,
+    onGestureEnd,
   } = props;
 
   const canvasRef = useRef<HTMLDivElement>(null);
@@ -260,8 +268,12 @@ export function RegionCanvas(props: RegionCanvasProps): ReactElement {
     } else if (gesture.kind === "brush") {
       clearBrushPreview();
       onCreate({ kind: "stroke", points: gesture.points, radius: brushRadius });
+    } else if (gesture.kind === "move" || gesture.kind === "resize") {
+      // move/resize 期间 onChangeShape 已经调过很多次；这里只负责告诉外壳
+      // "手势结束了,把这些中间帧合并成一步"。
+      onGestureEnd?.();
     }
-  }, [onCreate, brushRadius, clearBrushPreview, applyPreviewRect]);
+  }, [onCreate, brushRadius, clearBrushPreview, applyPreviewRect, onGestureEnd]);
 
   const handleKeyDown = useCallback(
     (id: string, event: ReactKeyboardEvent<HTMLDivElement>) => {
@@ -288,8 +300,11 @@ export function RegionCanvas(props: RegionCanvasProps): ReactElement {
       event.preventDefault();
       const rect = moveRect(region.shape.rect, dx, dy);
       onChangeShape(id, { kind: "rect", rect });
+      // 键盘微调不经过 beginGesture/endGesture,每次按键都是独立、完整的一步——
+      // 立刻结束这一步,而不是等一个永远不会来的指针事件。
+      onGestureEnd?.();
     },
-    [source, regions, onDelete, onChangeShape],
+    [source, regions, onDelete, onChangeShape, onGestureEnd],
   );
 
   const handleHandlePointerDown = useCallback(

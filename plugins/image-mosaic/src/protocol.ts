@@ -31,7 +31,7 @@ export type LoadResult = {
 };
 
 /** 对缓存的代理图施加区域。需先 `load`。 */
-export type PreviewPayload = { regions: Region[] };
+export type PreviewPayload = { regions: readonly Region[] };
 
 export type PreviewResult = {
   bytes: Uint8Array;
@@ -41,7 +41,7 @@ export type PreviewResult = {
 
 /** 按原分辨率重新解码并编码。需先 `load`。 */
 export type ExportPayload = {
-  regions: Region[];
+  regions: readonly Region[];
   format: ImageFormat;
   quality: number;
 };
