@@ -423,6 +423,7 @@
       "version": "0.1.0",
       "dependencies": {
         "@repo/image-core": "workspace:*",
+        "@repo/model-core": "workspace:*",
         "@repo/plugin-sdk": "workspace:*",
         "react": "^19.2.3",
         "react-dom": "^19.2.3",
