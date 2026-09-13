@@ -12,7 +12,16 @@ export type RegionListProps = {
   regions: readonly Region[];
   selectedId: string | null;
   onSelect: (id: string) => void;
+  /** 效果切换、颜色选择——离散的一次性动作，每次 onChange 都是完整的一步。 */
   onUpdate: (id: string, patch: Partial<Omit<Region, "id">>) => void;
+  /**
+   * 强度滑杆专用：拖动过程中的每个刻度都会调一次。跟 `onUpdate` 分开是因为
+   * 拖动是连续手势，父组件需要把它合并成一步撤销——不能像 `onUpdate` 那样
+   * 每次调用都直接落地成一步。见 `onCommitStrength`。
+   */
+  onAdjustStrength: (id: string, strength: number) => void;
+  /** 强度滑杆的拖动/键盘调整结束时调用一次，让父组件把这段调整合并成一步。 */
+  onCommitStrength: () => void;
   onDelete: (id: string) => void;
 };
 
@@ -33,6 +42,8 @@ function RegionRow({
   isSelected,
   onSelect,
   onUpdate,
+  onAdjustStrength,
+  onCommitStrength,
   onDelete,
 }: {
   region: Region;
@@ -40,6 +51,8 @@ function RegionRow({
   isSelected: boolean;
   onSelect: (id: string) => void;
   onUpdate: (id: string, patch: Partial<Omit<Region, "id">>) => void;
+  onAdjustStrength: (id: string, strength: number) => void;
+  onCommitStrength: () => void;
   onDelete: (id: string) => void;
 }): ReactElement {
   const range = STRENGTH_RANGE[region.effect];
@@ -74,7 +87,13 @@ function RegionRow({
             min={range.min}
             max={range.max}
             value={region.strength}
-            onChange={(event) => onUpdate(region.id, { strength: Number(event.target.value) })}
+            onChange={(event) => onAdjustStrength(region.id, Number(event.target.value))}
+            // 拖动滑杆每个刻度都会走 onChange；只有松开（鼠标/触摸的
+            // pointerup，或按住方向键后松开的 keyup）才算这次调整完成，
+            // 应该合并成一步撤销——跟 RegionCanvas 里画布拖拽用
+            // onGestureEnd 收尾是同一个道理。
+            onPointerUp={onCommitStrength}
+            onKeyUp={onCommitStrength}
           />
           <b>{region.strength}</b>
         </label>
@@ -111,6 +130,8 @@ export function RegionList({
   selectedId,
   onSelect,
   onUpdate,
+  onAdjustStrength,
+  onCommitStrength,
   onDelete,
 }: RegionListProps): ReactElement {
   if (regions.length === 0) {
@@ -129,6 +150,8 @@ export function RegionList({
           isSelected={region.id === selectedId}
           onSelect={onSelect}
           onUpdate={onUpdate}
+          onAdjustStrength={onAdjustStrength}
+          onCommitStrength={onCommitStrength}
           onDelete={onDelete}
         />
       ))}

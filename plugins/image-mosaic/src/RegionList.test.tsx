@@ -67,6 +67,10 @@ function Harness(props: { initial: Region[]; onSelect?: (id: string) => void }) 
       onUpdate={(id, patch) =>
         setRegions((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)))
       }
+      onAdjustStrength={(id, strength) =>
+        setRegions((prev) => prev.map((r) => (r.id === id ? { ...r, strength } : r)))
+      }
+      onCommitStrength={() => {}}
       onDelete={(id) => setRegions((prev) => prev.filter((r) => r.id !== id))}
     />
   );
@@ -81,6 +85,8 @@ function mount(props: Partial<RegionListProps> = {}): HTMLElement {
     selectedId: null,
     onSelect: () => {},
     onUpdate: () => {},
+    onAdjustStrength: () => {},
+    onCommitStrength: () => {},
     onDelete: () => {},
   };
   act(() => {
@@ -167,15 +173,30 @@ describe("RegionList: 效果与强度", () => {
     expect(onUpdate).toHaveBeenCalledWith("r1", { effect: "solid" });
   });
 
-  it("拖动强度滑杆调用 onUpdate 且带上新的数值", () => {
+  it("拖动强度滑杆调用 onAdjustStrength 而不是 onUpdate——拖动中的每个刻度都要能合并成一步撤销", () => {
     const onUpdate = vi.fn();
-    const panel = mount({ regions: [mosaicRegion], onUpdate });
+    const onAdjustStrength = vi.fn();
+    const panel = mount({ regions: [mosaicRegion], onUpdate, onAdjustStrength });
     const range = panel.querySelector<HTMLInputElement>('input[type="range"]');
     act(() => {
       if (!range) throw new Error("未找到强度滑杆");
       setInputValue(range, "40");
     });
-    expect(onUpdate).toHaveBeenCalledWith("r1", { strength: 40 });
+    expect(onAdjustStrength).toHaveBeenCalledWith("r1", 40);
+    expect(onUpdate).not.toHaveBeenCalled();
+  });
+
+  it("松开滑杆（pointerup）或松开按键（keyup）时调用 onCommitStrength", () => {
+    const onCommitStrength = vi.fn();
+    const panel = mount({ regions: [mosaicRegion], onCommitStrength });
+    const range = panel.querySelector<HTMLInputElement>('input[type="range"]');
+    if (!range) throw new Error("未找到强度滑杆");
+
+    act(() => void range.dispatchEvent(new Event("pointerup", { bubbles: true })));
+    expect(onCommitStrength).toHaveBeenCalledTimes(1);
+
+    act(() => void range.dispatchEvent(new Event("keyup", { bubbles: true })));
+    expect(onCommitStrength).toHaveBeenCalledTimes(2);
   });
 
   it("切换颜色选择器调用 onUpdate 且带上新颜色", () => {

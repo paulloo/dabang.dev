@@ -8,7 +8,15 @@
  * `RegionCanvas` 已经实现了完整的笔刷手势状态机（Task 22），但把它接进这个外壳的
  * 工具栏，是下一批用户可见的交付物，不属于本次「撤销栈」。
  */
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type Dispatch,
+  type MutableRefObject,
+  type SetStateAction,
+} from "react";
 import {
   IMAGE_FORMATS,
   ImageDropZone,
@@ -81,6 +89,43 @@ function toImageData(bytes: Uint8Array, width: number, height: number): ImageDat
   );
 }
 
+/**
+ * 一段"连续变更"（画布拖拽、滑杆拖动……）开始时调用一次：记下这段连续变更
+ * 开始前的完整 history，作为将来一次性 push 的基线。已经在连续变更中时是
+ * 空操作——防止中途重复记基线。
+ *
+ * 这两个函数故意是纯粹的、跟具体是"形状"还是"强度"无关的小工具：画布拖拽
+ * 与滑杆拖动的合并逻辑完全一样，只是驱动它们的原始事件不同（pointermove
+ * vs. 滑杆 onChange；pointerup/键盘微调 vs. 滑杆 pointerup/keyup）。
+ */
+function beginCoalescedEdit<T>(
+  draggingRef: MutableRefObject<boolean>,
+  baselineRef: MutableRefObject<History<T> | null>,
+  latest: History<T>,
+): void {
+  if (draggingRef.current) return;
+  draggingRef.current = true;
+  baselineRef.current = latest;
+}
+
+/**
+ * 连续变更结束时调用一次：把"开始前的基线 -> 变更过程中最后落地的 present"
+ * 合并成一步 push。不在连续变更中时是空操作，所以调用方可以放心地在任何
+ * 「这一下应该算结束了」的事件里调用它，不需要自己先判断状态。
+ */
+function commitCoalescedEdit<T>(
+  draggingRef: MutableRefObject<boolean>,
+  baselineRef: MutableRefObject<History<T> | null>,
+  setHistory: Dispatch<SetStateAction<History<T>>>,
+): void {
+  if (!draggingRef.current) return;
+  draggingRef.current = false;
+  const baseline = baselineRef.current;
+  baselineRef.current = null;
+  if (!baseline) return;
+  setHistory((current) => pushHistory(baseline, current.present));
+}
+
 export function ImageMosaicPlugin() {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [history, setHistory] = useState<History<readonly Region[]>>(() => initHistory([]));
@@ -104,6 +149,12 @@ export function ImageMosaicPlugin() {
   // 的完整 history，供手势结束时一次性 pushHistory(baseline, 最终 present)。
   const draggingRef = useRef(false);
   const dragBaselineRef = useRef<History<readonly Region[]> | null>(null);
+  // 强度滑杆的拖动跟画布手势是同一类问题：<input type="range"> 的 onChange
+  // 在拖动过程中每个刻度都触发一次，不在松手时才触发一次——用独立的一对
+  // ref，避免跟画布拖拽的状态互相踩踏（虽然两者不会真的同时发生，但概念上
+  // 是两件独立的"连续变更"）。
+  const strengthDraggingRef = useRef(false);
+  const strengthBaselineRef = useRef<History<readonly Region[]> | null>(null);
   // historyRef 镜像每次渲染时的最新 history，供事件处理函数在手势开始那一刻
   // 同步读取——不能直接闭包 `history`（handleChangeShape 用 useCallback([])
   // 固定引用，会拿到过期值），也不能在 setHistory 的更新函数里做这件事
@@ -244,29 +295,36 @@ export function ImageMosaicPlugin() {
   // present——真正 push 发生在 handleGestureEnd，那时才把"基线 -> 最终
   // present"合并成一步，不管中途 onChangeShape 被调了多少次。
   const handleChangeShape = useCallback((id: string, shape: Shape) => {
-    if (!draggingRef.current) {
-      draggingRef.current = true;
-      dragBaselineRef.current = historyRef.current;
-    }
+    beginCoalescedEdit(draggingRef, dragBaselineRef, historyRef.current);
     setHistory((current) => ({ ...current, present: updateRegion(current.present, id, { shape }) }));
   }, []);
 
   // RegionCanvas 在一次移动/缩放拖拽的 pointerup/cancel,或一次键盘微调之后
   // 调用一次——见 RegionCanvas.tsx 里 onGestureEnd 的注释。
   const handleGestureEnd = useCallback(() => {
-    if (!draggingRef.current) return;
-    draggingRef.current = false;
-    const baseline = dragBaselineRef.current;
-    dragBaselineRef.current = null;
-    if (!baseline) return;
-    setHistory((current) => pushHistory(baseline, current.present));
+    commitCoalescedEdit(draggingRef, dragBaselineRef, setHistory);
   }, []);
 
+  // 效果切换、颜色选择是离散的一次性动作（select/color input 各自只在选定
+  // 时触发一次 onChange），照常每次都直接 push 一步。
   function handleUpdateRegion(id: string, patch: Partial<Omit<Region, "id">>) {
-    // 效果/强度/颜色的修改来自列表控件（滑杆、下拉），每次 onChange 都是
-    // 独立的一步，不经过拖拽合并。
     setHistory((current) => pushHistory(current, updateRegion(current.present, id, patch)));
   }
+
+  // 强度滑杆同一次拖动会触发很多次 onChange——跟画布拖拽同一个问题，同一个
+  // 解法：拖动过程中只替换 present，松手（或松开键盘按键，见 RegionList 里
+  // 的 onPointerUp / onKeyUp）时才合并成一步 push。
+  const handleAdjustStrength = useCallback((id: string, strength: number) => {
+    beginCoalescedEdit(strengthDraggingRef, strengthBaselineRef, historyRef.current);
+    setHistory((current) => ({
+      ...current,
+      present: updateRegion(current.present, id, { strength }),
+    }));
+  }, []);
+
+  const handleCommitStrength = useCallback(() => {
+    commitCoalescedEdit(strengthDraggingRef, strengthBaselineRef, setHistory);
+  }, []);
 
   function handleDeleteRegion(id: string) {
     setHistory((current) => pushHistory(current, removeRegion(current.present, id)));
@@ -427,6 +485,8 @@ export function ImageMosaicPlugin() {
               selectedId={selectedId}
               onSelect={setSelectedId}
               onUpdate={handleUpdateRegion}
+              onAdjustStrength={handleAdjustStrength}
+              onCommitStrength={handleCommitStrength}
               onDelete={handleDeleteRegion}
             />
 

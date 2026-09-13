@@ -296,6 +296,29 @@ describe("ImageMosaicPlugin: 创建区域后的工具与选中状态", () => {
     return Number.parseFloat(rect.style.left);
   }
 
+  /**
+   * React 会覆盖 `HTMLInputElement.prototype.value` 的 setter 来记录自己上次
+   * 渲染的值；直接写 `input.value = x` 会被这个覆盖的 setter 拦下，React 察觉
+   * 不到变化，也就不会触发合成 onChange。先走原生 prototype 的 setter 绕过
+   * 这层拦截——`@testing-library/user-event` 内部用的也是这个技巧。与
+   * RegionList.test.tsx 里的同名函数逻辑一致（本文件不共享测试工具，保持
+   * 各测试文件独立自洽）。
+   */
+  function setInputValue(input: HTMLInputElement, value: string): void {
+    const nativeSetter = Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      "value",
+    )?.set;
+    nativeSetter?.call(input, value);
+    act(() => void input.dispatchEvent(new Event("input", { bubbles: true })));
+  }
+
+  function strengthValue(panel: HTMLElement): string {
+    const range = panel.querySelector<HTMLInputElement>('input[type="range"]');
+    if (!range) throw new Error("未找到强度滑杆");
+    return range.value;
+  }
+
   it("一次连续拖拽产生若干次 onChangeShape 之后，一次撤销回到拖拽前的位置——而不是拖拽中间的某一帧", async () => {
     const panel = await mountLoaded();
     const canvas = panel.querySelector(".mosaic-canvas");
@@ -324,6 +347,38 @@ describe("ImageMosaicPlugin: 创建区域后的工具与选中状态", () => {
     expect(rectLeftPercent(panel)).toBeCloseTo(beforeDragLeft, 5);
 
     // 拖拽只应记为一步：这一次撤销之后，「创建区域」那一步仍然可撤销。
+    expect(findButton(panel, "撤销").disabled).toBe(false);
+  });
+
+  it("一次连续拖动强度滑杆产生若干次 onChange 之后，一次撤销回到拖动前的强度——而不是拖动中间的某个值", async () => {
+    const panel = await mountLoaded();
+    const canvas = panel.querySelector(".mosaic-canvas");
+    if (!(canvas instanceof HTMLElement)) throw new Error("画布未挂载");
+    stubCanvasBounds(canvas);
+
+    // 画一个矩形——默认 mosaic 效果，强度初始值是 DEFAULT_STRENGTH.mosaic。
+    drag(canvas, [50, 50], [150, 150]);
+    const beforeDragStrength = strengthValue(panel);
+
+    const range = panel.querySelector<HTMLInputElement>('input[type="range"]');
+    if (!range) throw new Error("未找到强度滑杆");
+
+    // 一次连续拖动滑杆产生好几次 onChange，中途不松手。
+    setInputValue(range, "40");
+    setInputValue(range, "70");
+    setInputValue(range, "100");
+
+    expect(strengthValue(panel)).not.toBe(beforeDragStrength);
+
+    // 松手（pointerup）才提交这一步。
+    act(() => void range.dispatchEvent(new Event("pointerup", { bubbles: true })));
+
+    act(() => findButton(panel, "撤销").click());
+
+    // 必须回到拖动开始前的强度，而不是 40 或 70 这类中间值。
+    expect(strengthValue(panel)).toBe(beforeDragStrength);
+
+    // 拖动只应记为一步：这一次撤销之后，「创建区域」那一步仍然可撤销。
     expect(findButton(panel, "撤销").disabled).toBe(false);
   });
 });
