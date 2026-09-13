@@ -107,7 +107,7 @@
 
   .mode-switch {
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(3, 1fr);
     gap: 4px;
     padding: 4px;
     border: 1px solid var(--line);
@@ -233,6 +233,18 @@
   .mosaic-region-shape {
     color: var(--muted);
     font-size: 12px;
+  }
+
+  .mosaic-region-radius {
+    color: var(--muted);
+    font-size: 11px;
+  }
+
+  .mosaic-hint {
+    margin: 0;
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.6;
   }
 
   /* 区域交互画布：矩形是绝对定位的 DOM 元素,笔画是覆盖 canvas——

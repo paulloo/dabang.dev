@@ -4,9 +4,10 @@
  * 不做几何或像素运算——那些都在 Task 16-22 的 `lib/*`、`worker.ts`、`RegionCanvas.tsx`
  * 里，这里只负责把用户输入变成对的 worker 请求，把 worker 的结果变成对的界面状态。
  *
- * 笔刷工具的 UI（工具切换里的「笔刷」选项、粗细滑杆）刻意留到下一个任务：
- * `RegionCanvas` 已经实现了完整的笔刷手势状态机（Task 22），但把它接进这个外壳的
- * 工具栏，是下一批用户可见的交付物，不属于本次「撤销栈」。
+ * 笔刷粗细（`brushRadius`）是全分辨率像素——跟 `Region.strength` 同一个单位约定
+ * （见 `lib/regions.ts` 顶部注释）。它只是「下一笔要用多粗」的当前工具设置，不是
+ * 某个区域的属性，所以不进撤销栈：改滑杆不会、也不应该改动已经画好的笔画，每条
+ * 笔画在 `onCreate` 那一刻就把当时的半径写死进自己的 `shape.radius` 里了。
  */
 import {
   useCallback,
@@ -59,9 +60,10 @@ import type {
 
 const ACCEPT = "image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp";
 const PREVIEW_DEBOUNCE_MS = 80;
-// 笔刷工具还没有 UI 入口（见上方文件说明），但 RegionCanvas 的 props 要求给一个
-// 半径值。真正可调的滑杆随笔刷 UI 一起在下一个任务加入。
-const PLACEHOLDER_BRUSH_RADIUS = 24;
+// 全分辨率像素，见上方文件说明。
+const BRUSH_RADIUS_MIN = 4;
+const BRUSH_RADIUS_MAX = 120;
+const DEFAULT_BRUSH_RADIUS = 24;
 const DEFAULT_EXPORT_FORMAT: ImageFormat = "png";
 const DEFAULT_EXPORT_QUALITY = 0.9;
 
@@ -132,6 +134,8 @@ export function ImageMosaicPlugin() {
   const regions = history.present;
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [tool, setTool] = useState<MosaicTool>("rect");
+  // 当前工具设置，不是某个区域的属性——见文件顶部注释,不需要经过撤销栈。
+  const [brushRadius, setBrushRadius] = useState(DEFAULT_BRUSH_RADIUS);
   const [compareOriginal, setCompareOriginal] = useState(false);
   const [previewBitmap, setPreviewBitmap] = useState<ImageData | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
@@ -383,7 +387,7 @@ export function ImageMosaicPlugin() {
                 regions={regions}
                 selectedId={selectedId}
                 tool={tool}
-                brushRadius={PLACEHOLDER_BRUSH_RADIUS}
+                brushRadius={brushRadius}
                 compareOriginal={compareOriginal}
                 originalBitmap={loaded.original}
                 onSelect={setSelectedId}
@@ -478,7 +482,31 @@ export function ImageMosaicPlugin() {
               >
                 矩形
               </button>
+              <button
+                type="button"
+                className={tool === "brush" ? "is-active" : ""}
+                onClick={() => setTool("brush")}
+              >
+                笔刷
+              </button>
             </div>
+
+            {tool === "brush" && (
+              <div className="field">
+                <label htmlFor="mosaic-brush-radius">
+                  <span>笔刷粗细</span>
+                  <b>{brushRadius}</b>
+                </label>
+                <input
+                  id="mosaic-brush-radius"
+                  type="range"
+                  min={BRUSH_RADIUS_MIN}
+                  max={BRUSH_RADIUS_MAX}
+                  value={brushRadius}
+                  onChange={(event) => setBrushRadius(Number(event.target.value))}
+                />
+              </div>
+            )}
 
             <RegionList
               regions={regions}

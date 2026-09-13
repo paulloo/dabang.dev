@@ -167,6 +167,38 @@ describe("ImageMosaicPlugin: 工具切换", () => {
   });
 });
 
+describe("ImageMosaicPlugin: 工具切换（笔刷）", () => {
+  it("点击笔刷按钮激活笔刷工具，选择/矩形都不再激活", () => {
+    const panel = mount();
+    const buttons = Array.from(panel.querySelectorAll<HTMLButtonElement>(".mode-switch button"));
+    const brushButton = buttons.find((btn) => btn.textContent === "笔刷");
+    if (!brushButton) throw new Error("未找到笔刷按钮");
+
+    act(() => brushButton.click());
+
+    const after = Array.from(panel.querySelectorAll<HTMLButtonElement>(".mode-switch button"));
+    expect(after.find((btn) => btn.textContent === "笔刷")?.className).toContain("is-active");
+    expect(after.find((btn) => btn.textContent === "矩形")?.className).not.toContain("is-active");
+    expect(after.find((btn) => btn.textContent === "选择")?.className).not.toContain("is-active");
+  });
+
+  it("只有选中笔刷工具时才显示粗细滑杆，范围 4–120，默认 24", () => {
+    const panel = mount();
+    expect(panel.querySelector("#mosaic-brush-radius")).toBeNull();
+
+    const brushButton = Array.from(
+      panel.querySelectorAll<HTMLButtonElement>(".mode-switch button"),
+    ).find((btn) => btn.textContent === "笔刷");
+    act(() => brushButton?.click());
+
+    const range = panel.querySelector<HTMLInputElement>("#mosaic-brush-radius");
+    expect(range).not.toBeNull();
+    expect(range?.min).toBe("4");
+    expect(range?.max).toBe("120");
+    expect(range?.value).toBe("24");
+  });
+});
+
 describe("ImageMosaicPlugin: 未加载图片时的初始状态", () => {
   it("显示拖入提示，区域列表为空态，导出按钮被禁用", () => {
     const panel = mount();
@@ -380,5 +412,71 @@ describe("ImageMosaicPlugin: 创建区域后的工具与选中状态", () => {
 
     // 拖动只应记为一步：这一次撤销之后，「创建区域」那一步仍然可撤销。
     expect(findButton(panel, "撤销").disabled).toBe(false);
+  });
+
+  it("选中笔刷工具后拖拽画布，生成涂抹区域而不是矩形", async () => {
+    const panel = await mountLoaded();
+    act(() => findButton(panel, "笔刷").click());
+    const canvas = panel.querySelector(".mosaic-canvas");
+    if (!(canvas instanceof HTMLElement)) throw new Error("画布未挂载");
+    stubCanvasBounds(canvas);
+
+    pointer(canvas, "pointerdown", 50, 50);
+    pointer(canvas, "pointermove", 100, 80);
+    pointer(canvas, "pointerup", 100, 80);
+
+    const rows = panel.querySelectorAll(".mosaic-region-row");
+    expect(rows).toHaveLength(1);
+    expect(rows[0].querySelector(".mosaic-region-shape")?.textContent).toBe("涂抹区域 1");
+  });
+
+  it("笔刷粗细滑杆的当前值原样传给画出的笔画，不是常量、也不按比例缩放", async () => {
+    const panel = await mountLoaded();
+    act(() => findButton(panel, "笔刷").click());
+    const range = panel.querySelector<HTMLInputElement>("#mosaic-brush-radius");
+    if (!range) throw new Error("未找到笔刷粗细滑杆");
+
+    // 80 是个跟任何「代理图缩放比例」都对不上的任意值——如果外壳把它乘以某个
+    // ratio 再传给 RegionCanvas，落地的半径就不会精确等于 80。
+    setInputValue(range, "80");
+
+    const canvas = panel.querySelector(".mosaic-canvas");
+    if (!(canvas instanceof HTMLElement)) throw new Error("画布未挂载");
+    stubCanvasBounds(canvas);
+    pointer(canvas, "pointerdown", 50, 50);
+    pointer(canvas, "pointermove", 100, 80);
+    pointer(canvas, "pointerup", 100, 80);
+
+    const row = panel.querySelector(".mosaic-region-row");
+    expect(row?.querySelector(".mosaic-region-radius")?.textContent).toBe("半径 80px");
+  });
+
+  it("调粗细滑杆不会改动已经画好的笔画，只影响接下来新画的那一条", async () => {
+    const panel = await mountLoaded();
+    act(() => findButton(panel, "笔刷").click());
+    const canvas = panel.querySelector(".mosaic-canvas");
+    if (!(canvas instanceof HTMLElement)) throw new Error("画布未挂载");
+    stubCanvasBounds(canvas);
+
+    // 第一笔用默认半径（24）画。
+    pointer(canvas, "pointerdown", 50, 50);
+    pointer(canvas, "pointermove", 90, 60);
+    pointer(canvas, "pointerup", 90, 60);
+
+    // 调粗，再画第二笔。
+    const range = panel.querySelector<HTMLInputElement>("#mosaic-brush-radius");
+    if (!range) throw new Error("未找到笔刷粗细滑杆");
+    setInputValue(range, "100");
+
+    pointer(canvas, "pointerdown", 150, 150);
+    pointer(canvas, "pointermove", 200, 180);
+    pointer(canvas, "pointerup", 200, 180);
+
+    const rows = panel.querySelectorAll(".mosaic-region-row");
+    expect(rows).toHaveLength(2);
+    // 已经画好的第一条必须还是它诞生那一刻的半径——不能被后来的滑杆调整
+    // 追溯性地改掉。
+    expect(rows[0].querySelector(".mosaic-region-radius")?.textContent).toBe("半径 24px");
+    expect(rows[1].querySelector(".mosaic-region-radius")?.textContent).toBe("半径 100px");
   });
 });

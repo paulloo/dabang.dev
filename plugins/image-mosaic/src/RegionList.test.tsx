@@ -212,13 +212,61 @@ describe("RegionList: 效果与强度", () => {
 });
 
 describe("RegionList: 形状标签", () => {
-  it("矩形区域显示「矩形」，笔画区域显示「笔画」", () => {
+  it("矩形区域显示「矩形区域 N」，涂抹区域显示「涂抹区域 N」", () => {
     const panel = mount({ regions: [mosaicRegion, strokeRegion] });
     const rows = panel.querySelectorAll(".mosaic-region-row");
     // 按行断言，而不是只看整个面板的 textContent 里有没有出现这两个字——
     // 后者哪怕两个标签被错配到对方的行上也会通过，测不出真正的映射关系。
-    expect(rows[0].querySelector(".mosaic-region-shape")?.textContent).toBe("矩形");
-    expect(rows[1].querySelector(".mosaic-region-shape")?.textContent).toBe("笔画");
+    expect(rows[0].querySelector(".mosaic-region-shape")?.textContent).toBe("矩形区域 1");
+    expect(rows[1].querySelector(".mosaic-region-shape")?.textContent).toBe("涂抹区域 2");
+  });
+});
+
+describe("RegionList: 涂抹限制说明", () => {
+  it("列表上方始终显示涂抹区域不能拖动、需删除后重画的说明", () => {
+    const withRegions = mount({ regions: [mosaicRegion] });
+    expect(withRegions.querySelector(".mosaic-hint")?.textContent).toContain(
+      "涂抹区域不能在画面上拖动",
+    );
+    expect(withRegions.querySelector(".mosaic-hint")?.textContent).toContain(
+      "删除后重新涂抹",
+    );
+  });
+
+  it("列表为空时说明依然显示", () => {
+    const empty = mount({ regions: [] });
+    expect(empty.querySelector(".mosaic-hint")).not.toBeNull();
+  });
+});
+
+describe("RegionList: 涂抹区域也能改效果与删除", () => {
+  it("涂抹区域行的效果下拉框调用 onUpdate 且带上新效果", () => {
+    const onUpdate = vi.fn();
+    const panel = mount({ regions: [strokeRegion], onUpdate });
+    const select = panel.querySelector<HTMLSelectElement>("select");
+    act(() => {
+      if (!select) throw new Error("未找到效果下拉框");
+      select.value = "solid";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(onUpdate).toHaveBeenCalledWith("r3", { effect: "solid" });
+  });
+
+  it("涂抹区域行的删除按钮调用 onDelete", () => {
+    const onDelete = vi.fn();
+    const panel = mount({ regions: [strokeRegion], onDelete });
+    const deleteButton = panel.querySelector<HTMLButtonElement>("[aria-label*=删除]");
+    act(() => deleteButton?.click());
+    expect(onDelete).toHaveBeenCalledWith("r3");
+  });
+
+  it("从列表中删除后涂抹区域行消失", () => {
+    const panel = mountHarness([mosaicRegion, strokeRegion]);
+    expect(panel.querySelectorAll("li")).toHaveLength(2);
+    const deleteButton = panel.querySelectorAll<HTMLButtonElement>("[aria-label*=删除]")[1];
+    act(() => deleteButton.click());
+    expect(panel.querySelectorAll("li")).toHaveLength(1);
+    expect(panel.querySelector(".mosaic-region-shape")?.textContent).not.toContain("涂抹");
   });
 });
 

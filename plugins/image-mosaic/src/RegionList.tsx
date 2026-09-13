@@ -32,9 +32,14 @@ const EFFECT_OPTIONS: ReadonlyArray<{ value: Effect; label: string }> = [
 ];
 
 const SHAPE_LABEL: Readonly<Record<Shape["kind"], string>> = {
-  rect: "矩形",
-  stroke: "笔画",
+  rect: "矩形区域",
+  stroke: "涂抹区域",
 };
+
+/** 涂抹区域画在覆盖 canvas 上，不参与画布上的拖拽/命中——这条限制说明必须
+ * 让用户在这里看到，而不是留给他们自己发现「为什么这条笔画拖不动」。 */
+const BRUSH_LIMITATION_NOTICE =
+  "涂抹区域不能在画面上拖动，可在此处删除后重新涂抹。";
 
 function RegionRow({
   region,
@@ -63,7 +68,12 @@ function RegionRow({
       onClick={() => onSelect(region.id)}
     >
       <span className="mosaic-region-index">{index + 1}</span>
-      <span className="mosaic-region-shape">{SHAPE_LABEL[region.shape.kind]}</span>
+      <span className="mosaic-region-shape">
+        {SHAPE_LABEL[region.shape.kind]} {index + 1}
+      </span>
+      {region.shape.kind === "stroke" && (
+        <span className="mosaic-region-radius">半径 {region.shape.radius}px</span>
+      )}
 
       <label className="field field-inline">
         <span>效果</span>
@@ -134,27 +144,28 @@ export function RegionList({
   onCommitStrength,
   onDelete,
 }: RegionListProps): ReactElement {
-  if (regions.length === 0) {
-    return (
-      <p className="mosaic-region-empty">还没有遮盖区域，框选或涂抹图片来添加一个。</p>
-    );
-  }
-
   return (
-    <ul className="mosaic-region-list">
-      {regions.map((region, index) => (
-        <RegionRow
-          key={region.id}
-          region={region}
-          index={index}
-          isSelected={region.id === selectedId}
-          onSelect={onSelect}
-          onUpdate={onUpdate}
-          onAdjustStrength={onAdjustStrength}
-          onCommitStrength={onCommitStrength}
-          onDelete={onDelete}
-        />
-      ))}
-    </ul>
+    <>
+      <p className="mosaic-hint">{BRUSH_LIMITATION_NOTICE}</p>
+      {regions.length === 0 ? (
+        <p className="mosaic-region-empty">还没有遮盖区域，框选或涂抹图片来添加一个。</p>
+      ) : (
+        <ul className="mosaic-region-list">
+          {regions.map((region, index) => (
+            <RegionRow
+              key={region.id}
+              region={region}
+              index={index}
+              isSelected={region.id === selectedId}
+              onSelect={onSelect}
+              onUpdate={onUpdate}
+              onAdjustStrength={onAdjustStrength}
+              onCommitStrength={onCommitStrength}
+              onDelete={onDelete}
+            />
+          ))}
+        </ul>
+      )}
+    </>
   );
 }
