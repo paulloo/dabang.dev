@@ -54,6 +54,20 @@ import { assertPixels, type Pixels } from "@repo/image-core/pixels";
  * 其中 `r`/`c` 是该 stride 特征图上的行列格子坐标，`idx = r * featSize + c`。
  * 分数是 `sqrt(cls × obj)`，不是任务简介 prose 里简化说的「obj × cls」——按
  * 真实算法实现，避免 0.6 的阈值在两种公式下代表完全不同的置信度含义。
+ *
+ * ---
+ *
+ * **复审补充（Fix round 1）**：任务简介原话「归一化坐标必须相对于原图，不是
+ * 相对于 320×320 的模型输入」——但 `decodeFaces` 的签名（`outputs, inputSize,
+ * scoreThreshold`）没有 `scale`/`offset` 参数，没法在函数内部换算回源图。
+ * 这不是本文件的疏漏，是任务签名本身就做不到——复审判定不能把这一步推给
+ * 第 27 项任务的 worker 里手写、脱离单测：坐标换算正是最容易埋错的一步。
+ *
+ * 因此新增 `decodeFacesToSource(outputs, letterbox, scoreThreshold)`：接住
+ * `toRgbTensor` 的完整返回值（新增了 `target` 字段，见下方），在这一个
+ * 有单测覆盖的函数里把 `decodeFaces` 的方形张量坐标换算成源图归一化坐标。
+ * `decodeFaces` 本身保持不变——它「相对于方形输入张量归一化」的约定本身是
+ * 自洽且已测试的，问题只在于任务签名不该止步于此。
  */
 
 export type FaceBox = { rect: NormRect; score: number };
@@ -92,17 +106,19 @@ export function nms(boxes: readonly FaceBox[], iouThreshold: number): FaceBox[] 
  *
  * 空白（未覆盖到源图内容的）像素保持为 0——letterbox 惯例的黑边填充。
  *
- * 返回的 `scale` 与 `width`/`height`（源图内容缩放后、贴到画布上的实际尺寸）
- * 足以把模型坐标换算回源图：
+ * 返回的 `scale`、`width`/`height`（源图内容缩放后、贴到画布上的实际尺寸）
+ * 与回显的 `target`，合起来就是一份完整的 `Letterbox`，足以把模型坐标换算
+ * 回源图：
  *   offsetX = (target - width) / 2， offsetY = (target - height) / 2
  *   sourceX = (modelX - offsetX) / scale， sourceY 同理。
- * 调用方（第 27 项任务的 worker）在合成 `FaceBox` 时用这三个值做换算，
- * 使识别框最终落在源图坐标系里，而不是这枚方形画布的坐标系里。
+ * `decodeFacesToSource` 就是用这四个值做换算，把 `decodeFaces` 的方形张量
+ * 坐标转成源图归一化坐标——调用方（第 27 项任务的 worker）直接把这个返回值
+ * 整个传给 `decodeFacesToSource`，不需要自己重新推导这套算术。
  */
 export function toRgbTensor(
   pixels: Pixels,
   target: number,
-): { data: Float32Array; width: number; height: number; scale: number } {
+): { data: Float32Array; width: number; height: number; scale: number; target: number } {
   assertPixels(pixels);
   if (!(target > 0)) {
     throw new Error("目标尺寸必须是正数。");
@@ -133,7 +149,7 @@ export function toRgbTensor(
     }
   }
 
-  return { data, width, height, scale };
+  return { data, width, height, scale, target };
 }
 
 function requireOutput(
@@ -224,4 +240,63 @@ export function decodeFaces(
     decodeStride(outputs, stride, inputSize, scoreThreshold, boxes);
   }
   return boxes;
+}
+
+/**
+ * `toRgbTensor` 返回值里，逆向换算坐标要用到的那部分（省掉 `data`）。
+ * `target` 就是调用 `toRgbTensor` 时传入的那个方形边长——即 `decodeFaces`
+ * 的 `inputSize`；两者必须是同一个数，所以 `decodeFacesToSource` 不再单独
+ * 要 `inputSize` 参数，直接从 `letterbox.target` 取。
+ */
+export type Letterbox = { width: number; height: number; scale: number; target: number };
+
+/**
+ * 把 `decodeFaces` 产出的方形张量坐标换算成源图归一化坐标。
+ *
+ * 换算本质是「撤销 letterbox」：先把归一化坐标乘回方形画布像素，减去内容
+ * 的居中偏移，再除以 `scale` 得到源图像素，最后除以源图尺寸归一化。源图
+ * 尺寸本身不是直接已知的——只有 `width / scale`（源图宽度的缩放前估计值，
+ * 即 `toRgbTensor` 里 `Math.round` 之前的那个数，误差在半个像素以内）可用，
+ * 但这正是 `toRgbTensor` 唯一能提供的信息，误差可忽略。
+ */
+function toSourceNormRect(rect: NormRect, letterbox: Letterbox): NormRect {
+  const offsetX = (letterbox.target - letterbox.width) / 2;
+  const offsetY = (letterbox.target - letterbox.height) / 2;
+  const sourceWidth = letterbox.width / letterbox.scale;
+  const sourceHeight = letterbox.height / letterbox.scale;
+
+  const squareX = rect.x * letterbox.target;
+  const squareY = rect.y * letterbox.target;
+  const squareWidth = rect.width * letterbox.target;
+  const squareHeight = rect.height * letterbox.target;
+
+  return {
+    x: (squareX - offsetX) / letterbox.scale / sourceWidth,
+    y: (squareY - offsetY) / letterbox.scale / sourceHeight,
+    width: squareWidth / letterbox.scale / sourceWidth,
+    height: squareHeight / letterbox.scale / sourceHeight,
+  };
+}
+
+/**
+ * `decodeFaces` + 坐标换算的组合：解码出的框直接归一化在**源图**坐标系里，
+ * 而不是 `inputSize × inputSize` 的方形输入张量坐标系。
+ *
+ * 这是复审要求补上的组合函数——`decodeFaces` 自身的「相对方形张量归一化」
+ * 约定保持不变（自洽、已单测），但任务简介明确要求的「相对源图归一化」
+ * 不该是调用方（第 27 项任务的 worker）里一段脱离单测的手写算术；这个函数
+ * 把这段算术收进来、配了手算过的测试。调用方直接把 `toRgbTensor` 的返回值
+ * （原样，包含 `data` 也无妨，多余字段会被忽略）传进来当 `letterbox`。
+ *
+ * 不做 NMS，原因同 `decodeFaces`：`nms` 由调用方对结果再调用一次。
+ */
+export function decodeFacesToSource(
+  outputs: Readonly<Record<string, Float32Array>>,
+  letterbox: Letterbox,
+  scoreThreshold: number,
+): FaceBox[] {
+  return decodeFaces(outputs, letterbox.target, scoreThreshold).map((box) => ({
+    rect: toSourceNormRect(box.rect, letterbox),
+    score: box.score,
+  }));
 }

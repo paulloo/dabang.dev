@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Pixels } from "@repo/image-core/pixels";
-import { decodeFaces, iou, nms, toRgbTensor, type FaceBox } from "./yunet";
+import { decodeFaces, decodeFacesToSource, iou, nms, toRgbTensor, type FaceBox } from "./yunet";
 
 const box = (x: number, y: number, size: number, score: number): FaceBox => ({
   rect: { x, y, width: size, height: size },
@@ -99,25 +99,21 @@ describe("toRgbTensor", () => {
     expect(result.height).toBe(8);
   });
 
-  it("scale 能把模型坐标换算回源图坐标", () => {
+  it("scale 与内容尺寸是手算出的具体数值，不是任意值都能通过", () => {
     // 100x50 源图，target=320：scale = min(320/100, 320/50) = 3.2，
     // 内容 320x160，offsetX=0，offsetY=(320-160)/2=80。
+    // 注意：这里只断言 toRgbTensor 直接返回的三个数字本身，不做「算出来再用
+    // 同一个 scale 除回去」这种对任何 scale 值都成立的重言式往返——那种写法
+    // 曾经在复审里被指出：即便 scale 被改错，往返算式依然能算出正确的 50，
+    // 因为除数和乘数用的是同一个（错误的）值,真正需要盯住的是 scale 本身
+    // 的具体数值有没有错。真正的「往返能还原源图坐标」由 decodeFacesToSource
+    // 的手算测试覆盖，那里的期望值是独立算出来的常量，不依赖被测函数的输出。
     const source = makePixels(100, 50, () => [1, 2, 3, 255]);
     const result = toRgbTensor(source, 320);
 
     expect(result.scale).toBeCloseTo(3.2, 6);
     expect(result.width).toBe(320);
     expect(result.height).toBe(160);
-
-    // 源图中心点 (50, 25) 应映射到画布 (50*3.2, 25*3.2+80) = (160, 160)。
-    const offsetX = (320 - result.width) / 2;
-    const offsetY = (320 - result.height) / 2;
-    const modelX = 50 * result.scale + offsetX;
-    const modelY = 25 * result.scale + offsetY;
-
-    // 逆向换算必须精确还原源图坐标——这是识别框最终落回原图的唯一依据。
-    expect((modelX - offsetX) / result.scale).toBeCloseTo(50, 6);
-    expect((modelY - offsetY) / result.scale).toBeCloseTo(25, 6);
   });
 });
 
@@ -212,5 +208,72 @@ describe("decodeFaces", () => {
 
   it("模型输出缺失时抛出可读错误，而不是静默返回空结果", () => {
     expect(() => decodeFaces({}, 32, 0.5)).toThrow();
+  });
+});
+
+describe("decodeFacesToSource", () => {
+  // 128x72 源图（16:9，非正方形，与真实模型 640 输入一样有非平凡的竖直留白），
+  // target=64：scale = min(64/128, 64/72) = min(0.5, 0.888...) = 0.5，
+  // 内容 64x36（宽贴满、高留白），offsetX=0，offsetY=(64-36)/2=14。
+  const letterbox = { scale: 0.5, width: 64, height: 36, target: 64 };
+
+  // stride 8，featSize=8（64/8），信号放在 row=3,col=2 → index=3*8+2=26，
+  // 刻意选中间格子而不是边缘，让方形张量坐标落在内容区域内部（不落进留白），
+  // 更贴近真实检测框会出现的位置。
+  function fakeOutputsAt64(): Record<string, Float32Array> {
+    const outputs: Record<string, Float32Array> = {};
+    for (const [stride, featSize] of [
+      [8, 8],
+      [16, 4],
+      [32, 2],
+    ] as const) {
+      const cellCount = featSize * featSize;
+      outputs[`cls_${stride}`] = new Float32Array(cellCount);
+      outputs[`obj_${stride}`] = new Float32Array(cellCount);
+      outputs[`bbox_${stride}`] = new Float32Array(cellCount * 4);
+    }
+    const index = 3 * 8 + 2;
+    outputs.cls_8[index] = 0.81;
+    outputs.obj_8[index] = 0.64;
+    outputs.bbox_8[index * 4 + 2] = Math.log(2);
+    outputs.bbox_8[index * 4 + 3] = Math.log(2);
+    return outputs;
+  }
+
+  // 手算期望值，完全独立于被测代码：
+  //
+  // decodeFaces 内部（未经本函数换算前）会算出：
+  //   cx=(2+0)*8=16, cy=(3+0)*8=24, w=h=exp(ln2)*8=16
+  //   x1=16-8=8, y1=24-8=16
+  //   模型归一化（÷target=64）：x=0.125, y=0.25, width=0.25, height=0.25
+  //
+  // 撤销 letterbox（offsetX=0, offsetY=14, scale=0.5, sourceWidth=64/0.5=128,
+  // sourceHeight=36/0.5=72）：
+  //   squareX=0.125*64=8   → (8-0)/0.5/128   = 16/128   = 0.125       （水平无留白，不变）
+  //   squareY=0.25*64=16   → (16-14)/0.5/72  = 4/72     ≈ 0.0555556   （竖直有留白，明显变了）
+  //   squareW=0.25*64=16   → 16/0.5/128      = 32/128   = 0.25         （宽度无留白，不变）
+  //   squareH=0.25*64=16   → 16/0.5/72       = 32/72    ≈ 0.4444444   （高度被留白拉伸，明显变了）
+  const expectedSourceRect = {
+    x: 0.125,
+    y: 4 / 72,
+    width: 0.25,
+    height: 32 / 72,
+  };
+  const expectedScore = 0.72;
+
+  it("输出坐标是源图归一化坐标，不是方形张量坐标——垂直方向因留白而与模型坐标明显不同", () => {
+    const boxes = decodeFacesToSource(fakeOutputsAt64(), letterbox, 0.5);
+    expect(boxes).toHaveLength(1);
+    expect(boxes[0].rect.x).toBeCloseTo(expectedSourceRect.x, 6);
+    expect(boxes[0].rect.y).toBeCloseTo(expectedSourceRect.y, 6);
+    expect(boxes[0].rect.width).toBeCloseTo(expectedSourceRect.width, 6);
+    expect(boxes[0].rect.height).toBeCloseTo(expectedSourceRect.height, 6);
+    expect(boxes[0].score).toBeCloseTo(expectedScore, 6);
+
+    // 对照组：同一份假输出直接喂给 decodeFaces（不做源图换算）应该得到不同的
+    // y/height——证明上面的期望值确实依赖了换算，不是凑巧和模型坐标相等。
+    const modelSpaceBoxes = decodeFaces(fakeOutputsAt64(), letterbox.target, 0.5);
+    expect(modelSpaceBoxes[0].rect.y).toBeCloseTo(0.25, 6);
+    expect(modelSpaceBoxes[0].rect.y).not.toBeCloseTo(expectedSourceRect.y, 2);
   });
 });
