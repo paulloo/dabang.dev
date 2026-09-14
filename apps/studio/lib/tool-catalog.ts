@@ -80,7 +80,7 @@ export function deriveTags(manifest: PluginManifest): string[] {
   else if (manifest.network === "model-download-only")
     tags.push("One-time download");
   else if (manifest.network === "optional-model-download")
-    tags.push("本地优先·可选模型");
+    tags.push("Optional model");
   if (caps.includes("offline")) tags.push("Offline");
   return tags;
 }

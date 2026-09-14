@@ -59,9 +59,9 @@ describe("deriveTags", () => {
     ]);
   });
 
-  it("optional-model-download tagged as 「本地优先·可选模型」", () => {
+  it("optional-model-download tagged as \"Optional model\"", () => {
     const tags = deriveTags(manifest({ network: "optional-model-download" as const }));
-    expect(tags).toContain("本地优先·可选模型");
+    expect(tags).toContain("Optional model");
   });
 
   it("optional-model-download not tagged as Local-only—it does use network", () => {

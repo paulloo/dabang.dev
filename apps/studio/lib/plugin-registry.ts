@@ -54,6 +54,6 @@ export function describeNetwork(network: PluginManifest["network"]): string {
   if (network === "model-download-only")
     return "One-time model download, then fully on-device.";
   if (network === "optional-model-download")
-    return "核心功能不联网；仅在使用可选的模型功能时一次性下载。";
+    return "Local-first — optional one-time model download only if you use it.";
   return "Requires network access.";
 }
