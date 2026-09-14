@@ -29,7 +29,11 @@ describe("parsePluginManifest", () => {
   });
 
   it("rejects a manifest missing a required field", () => {
-    const { id: _id, ...withoutId } = validManifest;
+    // 用 filter 而不是解构丢弃 `id`：解构会留下一个谁都不读的绑定，eslint 的
+    // no-unused-vars 会（正当地）报出来。
+    const withoutId = Object.fromEntries(
+      Object.entries(validManifest).filter(([key]) => key !== "id"),
+    );
     expect(() => parsePluginManifest(withoutId)).toThrow();
   });
 

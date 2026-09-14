@@ -37,6 +37,18 @@ export function scaleStrengthToProxy(
 }
 
 /**
+ * 把一个全分辨率的笔画半径换算成代理图上等效的半径。
+ *
+ * 独立导出是因为画布上的实时笔画预览也要用它：预览画在代理图尺寸的 canvas 上，
+ * 若直接用全分辨率半径描边，画出来的带宽会是真正落地的 1/ratio 倍——用户涂一条，
+ * 提交后只遮住其中一小条。这是隐私工具里最不能出的那种偏差，所以两处必须同源。
+ */
+export function scaleStrokeRadiusToProxy(radius: number, ratio: number): number {
+  if (ratio >= 1) return radius;
+  return Math.max(MIN_STROKE_RADIUS, radius * ratio);
+}
+
+/**
  * 把一组区域换算成代理图坐标系下的等效区域：`strength` 与笔画 `radius` 按 ratio 缩小，
  * 归一化坐标（`rect`、`points`）保持不变。
  */
@@ -49,7 +61,7 @@ export function regionsForProxy(regions: readonly Region[], ratio: number): Regi
     strength: scaleStrengthToProxy(region.strength, ratio, region.effect),
     shape:
       region.shape.kind === "stroke"
-        ? { ...region.shape, radius: Math.max(MIN_STROKE_RADIUS, region.shape.radius * ratio) }
+        ? { ...region.shape, radius: scaleStrokeRadiusToProxy(region.shape.radius, ratio) }
         : region.shape,
   }));
 }

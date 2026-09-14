@@ -28,17 +28,21 @@ import {
   type NormRect,
 } from "@repo/image-core/geometry";
 import { rectEntries, type Effect, type Region, type Shape } from "./lib/regions";
+import { scaleStrokeRadiusToProxy } from "./lib/regions-proxy";
 
 export type MosaicTool = "select" | "rect" | "brush";
 
 export type RegionCanvasProps = {
   previewBitmap: ImageData | null;
+  /** 代理图尺寸——所有 canvas 都按它开，画布里的一切像素量都在这个空间里。 */
   source: { width: number; height: number } | null;
   regions: readonly Region[];
   selectedId: string | null;
   tool: MosaicTool;
-  /** 全分辨率像素 */
+  /** 全分辨率像素。落到 canvas 上描边前必须先乘 `ratio` 换算到代理图空间。 */
   brushRadius: number;
+  /** 代理图 / 原图，见 protocol.ts 的 `LoadResult.ratio`。 */
+  ratio: number;
   compareOriginal: boolean;
   originalBitmap: ImageData | null;
   onSelect: (id: string | null) => void;
@@ -111,6 +115,7 @@ export function RegionCanvas(props: RegionCanvasProps): ReactElement {
     selectedId,
     tool,
     brushRadius,
+    ratio,
     compareOriginal,
     originalBitmap,
     onSelect,
@@ -159,7 +164,9 @@ export function RegionCanvas(props: RegionCanvasProps): ReactElement {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     if (points.length === 0) return;
     ctx.strokeStyle = "rgba(37, 99, 235, 0.6)";
-    ctx.lineWidth = brushRadius * 2;
+    // canvas 是代理图尺寸，brushRadius 是全分辨率像素——不换算就会画出一条比真正
+    // 落地的遮盖宽 1/ratio 倍的带子。用与提交路径同一个函数，两者不可能再分叉。
+    ctx.lineWidth = scaleStrokeRadiusToProxy(brushRadius, ratio) * 2;
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
     ctx.beginPath();
@@ -169,7 +176,7 @@ export function RegionCanvas(props: RegionCanvasProps): ReactElement {
       ctx.lineTo(point.x * canvas.width, point.y * canvas.height);
     }
     ctx.stroke();
-  }, [source, brushRadius]);
+  }, [source, brushRadius, ratio]);
 
   const clearBrushPreview = useCallback(() => {
     const canvas = brushCanvasRef.current;

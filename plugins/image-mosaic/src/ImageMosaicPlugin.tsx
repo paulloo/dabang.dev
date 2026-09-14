@@ -79,6 +79,8 @@ type Loaded = {
   file: File;
   sourceWidth: number;
   sourceHeight: number;
+  /** 代理图 / 原图。笔刷半径、强度等全分辨率像素量要靠它换算到画布空间。 */
+  ratio: number;
   clamped: boolean;
   /** 未经处理的代理图，供「按住对比原图」与首帧展示复用。 */
   original: ImageData;
@@ -293,6 +295,7 @@ export function ImageMosaicPlugin() {
         file,
         sourceWidth: result.sourceWidth,
         sourceHeight: result.sourceHeight,
+        ratio: result.ratio,
         clamped: result.clamped,
         original,
       });
@@ -489,6 +492,7 @@ export function ImageMosaicPlugin() {
                 selectedId={selectedId}
                 tool={tool}
                 brushRadius={brushRadius}
+                ratio={loaded.ratio}
                 compareOriginal={compareOriginal}
                 originalBitmap={loaded.original}
                 onSelect={setSelectedId}

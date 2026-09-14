@@ -14,10 +14,29 @@ import { createRegion } from "./lib/regions";
 let container: HTMLDivElement | null = null;
 let root: Root | null = null;
 
+// happy-dom 的 <canvas> 不实现 2d 上下文（getContext("2d") 恒为 null），用一个只
+// 记调用的假上下文顶替，才能断言笔画预览「用多宽的笔描的」。
+// 在 stroke() 那一刻快照 lineWidth：组件是先赋值再描边的。
+let strokeWidths: number[] = [];
+
 beforeEach(() => {
   // happy-dom 没有实现指针捕获；组件在 pointerdown 里会调它。
   Element.prototype.setPointerCapture = vi.fn();
   Element.prototype.releasePointerCapture = vi.fn();
+
+  strokeWidths = [];
+  HTMLCanvasElement.prototype.getContext = vi.fn(() => {
+    const ctx = {
+      lineWidth: 0,
+      putImageData: () => {},
+      clearRect: () => {},
+      beginPath: () => {},
+      moveTo: () => {},
+      lineTo: () => {},
+      stroke: () => strokeWidths.push(ctx.lineWidth),
+    };
+    return ctx;
+  }) as unknown as typeof HTMLCanvasElement.prototype.getContext;
 });
 
 afterEach(() => {
@@ -40,6 +59,7 @@ const baseProps: RegionCanvasProps = {
   selectedId: null,
   tool: "select",
   brushRadius: 24,
+  ratio: 1,
   compareOriginal: false,
   originalBitmap: null,
   onSelect: () => {},
@@ -217,5 +237,43 @@ describe("RegionCanvas: 空态", () => {
       root?.render(<RegionCanvas {...baseProps} source={null} regions={[rectRegion]} />);
     });
     expect(container.querySelectorAll(".mosaic-rect")).toHaveLength(0);
+  });
+});
+
+describe("RegionCanvas: 笔画预览的单位", () => {
+  // 刻意用非正方、非 1:1 的代理图：4000×3000 的原图经 PREVIEW_MAX_SIDE=1600
+  // 下采样成 1600×1200，ratio = 0.4。正方形或 ratio=1 的夹具分辨不出这个 bug——
+  // 这正是它此前能一路活到评审的原因。
+  const PROXY = { width: 1600, height: 1200 };
+
+  function paintStroke(canvas: HTMLElement): void {
+    pointer(canvas, "pointerdown", 100, 100);
+    pointer(canvas, "pointermove", 150, 120);
+    pointer(canvas, "pointerup", 150, 120);
+  }
+
+  it("brushRadius 是全分辨率像素，描边宽度必须按 ratio 换算到代理图空间", () => {
+    const canvas = mount({ tool: "brush", source: PROXY, brushRadius: 24, ratio: 0.4 });
+
+    paintStroke(canvas);
+
+    // 手算：24 全分辨率像素 × 0.4 = 9.6 代理像素半径，直径 19.2。
+    // 不换算的旧实现会画成 48——真正落地的遮盖只有它的 2/5 宽。
+    expect(strokeWidths.length).toBeGreaterThan(0);
+    for (const width of strokeWidths) expect(width).toBeCloseTo(19.2, 10);
+  });
+
+  it("ratio = 1（小图未下采样）时描边宽度就是直径本身", () => {
+    const canvas = mount({
+      tool: "brush",
+      source: { width: 400, height: 300 },
+      brushRadius: 24,
+      ratio: 1,
+    });
+
+    paintStroke(canvas);
+
+    expect(strokeWidths.length).toBeGreaterThan(0);
+    for (const width of strokeWidths) expect(width).toBeCloseTo(48, 10);
   });
 });

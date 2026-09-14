@@ -14,7 +14,13 @@ export function rectMask(bbox: PixelRect): CoverageMask {
   return { bbox, data };
 }
 
-/** 点到线段的距离平方。单点笔画退化成点到点。 */
+/**
+ * 点到线段的**距离**（不是距离平方）。单点笔画退化成点到点。
+ *
+ * 下游 `strokeMask` 把它线性地用在 `radius + 0.5 - distance` 里，换成平方会让覆盖
+ * 判据变成 `d² < radius + 0.5`：radius = 10 时笔画带宽从 10.5px 缩到 3.24px，
+ * 不报错、看着还像一条笔画，但遮盖面积只剩三成——隐私工具里最危险的那种静默退化。
+ */
 function distanceToSegment(
   px: number, py: number,
   ax: number, ay: number,

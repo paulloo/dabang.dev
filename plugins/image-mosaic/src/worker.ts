@@ -82,7 +82,13 @@ async function handleExport(payload: ExportPayload): Promise<ExportResult> {
   // 重新解码而不是缓存：整个会话都攥着一张全分辨率 RGBA 位图可能有 120MB，
   // 而导出只发生一次。
   const decoded = await decodeToImageData(session.file);
-  const result = applyRegions(decoded.data, payload.regions);
+
+  // 不传 maxSide 并不等于「拿到原分辨率」：decodeToImageData 无条件先过一遍像素预算
+  // （MAX_IMAGE_PIXELS / MAX_IMAGE_SIDE），超预算的图导出尺寸也小于原图。此时强度同样
+  // 要按实际解码尺寸换算，否则导出的马赛克会比预览更粗——与 handlePreview 同一个理由。
+  // 未超预算时 ratio === 1，regionsForProxy 原样返回入参，这条路径没有额外开销。
+  const exportRatio = decoded.data.width / decoded.sourceWidth;
+  const result = applyRegions(decoded.data, regionsForProxy(payload.regions, exportRatio));
 
   const bytes = await encodeImageDataToBytes(
     new ImageData(result.data, result.width, result.height),
