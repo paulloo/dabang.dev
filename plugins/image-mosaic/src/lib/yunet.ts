@@ -52,6 +52,34 @@ import { assertPixels, type Pixels } from "@repo/image-core/pixels";
  * 29 个框，且都是合理的人脸位置——两次独立的真实图片验证都指向同一个结论。
  * 因此下面的 `toRgbTensor` 直接写入原始像素值，不除以 255。
  *
+ * **通道顺序（复审第二轮，real-run 实测，不是凭 `face_detect.cpp` 读出来的
+ * 结论直接照抄）**：OpenCV `FaceDetectorYN::detect` 用
+ * `blobFromImage(image, scalefactor=1.0, size, mean=0, swapRB=false, ...)`
+ * 预处理——`image` 是 OpenCV 原生的 BGR `Mat`，`swapRB=false` 意味着**不**把
+ * B 和 R 换过来，所以喂进模型的三个通道顺序是 B, G, R，不是 R, G, B。
+ * 光读源码不足以下结论（Task 26 已经因为「凭印象写代码不验证」摔过一次跟头
+ * ——见上面「像素值范围」一节），所以这次专门设计了能区分两种顺序的实验：
+ * 用同一份 `decodeFacesToSource`/`nms`，只把 `toRgbTensor` 写入通道的顺序换
+ * 成 B,G,R 再对比：
+ *
+ * - 29 人 Solvay 合影**不能**用来分辨顺序——它的源文件是黑白扫描件（JPEG
+ *   components=1），R=G=B，交换哪两个通道结果都完全一样，而且 0.6 阈值下
+ *   两种顺序都精确输出 29 个框，分数分布逐位相同——这不是「顺序不重要」的
+ *   证据，是这张测试图对这个问题不敏感。
+ * - Lena（512×512 真彩色单人照）：R,G,B 顺序峰值 0.9106；B,G,R 顺序峰值
+ *   0.9126——B,G,R 更高，但只有一张脸、一个样本，差距也小，单独不足为凭。
+ * - Obama 一家四口官方合影（4096×2731 真彩色，已知恰好 4 张脸，未被
+ *   NMS/阈值封顶，是真正有区分力的测试图）：
+ *   - R,G,B 顺序，阈值 0.6：4 个框，分数 0.936 / 0.930 / 0.924 / 0.919
+ *     （min 0.9186，mean 0.9271，max 0.9359）；阈值降到 0.15 后**多冒出
+ *     第 5 个框**（分数仅 0.4264，位置不对应任何真实人脸——假阳性）。
+ *   - B,G,R 顺序，阈值 0.6：同样 4 个框，但分数普遍更高——0.944 / 0.934 /
+ *     0.933 / 0.932（min 0.9324，mean 0.9360，max 0.9442）；阈值降到
+ *     0.15 后**仍然只有 4 个框**，没有多余的假阳性。
+ *   四张真实人脸的分数在 B,G,R 顺序下全部更高，且更低阈值下没有引入假阳性，
+ *   而 R,G,B 顺序会——两项独立指标一致指向 B,G,R，因此 `toRgbTensor` 按
+ *   B, G, R 写入三个通道，不是代码原来凭直觉写的 R, G, B。
+ *
  * bbox / score 解码公式来自 OpenCV 官方 C++ 实现
  * `modules/objdetect/src/face_detect.cpp`（`FaceDetectorYN` 的真正后处理逻辑，
  * `opencv_zoo` 的 Python `yunet.py` 只是调用 `cv2.FaceDetectorYN`，不含解码代码）：
@@ -120,6 +148,12 @@ export function nms(boxes: readonly FaceBox[], iouThreshold: number): FaceBox[] 
  * 的画布上，输出 NCHW（3 × target × target）、原始 0..255 像素值的 `Float32Array`
  * （不做 [0,1] 归一化——原因见文件头「像素值范围」一节）。
  *
+ * **函数名沿用 `toRgbTensor`，但三个通道按 B, G, R 顺序写入，不是 R, G, B**
+ * ——见文件头「通道顺序」一节的实测数据。之所以不改函数名，是因为它描述的
+ * 是「把 RGBA 像素转成模型输入张量」这件事本身，通道顺序是 YuNet 这一个
+ * 模型的预处理细节，不是这个函数概念上做的事；改名反而会让调用方以为换了
+ * 模型就要再重新推一遍该叫什么。
+ *
  * 空白（未覆盖到源图内容的）像素保持为 0——letterbox 惯例的黑边填充。
  *
  * 返回的 `scale`、`width`/`height`（源图内容缩放后、贴到画布上的实际尺寸）
@@ -159,11 +193,12 @@ export function toRgbTensor(
       const srcIndex = (srcY * pixels.width + srcX) * 4;
       const dstIndex = dstY * target + (x + offsetX);
 
-      // 不除以 255：见本文件头「像素值范围」一节，YuNet 期望原始 0..255
-      // 的像素值（OpenCV `blobFromImage(scalefactor=1.0)` 的预处理约定）。
-      data[dstIndex] = pixels.data[srcIndex];
-      data[channelSize + dstIndex] = pixels.data[srcIndex + 1];
-      data[channelSize * 2 + dstIndex] = pixels.data[srcIndex + 2];
+      // 不除以 255（「像素值范围」一节），通道顺序 B, G, R 不是 R, G, B
+      // （「通道顺序」一节）——两条都是 real-run 实测钉死的，不是凭源码
+      // 读出来的直觉。`pixels.data` 是 RGBA：+0=R, +1=G, +2=B。
+      data[dstIndex] = pixels.data[srcIndex + 2]; // 通道 0 = B
+      data[channelSize + dstIndex] = pixels.data[srcIndex + 1]; // 通道 1 = G
+      data[channelSize * 2 + dstIndex] = pixels.data[srcIndex]; // 通道 2 = R
     }
   }
 
@@ -182,9 +217,14 @@ function requireOutput(
 }
 
 /** 单个 stride 的分数：sqrt(cls × obj)，见文件头引用的 OpenCV 源码。 */
+/** 钳到 [0,1]——OpenCV 源码两端都钳，本文件原来只钳了下限（复审第二轮指出）。 */
+function clampUnit(value: number): number {
+  return Math.min(1, Math.max(0, value));
+}
+
 function scoreAt(cls: Float32Array, obj: Float32Array, index: number): number {
-  const clsScore = Math.max(0, cls[index]);
-  const objScore = Math.max(0, obj[index]);
+  const clsScore = clampUnit(cls[index]);
+  const objScore = clampUnit(obj[index]);
   return Math.sqrt(clsScore * objScore);
 }
 

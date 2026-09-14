@@ -74,7 +74,9 @@ describe("toRgbTensor", () => {
   it("等比缩放并居中填充：横图贴满宽度，上下留黑边", () => {
     // 4x2 源图，target=8：scale = min(8/4, 8/2) = 2，内容变成 8x4，
     // 高度方向留白 (8-4)/2 = 2 行在上、2 行在下。
-    const source = makePixels(4, 2, (x, y) => [x === 0 && y === 0 ? 255 : 10, 0, 0, 255]);
+    // (0,0) 用三个互不相同的 R/G/B 值，让下面的通道顺序断言不可能靠巧合
+    // 通过——如果 G 和 B 相等，交换它们俩的测试就是摆设。
+    const source = makePixels(4, 2, (x, y) => [x === 0 && y === 0 ? 200 : 10, 100, 50, 255]);
     const result = toRgbTensor(source, 8);
 
     expect(result.scale).toBe(2);
@@ -84,13 +86,21 @@ describe("toRgbTensor", () => {
     const channelSize = 8 * 8;
     // 顶部留白行（y=0，画布第 0 行）应为 0——letterbox 黑边。
     expect(result.data[0]).toBe(0);
-    // 源图 (0,0) 映射到画布 (0, 2)（offsetY=2）。R 通道应还原成原始像素值
-    // 255——不除以 255。见文件头「像素值范围」一节：real-run 实测显示，
-    // 除以 255 会让 obj 分数系统性塌到 0（真人脸拿不到及格分），换回原始
-    // 0..255 才能复现 OpenCV `blobFromImage(scalefactor=1.0)` 的预处理。
+    // 源图 (0,0) 映射到画布 (0, 2)（offsetY=2）。
+    //
+    // 通道顺序是 B, G, R（不是 R, G, B），且不除以 255——两条都由 real-run
+    // 实测钉死，见文件头「像素值范围」与「通道顺序」两节：
+    //   - 除以 255 会让 obj 分数系统性塌到 0（真人脸拿不到及格分）；
+    //   - RGB 顺序在已知只有 4 张脸的彩色合影上，0.6 阈值下 4 个分数
+    //     0.9186~0.9359，0.15 阈值下多冒出一个假阳性（第 5 个框，分数
+    //     0.4264）；BGR 顺序同一张图分数普遍更高（0.9324~0.9442），且
+    //     0.15 阈值下仍然干干净净只有 4 个框，没有假阳性。
+    // 两个独立测量（Lena 单脸、四人合影的分数分布 + 低阈值假阳性）都指向
+    // BGR，因此这里钉死 BGR，不是 RGB。
     const mappedIndex = 2 * 8 + 0;
-    expect(result.data[mappedIndex]).toBe(255);
-    expect(result.data[channelSize + mappedIndex]).toBe(0);
+    expect(result.data[mappedIndex]).toBe(50); // 通道 0 = B
+    expect(result.data[channelSize + mappedIndex]).toBe(100); // 通道 1 = G
+    expect(result.data[channelSize * 2 + mappedIndex]).toBe(200); // 通道 2 = R
   });
 
   it("竖图贴满高度，左右留黑边", () => {
@@ -211,6 +221,19 @@ describe("decodeFaces", () => {
 
   it("模型输出缺失时抛出可读错误，而不是静默返回空结果", () => {
     expect(() => decodeFaces({}, 32, 0.5)).toThrow();
+  });
+
+  it("分数按 OpenCV 的约定钳制到 [0,1]——不只是下限，上限也要钳", () => {
+    // cls/obj 都给 1.5（> 1，比如某些导出图里出现的未经 sigmoid 的原始值）。
+    // 不钳上限的话，sqrt(1.5*1.5)=1.5——一个「置信度」超过 1 的荒谬分数。
+    // 钳到 [0,1] 后应该是 sqrt(1*1)=1。
+    const outputs = fakeOutputs();
+    outputs.cls_8[6] = 1.5;
+    outputs.obj_8[6] = 1.5;
+
+    const boxes = decodeFaces(outputs, 32, 0.5);
+    expect(boxes).toHaveLength(1);
+    expect(boxes[0].score).toBe(1);
   });
 });
 

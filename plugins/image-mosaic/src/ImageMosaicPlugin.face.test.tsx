@@ -24,6 +24,25 @@ let createdWorkerUrls: string[] = [];
 let nextDetectFaces: FaceBox[] = [];
 
 /**
+ * 让 `detect` 请求的回复卡住，直到测试显式调用 `releaseHeldDetect()`——
+ * 用来精确构造「识别进行中，用户先换了张图，识别结果才姗姗来迟」的时序，
+ * 而不必依赖真实计时器猜时间差。只影响 `detect`，`load`/`preview`/
+ * `export`/`release` 照常立即回声，换图（第二次 load）才能在这段等待期间
+ * 正常完成。
+ */
+let holdDetect = false;
+let heldDetectDeliveries: Array<() => void> = [];
+function holdNextDetect(): void {
+  holdDetect = true;
+}
+function releaseHeldDetect(): void {
+  holdDetect = false;
+  const deliveries = heldDetectDeliveries;
+  heldDetectDeliveries = [];
+  for (const deliver of deliveries) deliver();
+}
+
+/**
  * 同一个桩类同时扮演像素 worker 与人脸 worker：请求体里的 `type` 字段决定
  * 回声哪种结果。`load`/`preview`/`export`/`release` 回声固定的 4x4 空白位图
  * （同 ImageMosaicPlugin.test.tsx 的 FakeWorker），`detect` 回声
@@ -47,10 +66,17 @@ class FakeWorker {
   }
 
   postMessage(request: { requestId: string; type: string }): void {
-    queueMicrotask(() => {
-      const message: FakeMessage = { data: buildFakeResponse(request) };
-      for (const fn of this.listeners.get("message") ?? []) fn(message);
-    });
+    const deliver = () => {
+      queueMicrotask(() => {
+        const message: FakeMessage = { data: buildFakeResponse(request) };
+        for (const fn of this.listeners.get("message") ?? []) fn(message);
+      });
+    };
+    if (request.type === "detect" && holdDetect) {
+      heldDetectDeliveries.push(deliver);
+      return;
+    }
+    deliver();
   }
 
   terminate(): void {}
@@ -107,6 +133,8 @@ let root: Root | null = null;
 beforeEach(() => {
   createdWorkerUrls = [];
   nextDetectFaces = [];
+  holdDetect = false;
+  heldDetectDeliveries = [];
 });
 
 afterEach(() => {
@@ -195,8 +223,10 @@ describe("ImageMosaicPlugin: 人脸识别懒加载（optional-model-download 的
 
     expect(createdWorkerUrls.some((url) => url.includes("face.worker"))).toBe(false);
     // 像素 worker 该建的还是建了——这条断言排除了「根本没有 Worker 被创建」
-    // 这种让上一条断言变得毫无意义的退化情况。
-    expect(createdWorkerUrls.some((url) => url.includes("worker.ts"))).toBe(true);
+    // 这种让上一条断言变得毫无意义的退化情况。带前导斜杠是必须的：不带的话
+    // "worker.ts" 本身也是 "face.worker.ts" 的子串，这条断言会在两种 worker
+    // 都被创建时也误报「像素 worker 单独被创建」（复审第二轮指出的歧义）。
+    expect(createdWorkerUrls.some((url) => url.includes("/worker.ts"))).toBe(true);
   });
 
   it("点击「自动识别人脸」才第一次构造 face.worker", async () => {
@@ -335,6 +365,41 @@ describe("ImageMosaicPlugin: 识别结果是普通可编辑区域，整批算一
   });
 });
 
+describe("ImageMosaicPlugin: 识别结果的换图时序守卫（复审第二轮 Important 1）", () => {
+  it("识别 A 图进行中换成 B 图，A 图姗姗来迟的识别结果不会套到 B 图的区域列表上", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    nextDetectFaces = [box(0.1), box(0.5)]; // A 图「识别」出的两张脸
+
+    const panel = await mountLoaded(); // 加载 A 图（test.png）
+    holdNextDetect();
+    await clickDetect(panel); // 发起 A 图的识别请求，卡住不回复
+
+    // 换一张：卸载 RegionCanvas，重新挂出 ImageDropZone 的文件输入。
+    act(() => findButton(panel, "换一张").click());
+    expect(panel.textContent).toContain("拖入一张图片");
+
+    // 选一张新的图 B，走完它自己的 load 往返。
+    const fileB = new File([new Uint8Array(10)], "b.png", { type: "image/png" });
+    selectFile(panel, fileB);
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(panel.querySelector(".mosaic-canvas")).not.toBeNull(); // B 图已经加载完成
+
+    // 这时 A 图的识别结果才姗姗来迟。
+    await act(async () => {
+      releaseHeldDetect();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    // A 图的两张「脸」绝不能出现在 B 图的区域列表里——B 图从未被识别过。
+    expect(panel.querySelectorAll(".mosaic-region-row")).toHaveLength(0);
+    // 撤销按钮应该仍是禁用的：B 图什么历史都还没有，作废的识别结果不该
+    // 悄悄留下一步可撤销的记录。
+    expect(findButton(panel, "撤销").disabled).toBe(true);
+  });
+});
+
 describe("ImageMosaicPlugin: 空结果文案", () => {
   it("没识别到人脸时提示可以手动框选，绝不声称照片里没有人脸", async () => {
     vi.spyOn(window, "confirm").mockReturnValue(true);
@@ -346,5 +411,20 @@ describe("ImageMosaicPlugin: 空结果文案", () => {
     expect(panel.textContent).toContain(NO_FACES_MESSAGE);
     expect(panel.textContent).not.toContain("图中没有人脸");
     expect(panel.querySelectorAll(".mosaic-region-row")).toHaveLength(0);
+  });
+
+  it("空结果是信息提示（role=status），不是错误（role=alert）——模型没找到脸不该被当成程序故障", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    nextDetectFaces = [];
+    const panel = await mountLoaded();
+
+    await clickDetect(panel);
+
+    const notice = panel.querySelector('[role="status"]');
+    expect(notice?.textContent).toBe(NO_FACES_MESSAGE);
+    // 不能同时/改用 role="alert" 渲染同一条文案——那是留给下载/推理真的
+    // 失败时用的。
+    const alerts = Array.from(panel.querySelectorAll('[role="alert"]'));
+    expect(alerts.some((el) => el.textContent === NO_FACES_MESSAGE)).toBe(false);
   });
 });

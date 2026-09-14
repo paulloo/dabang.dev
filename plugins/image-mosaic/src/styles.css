@@ -184,6 +184,18 @@
     color: var(--green-dark);
   }
 
+  /* 「没有识别到人脸」是信息提示，不是失败——跟下方 .error-message（下载/
+     推理真的出错时用）刻意区分颜色，避免用户把「模型没找到脸」误当成故障。 */
+  .mosaic-notice {
+    margin-top: 14px;
+    padding: 12px 14px;
+    border: 1px solid var(--green);
+    border-radius: 9px;
+    color: var(--green-dark);
+    background: var(--green-soft);
+    font-size: 12px;
+  }
+
   /* ---------- 区域列表 ---------- */
 
   .mosaic-region-empty {

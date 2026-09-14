@@ -151,13 +151,33 @@ export function ImageMosaicPlugin() {
   const [error, setError] = useState<string | null>(null);
   const [detecting, setDetecting] = useState(false);
   const [detectProgress, setDetectProgress] = useState<string | null>(null);
+  // 「没有识别到人脸」是信息提示，不是故障——跟 `error`（下载/推理真的失败时
+  // 用，role="alert"）分开一个状态，渲染成不同的样式与 role="status"，
+  // 避免用户把「模型没找到脸」误当成程序出错了。
+  const [detectNotice, setDetectNotice] = useState<string | null>(null);
   // 只在「首次真正创建人脸 worker 的那次点击」弹一次确认，之后同一会话内
   // 不再重复打扰。不用 state：确认与否不影响渲染，只是一次性的守卫。
+  //
+  // 故意在「用户点了确定」那一刻就置 true，而不是等下载/识别真正成功之后
+  // ——即使第一次尝试因为网络问题下载失败，也不会在用户重试时再弹一遍确认。
+  // 用户已经对「要不要花这个一次性下载成本」表过态了，下载失败是网络问题，
+  // 不是他改变了主意；重试前反复确认只会是多余的摩擦。
   const faceConfirmedRef = useRef(false);
 
   // usePluginWorker 无法取消一次已发出的请求；单调递增的序号让过时的预览结果
   // 到达时能识别出自己已经作废，而不是覆盖当前更新的画面。
   const previewSeqRef = useRef(0);
+  // 同样的问题在人脸识别上更严重：预览错一帧只是画面闪一下，识别错一张图
+  // 会把 A 图的人脸框套到 B 图上——用户以为脸已经被遮住了，其实框根本不在
+  // 正确位置。复审发现的场景：识别 A 图进行中 → 点「换一张」→ 加载 B 图 →
+  // A 图的识别结果才回来 → 直接 push 到了 B 图的 history 里。只禁用「换一张」
+  // 按钮不够：文件输入本身也能在识别进行中被重新触发，跟 previewSeqRef
+  // 是同一类问题，用同一个模式解：在 addFiles/reset 每次真正换图时递增，
+  // handleDetectFaces 发起请求前记下当时的值，await 回来后如果已经变了就
+  // 丢弃结果——不单独复用 previewSeqRef，是因为那个序号在「区域变化触发去抖
+  // 预览」时也会递增（笔刷画一笔、换个效果），而那些操作不该让一次仍在
+  // 进行中的人脸识别作废。
+  const detectSeqRef = useRef(0);
 
   // 拖拽（移动/缩放）合并成一步撤销：手势进行中只替换 present，不 push；
   // draggingRef 标记「当前是否在一次手势中」，dragBaselineRef 存手势开始前
@@ -268,6 +288,7 @@ export function ImageMosaicPlugin() {
       });
       const original = toImageData(result.bytes, result.width, result.height);
       previewSeqRef.current += 1;
+      detectSeqRef.current += 1;
       setLoaded({
         file,
         sourceWidth: result.sourceWidth,
@@ -288,6 +309,7 @@ export function ImageMosaicPlugin() {
 
   function reset() {
     previewSeqRef.current += 1;
+    detectSeqRef.current += 1;
     setLoaded(null);
     setHistory(initHistory([]));
     setSelectedId(null);
@@ -375,9 +397,17 @@ export function ImageMosaicPlugin() {
       faceConfirmedRef.current = true;
     }
 
+    // 换图（reset / addFiles 成功）会递增这个序号——见其声明处的注释。发起
+    // 请求前记下当时的值，await 回来后如果已经变了，说明识别进行中用户已经
+    // 换了张图：这份结果属于一张已经不在屏幕上的旧图，绝不能套到新图的
+    // history 里，直接丢弃（连「没识别到」的提示也不显示，因为那条提示同样
+    // 是关于旧图的，此刻显示出来只会误导正在看新图的用户）。
+    const seq = detectSeqRef.current;
+
     setDetecting(true);
     setDetectProgress(null);
     setError(null);
+    setDetectNotice(null);
     try {
       // .slice() 拷贝一份新 buffer 再转移：loaded.original 要留着供预览/
       // 「按住对比原图」复用，转移它本体的 buffer 会把它变成 detached view。
@@ -390,16 +420,24 @@ export function ImageMosaicPlugin() {
       const result = await runFaceDetection<DetectPayload, DetectResult>(
         "detect",
         payload,
-        (progress) => setDetectProgress(`下载模型中…${Math.round(progress * 100)}%`),
+        (progress, message) => {
+          // total 未知时 worker 侧的 progress 永远是 0（见 face.worker.ts
+          // 的 respondProgress），百分比会卡在 0% 不动；这时用 worker 已经
+          // 算好的「已下载 N KB」兜底，而不是硬显示一个不会变化的 0%。
+          setDetectProgress(progress > 0 ? `下载模型中…${Math.round(progress * 100)}%` : (message ?? "下载模型中…"));
+        },
         [rgba],
       );
+
+      if (seq !== detectSeqRef.current) return; // 已经换图，结果作废
+
       if (result.faces.length === 0) {
-        setError(NO_FACES_MESSAGE);
+        setDetectNotice(NO_FACES_MESSAGE);
       } else {
         setHistory((current) => pushHistory(current, facesToRegions(current.present, result.faces)));
       }
     } catch (caught) {
-      setError(errorMessage(caught));
+      if (seq === detectSeqRef.current) setError(errorMessage(caught));
     } finally {
       setDetecting(false);
       setDetectProgress(null);
@@ -478,6 +516,11 @@ export function ImageMosaicPlugin() {
             {previewError && (
               <div className="error-message" role="alert">
                 {previewError}
+              </div>
+            )}
+            {detectNotice && (
+              <div className="mosaic-notice" role="status">
+                {detectNotice}
               </div>
             )}
 

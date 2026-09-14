@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite serve",
-    "build": "vite build",
+    "build": "vite build && bun scripts/check-dist-assets.ts",
     "preview": "vite preview",
     "test": "vitest",
     "typecheck": "tsc --noEmit",

@@ -127,6 +127,10 @@ self.onmessage = async (event: MessageEvent<PluginWorkerRequest<unknown>>) => {
     };
     self.postMessage(response);
   } catch (error) {
+    // faceErrorMessage 会把未知的原始引擎报错折叠成通用中文兜底——原始细节
+    // （wasm 堆栈、后端选择失败原因等）在这里落一份到 worker 自己的
+    // DevTools 控制台，开发者排查时还找得到，用户看到的是映射后的文案。
+    console.error("[face.worker] 人脸识别失败：", error);
     const response: PluginWorkerResponse<never> = {
       requestId,
       status: "error",
