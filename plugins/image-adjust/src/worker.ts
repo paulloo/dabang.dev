@@ -7,12 +7,11 @@ import {
   encodeImageDataToBytes,
   resolveBackground,
 } from "@repo/image-core/io";
+import { gaussianBlur, type Pixels } from "@repo/image-core/pixels";
 import type { PluginWorkerRequest, PluginWorkerResponse } from "@repo/plugin-sdk";
-import { gaussianBlur } from "./lib/blur";
 import { unsharpMask } from "./lib/sharpen";
 import { validateSettings, type AdjustSettings } from "./lib/adjust-options";
 import { settingsForProxy } from "./lib/preview";
-import type { Pixels } from "./lib/pixels";
 import type {
   ExportPayload,
   ExportResult,

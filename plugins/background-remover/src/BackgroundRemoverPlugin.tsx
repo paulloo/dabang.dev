@@ -1,25 +1,21 @@
 import { useEffect, useRef, useState } from "react";
 import { downloadZip } from "@repo/image-core";
-import { usePluginWorker } from "@repo/plugin-sdk";
 import {
-  MODEL_LABEL,
-  MODEL_SHA256,
-  MODEL_SIZE_BYTES,
-  MODEL_URL,
-} from "./config";
+  clearModel,
+  detectBackend,
+  fetchModel,
+  getCacheStatus,
+  type CacheStatus,
+  type CapabilityReport,
+} from "@repo/model-core";
+import { usePluginWorker } from "@repo/plugin-sdk";
+import { ISNET_ASSET } from "./config";
 import {
   buildOutputName,
   buildSummary,
   validateFile,
   type QueueItem,
 } from "./lib/batch";
-import { detectBackend, type CapabilityReport } from "./lib/capability";
-import {
-  clearModelCache,
-  fetchModel,
-  getCacheStatus,
-  type CacheStatus,
-} from "./lib/model-cache";
 import { composite, normalizeMask, type Background } from "./lib/postprocess";
 import type {
   InitPayload,
@@ -131,7 +127,7 @@ export function BackgroundRemoverPlugin() {
 
   useEffect(() => {
     let live = true;
-    void Promise.all([detectBackend(), getCacheStatus(MODEL_URL)]).then(
+    void Promise.all([detectBackend(), getCacheStatus(ISNET_ASSET)]).then(
       ([report, status]) => {
         if (live) {
           setCapability(report);
@@ -185,10 +181,9 @@ export function BackgroundRemoverPlugin() {
     setOpError(null);
     try {
       const modelBytes = await fetchModel(
-        MODEL_URL,
-        MODEL_SHA256,
+        ISNET_ASSET,
         (received, total) => setProgress({ received, total }),
-        controller.signal,
+        { signal: controller.signal },
       );
       setCacheStatus("cached");
       const result = await run<InitPayload, InitResult>(
@@ -305,7 +300,7 @@ export function BackgroundRemoverPlugin() {
   const percent = progress?.total
     ? Math.round((progress.received / progress.total) * 100)
     : null;
-  const modelSize = Math.round(MODEL_SIZE_BYTES / 1024 / 1024);
+  const modelSize = Math.round(ISNET_ASSET.sizeBytes / 1024 / 1024);
 
   return (
     <div className="app-shell tool-page bg-tool">
@@ -320,7 +315,7 @@ export function BackgroundRemoverPlugin() {
         <section className="model-panel" aria-live="polite">
           <div>
             <small>分割模型</small>
-            <b>{MODEL_LABEL}</b>
+            <b>{ISNET_ASSET.label}</b>
             <span>
               {cacheStatus === "cached"
                 ? "已缓存"
@@ -373,7 +368,7 @@ export function BackgroundRemoverPlugin() {
                 type="button"
                 disabled={busy}
                 onClick={() =>
-                  void clearModelCache(MODEL_URL).then(() => {
+                  void clearModel(ISNET_ASSET).then(() => {
                     setCacheStatus("missing");
                     setSessionReady(false);
                   })

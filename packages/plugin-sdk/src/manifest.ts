@@ -8,7 +8,12 @@ export const pluginManifestSchema = z.object({
   entry: z.string().min(1),
   wasm: z.string().min(1).optional(),
   permissions: z.array(z.enum(["file:read", "file:write"])),
-  network: z.union([z.boolean(), z.literal("model-download-only")]),
+  network: z.union([
+    z.boolean(),
+    z.literal("model-download-only"),
+    // 核心功能运行期零网络请求；仅当用户主动触发某个可选功能时才一次性下载模型。
+    z.literal("optional-model-download"),
+  ]),
   inputs: z.array(z.string()),
   outputs: z.array(z.string()),
   capabilities: z.array(

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { buildRegistry } from "./plugin-registry";
+import {
+  buildRegistry,
+  describeNetwork,
+  pluginRegistry,
+  pluginRoutes,
+} from "./plugin-registry";
 
 function manifest(id: string) {
   return {
@@ -26,5 +31,68 @@ describe("buildRegistry", () => {
     expect(() => buildRegistry([manifest("a"), manifest("a")])).toThrow(
       /Duplicate plugin manifest id: a/,
     );
+  });
+});
+
+describe("image-watermark registration", () => {
+  // Split into three assertions (manifest present / route mapped / network
+  // flag) rather than one test with several expects, so a broken route
+  // mapping fails distinguishably from a missing manifest entry or a wrong
+  // network flag instead of the first failing assertion masking the rest.
+  it("注册了 image-watermark manifest", () => {
+    const manifest = pluginRegistry.find(
+      (entry) => entry.id === "dev.dabang.image.watermark",
+    );
+    expect(manifest).toBeDefined();
+  });
+
+  it("image-watermark 路由可达", () => {
+    expect(pluginRoutes["dev.dabang.image.watermark"]).toBe(
+      "/image-watermark",
+    );
+  });
+
+  it("image-watermark 全程不联网", () => {
+    const manifest = pluginRegistry.find(
+      (entry) => entry.id === "dev.dabang.image.watermark",
+    );
+    expect(manifest?.network).toBe(false);
+  });
+});
+
+describe("image-mosaic registration", () => {
+  // Same split-assertion shape as the image-watermark suite above: each of
+  // registration / route mapping / network flag gets its own `it`, so a
+  // regression in one is never masked by the assertion above it failing
+  // first in a combined test.
+  it("注册了 image-mosaic manifest", () => {
+    const manifest = pluginRegistry.find(
+      (entry) => entry.id === "dev.dabang.image.mosaic",
+    );
+    expect(manifest).toBeDefined();
+  });
+
+  it("image-mosaic 路由可达", () => {
+    expect(pluginRoutes["dev.dabang.image.mosaic"]).toBe("/image-mosaic");
+  });
+
+  it("image-mosaic 声明为可选模型下载", () => {
+    const manifest = pluginRegistry.find(
+      (entry) => entry.id === "dev.dabang.image.mosaic",
+    );
+    expect(manifest?.network).toBe("optional-model-download");
+  });
+});
+
+describe("describeNetwork", () => {
+  it("returns distinct copy for optional-model-download vs other states", () => {
+    const descriptions = [
+      describeNetwork(false),
+      describeNetwork(true),
+      describeNetwork("model-download-only"),
+      describeNetwork("optional-model-download"),
+    ];
+    const unique = new Set(descriptions);
+    expect(unique.size).toBe(4);
   });
 });

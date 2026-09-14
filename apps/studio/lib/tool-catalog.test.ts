@@ -5,6 +5,7 @@ import {
   deriveCategory,
   deriveTags,
   filterCatalog,
+  getNetworkBadgeLabel,
   groupByCategory,
   presentCategories,
 } from "./tool-catalog";
@@ -56,6 +57,36 @@ describe("deriveTags", () => {
     expect(deriveTags(manifest({ network: "model-download-only" }))).toEqual([
       "One-time download",
     ]);
+  });
+
+  it("optional-model-download tagged as \"Optional model\"", () => {
+    const tags = deriveTags(manifest({ network: "optional-model-download" as const }));
+    expect(tags).toContain("Optional model");
+  });
+
+  it("optional-model-download not tagged as Local-only—it does use network", () => {
+    const tags = deriveTags(manifest({ network: "optional-model-download" as const }));
+    expect(tags).not.toContain("Local-only");
+  });
+});
+
+describe("getNetworkBadgeLabel", () => {
+  it("returns 'Local only' for network: false", () => {
+    expect(getNetworkBadgeLabel(false)).toBe("Local only");
+  });
+  it("returns 'One-time download' for network: 'model-download-only'", () => {
+    expect(getNetworkBadgeLabel("model-download-only")).toBe("One-time download");
+  });
+  it("returns 'Local first' for network: 'optional-model-download'", () => {
+    expect(getNetworkBadgeLabel("optional-model-download")).toBe("Local first");
+  });
+  it("returns 'Network opt-in' for network: true", () => {
+    expect(getNetworkBadgeLabel(true)).toBe("Network opt-in");
+  });
+  it("optional-model-download badge differs from fully-networked badge", () => {
+    const optionalLabel = getNetworkBadgeLabel("optional-model-download");
+    const fullyNetworkedLabel = getNetworkBadgeLabel(true);
+    expect(optionalLabel).not.toBe(fullyNetworkedLabel);
   });
 });
 

@@ -79,8 +79,18 @@ export function deriveTags(manifest: PluginManifest): string[] {
   if (manifest.network === false) tags.push("Local-only");
   else if (manifest.network === "model-download-only")
     tags.push("One-time download");
+  else if (manifest.network === "optional-model-download")
+    tags.push("Optional model");
   if (caps.includes("offline")) tags.push("Offline");
   return tags;
+}
+
+/** Short badge label for the tool card's top-line status indicator. */
+export function getNetworkBadgeLabel(network: PluginManifest["network"]): string {
+  if (network === false) return "Local only";
+  if (network === "model-download-only") return "One-time download";
+  if (network === "optional-model-download") return "Local first";
+  return "Network opt-in";
 }
 
 export function toCatalogEntry(

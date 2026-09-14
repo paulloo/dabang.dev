@@ -1,0 +1,12 @@
+{
+  "id": "dev.dabang.image.mosaic",
+  "name": "图片打码",
+  "version": "0.1.0",
+  "description": "在浏览器内对图片局部打马赛克、模糊或纯色遮盖，支持矩形框选与笔刷涂抹，可选一次性下载模型自动识别人脸，图片不出设备。",
+  "entry": "./src/ImageMosaicPlugin.tsx",
+  "permissions": ["file:read"],
+  "network": "optional-model-download",
+  "inputs": ["image/jpeg", "image/png", "image/webp"],
+  "outputs": ["image/png", "image/jpeg", "image/webp"],
+  "capabilities": ["offline"]
+}

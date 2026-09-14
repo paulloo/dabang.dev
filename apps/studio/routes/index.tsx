@@ -8,6 +8,7 @@ import {
 import {
   buildCatalog,
   filterCatalog,
+  getNetworkBadgeLabel,
   groupByCategory,
   presentCategories,
   type CatalogEntry,
@@ -240,6 +241,7 @@ function StudioHome() {
 
       <footer className="studio-home-footer">
         <span>DABANG LOCAL · WORKSPACE</span>
+        <Link to="/models">已下载的模型</Link>
         <a href="https://dabang.dev">
           Build a plugin <span aria-hidden="true">↗</span>
         </a>
@@ -255,7 +257,7 @@ function ToolCard({ entry }: { entry: CatalogEntry }) {
       <div className="studio-card-topline">
         <span className="studio-card-status">
           <i aria-hidden="true" />
-          {manifest.network === false ? "Local only" : "Network opt-in"}
+          {getNetworkBadgeLabel(manifest.network)}
         </span>
       </div>
 

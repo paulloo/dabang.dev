@@ -1,0 +1,332 @@
+/*
+ * Only what is specific to the watermark tool. The shell, drop zone, buttons
+ * and tokens come from @repo/image-core/styles.css, scoped to .image-tool.
+ * This is a walking skeleton — later tasks add the layout/parameter controls.
+ */
+@scope (.image-watermark-tool) {
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 32px;
+    align-items: end;
+    padding: 44px 0 30px;
+  }
+
+  .eyebrow {
+    margin: 0 0 12px;
+    color: var(--green);
+    font-size: 11px;
+    font-weight: 750;
+    letter-spacing: 0.16em;
+  }
+
+  .hero h1 {
+    margin: 0;
+    color: var(--ink);
+    font-family: Georgia, "Noto Serif SC", serif;
+    font-size: 42px;
+    font-weight: 500;
+    line-height: 1.16;
+  }
+
+  .hero-copy {
+    max-width: 520px;
+    margin: 16px 0 0;
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.7;
+  }
+
+  @media (max-width: 900px) {
+    .hero {
+      grid-template-columns: minmax(0, 1fr);
+      align-items: start;
+    }
+  }
+
+  .watermark-preview {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    border-radius: 16px;
+    background: var(--paper-dim, #f4f3ef);
+    /* free 模式下靠拖拽定位水印；没有这条，触摸屏上的拖拽手势会被当成
+       页面滚动吞掉，手指一动画面先滚走了。 */
+    touch-action: none;
+  }
+
+  .watermark-preview-canvas {
+    display: block;
+    max-width: 100%;
+    max-height: 100%;
+    width: auto;
+    height: auto;
+  }
+
+  .watermark-preview-empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 240px;
+    border-radius: 16px;
+    border: 1px dashed var(--line, #d8d6cf);
+    color: var(--muted);
+    font-size: 14px;
+  }
+
+  .watermark-preview-status {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: color-mix(in srgb, var(--ink, #1a1a1a) 55%, transparent);
+    color: #fff;
+    font-size: 14px;
+    text-align: center;
+    padding: 0 16px;
+  }
+
+  .watermark-preview-hint {
+    position: absolute;
+    bottom: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ink, #1a1a1a) 55%, transparent);
+    color: #fff;
+    font-size: 12px;
+    pointer-events: none;
+  }
+
+  /* ---------- batch action bar ---------- */
+
+  .watermark-batch-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-top: 16px;
+  }
+  .watermark-batch-bar .format-select {
+    flex: 1;
+    min-width: 160px;
+  }
+  .watermark-batch-bar .download-all {
+    width: auto;
+    margin-top: 0;
+    padding: 0 18px;
+  }
+
+  .ghost-button {
+    padding: 9px 14px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    color: var(--ink);
+    background: white;
+    font-size: 12px;
+    font-weight: 650;
+    cursor: pointer;
+    transition:
+      background 0.2s ease,
+      border-color 0.2s ease;
+  }
+  .ghost-button:hover:not(:disabled) {
+    border-color: var(--green);
+    background: var(--green-soft);
+  }
+  .ghost-button:disabled {
+    color: #b6bab3;
+    background: #f2f1ec;
+    cursor: not-allowed;
+  }
+
+  .text-button {
+    margin-left: 8px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--green);
+    font-size: 12px;
+    font-weight: 650;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+
+  .queue-item {
+    cursor: pointer;
+  }
+  .queue-item.is-selected {
+    border-color: var(--green);
+    box-shadow: 0 0 0 1px var(--green);
+  }
+
+  /* ---------- controls aside ---------- */
+
+  .watermark-controls-aside {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    padding: 24px;
+    border-left: 1px solid var(--line);
+    background: #fbfaf6;
+  }
+
+  .watermark-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .control-group {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .control-group legend {
+    padding: 0 0 2px;
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 750;
+  }
+
+  .segmented {
+    display: grid;
+    grid-auto-flow: column;
+    gap: 4px;
+    padding: 4px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: #efeee9;
+  }
+  .segmented button {
+    padding: 8px;
+    border: 0;
+    border-radius: 7px;
+    color: var(--muted);
+    background: transparent;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .segmented button.is-active {
+    color: var(--green-dark);
+    background: white;
+    box-shadow: 0 2px 6px rgba(45, 52, 44, 0.1);
+  }
+
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .field-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 650;
+  }
+  .field-head b {
+    color: var(--ink);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+  }
+  .field small {
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.5;
+  }
+  .field select,
+  .field input[type="text"] {
+    padding: 9px 10px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    color: var(--ink);
+    background: white;
+    font-size: 13px;
+  }
+  .field input[type="range"] {
+    width: 100%;
+    accent-color: var(--green);
+  }
+  .field input[type="color"] {
+    width: 44px;
+    height: 32px;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    background: none;
+  }
+  .field.field-inline {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .field.field-checkbox {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+  }
+  .field-hint {
+    margin: 0;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.6;
+  }
+  .field-hint.is-success {
+    color: var(--green-dark);
+  }
+
+  .anchor-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+  .anchor-grid button {
+    position: relative;
+    aspect-ratio: 1;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: white;
+    cursor: pointer;
+  }
+  .anchor-grid button span {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--muted);
+    transform: translate(-50%, -50%);
+  }
+  .anchor-grid button:hover {
+    border-color: var(--green);
+  }
+  .anchor-grid button.is-active {
+    border-color: var(--green);
+    background: var(--green-soft);
+  }
+  .anchor-grid button.is-active span {
+    background: var(--green-dark);
+  }
+
+  @media (max-width: 900px) {
+    .workspace {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .watermark-controls-aside {
+      border-left: 0;
+      border-top: 1px solid var(--line);
+    }
+  }
+}

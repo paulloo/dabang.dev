@@ -1,4 +1,4 @@
-import type { Backend } from "./lib/capability";
+import type { Backend } from "@repo/model-core";
 
 export type InitPayload = { modelBytes: ArrayBuffer; backend: Backend };
 /**
