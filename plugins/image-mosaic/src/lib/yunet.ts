@@ -37,6 +37,21 @@ import { assertPixels, type Pixels } from "@repo/image-core/pixels";
  * kps_* 输出（5 个关键点）解码后本任务用不上——`FaceBox` 只有 `rect` 和
  * `score`，打码只需要框——因此本文件不解码关键点，避免死代码。
  *
+ * **像素值范围（Task 27 复审补充，real-run 实测）**：`toRgbTensor` 最初把
+ * 像素值除以 255 归一化到 [0,1]（"神经网络输入通常这样做"的默认直觉）。用
+ * `onnxruntime-node` + 真实 YuNet 权重对一张已知有人脸的照片（512×512 Lena
+ * 测试图）跑通整条链路后发现：`obj_*` 分数系统性地趴在 0（`obj` 最大值
+ * 0.0008~0.0036，`sqrt(cls×obj)` 因此几乎恒为 0），而已知存在的人脸完全拿不
+ * 到及格分——这正是本文件顶部原本警告过的「误把 logits 当概率」的同一种
+ * 症状，但根因其实在输入端而不是输出端的激活函数：OpenCV 官方
+ * `FaceDetectorYN::detect` 用 `blobFromImage(image, scalefactor=1.0, ...)`
+ * 预处理，**scalefactor=1.0 意味着送进模型的是原始 0..255 的像素值，不做
+ * 任何归一化**。换回不除以 255 之后，同一张 Lena 图在 stride 32 上出现
+ * `obj` 峰值 0.9987、`sqrt(cls×obj)` 峰值 0.91 的高置信度检测；换到一张已知
+ * 恰好 29 人的历史合影（1927 年 Solvay 会议照）上，解码 + NMS 后精确输出
+ * 29 个框，且都是合理的人脸位置——两次独立的真实图片验证都指向同一个结论。
+ * 因此下面的 `toRgbTensor` 直接写入原始像素值，不除以 255。
+ *
  * bbox / score 解码公式来自 OpenCV 官方 C++ 实现
  * `modules/objdetect/src/face_detect.cpp`（`FaceDetectorYN` 的真正后处理逻辑，
  * `opencv_zoo` 的 Python `yunet.py` 只是调用 `cv2.FaceDetectorYN`，不含解码代码）：
@@ -102,7 +117,8 @@ export function nms(boxes: readonly FaceBox[], iouThreshold: number): FaceBox[] 
 
 /**
  * 把源图等比缩放（保持宽高比，长边贴合 `target`）后居中贴到 `target × target`
- * 的画布上，输出 NCHW（3 × target × target）、[0,1] 归一化的 `Float32Array`。
+ * 的画布上，输出 NCHW（3 × target × target）、原始 0..255 像素值的 `Float32Array`
+ * （不做 [0,1] 归一化——原因见文件头「像素值范围」一节）。
  *
  * 空白（未覆盖到源图内容的）像素保持为 0——letterbox 惯例的黑边填充。
  *
@@ -143,9 +159,11 @@ export function toRgbTensor(
       const srcIndex = (srcY * pixels.width + srcX) * 4;
       const dstIndex = dstY * target + (x + offsetX);
 
-      data[dstIndex] = pixels.data[srcIndex] / 255;
-      data[channelSize + dstIndex] = pixels.data[srcIndex + 1] / 255;
-      data[channelSize * 2 + dstIndex] = pixels.data[srcIndex + 2] / 255;
+      // 不除以 255：见本文件头「像素值范围」一节，YuNet 期望原始 0..255
+      // 的像素值（OpenCV `blobFromImage(scalefactor=1.0)` 的预处理约定）。
+      data[dstIndex] = pixels.data[srcIndex];
+      data[channelSize + dstIndex] = pixels.data[srcIndex + 1];
+      data[channelSize * 2 + dstIndex] = pixels.data[srcIndex + 2];
     }
   }
 

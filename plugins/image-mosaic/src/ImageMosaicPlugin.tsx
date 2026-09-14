@@ -32,6 +32,11 @@ import { RegionCanvas, type MosaicTool } from "./RegionCanvas";
 import { RegionList } from "./RegionList";
 import { buildMosaicOutputName } from "./lib/export-settings";
 import {
+  FACE_DETECTION_CONFIRM_MESSAGE,
+  NO_FACES_MESSAGE,
+  facesToRegions,
+} from "./lib/face-regions";
+import {
   canRedo,
   canUndo,
   initHistory,
@@ -57,6 +62,7 @@ import type {
   PreviewPayload,
   PreviewResult,
 } from "./protocol";
+import type { DetectPayload, DetectResult } from "./face-protocol";
 
 const ACCEPT = "image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp";
 const PREVIEW_DEBOUNCE_MS = 80;
@@ -143,6 +149,11 @@ export function ImageMosaicPlugin() {
   const [quality, setQuality] = useState(DEFAULT_EXPORT_QUALITY);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [detecting, setDetecting] = useState(false);
+  const [detectProgress, setDetectProgress] = useState<string | null>(null);
+  // 只在「首次真正创建人脸 worker 的那次点击」弹一次确认，之后同一会话内
+  // 不再重复打扰。不用 state：确认与否不影响渲染，只是一次性的守卫。
+  const faceConfirmedRef = useRef(false);
 
   // usePluginWorker 无法取消一次已发出的请求；单调递增的序号让过时的预览结果
   // 到达时能识别出自己已经作废，而不是覆盖当前更新的画面。
@@ -169,6 +180,16 @@ export function ImageMosaicPlugin() {
 
   const { run } = usePluginWorker(
     () => new Worker(new URL("./worker.ts", import.meta.url), { type: "module" }),
+  );
+
+  // `usePluginWorker` 的 `run()` 才是真正构造 Worker 的地方（见其 `ensureWorker`）
+  // ——这里只是把工厂函数登记进 hook，`new Worker("./face.worker.ts", ...)` 本身
+  // 要等 `handleDetectFaces` 真的调用 `runFaceDetection(...)` 才会执行。没点过
+  // 「自动识别人脸」的会话因此既不拉取 face.worker.ts 的字节码，也不执行它顶层
+  // 的 `onnxruntime-web` import——manifest 的 `optional-model-download` 靠的就是
+  // 这一点，改动这段代码前必须再读一遍 `face.worker.ts` 顶部的文件说明。
+  const { run: runFaceDetection } = usePluginWorker(
+    () => new Worker(new URL("./face.worker.ts", import.meta.url), { type: "module" }),
   );
 
   useEffect(() => {
@@ -343,6 +364,48 @@ export function ImageMosaicPlugin() {
     setHistory(redo);
   }
 
+  // 首次点击才弹确认、才创建 face.worker——见上方 runFaceDetection 声明处的
+  // 注释。识别结果整批 push 一次历史（facesToRegions 只是纯转换，不碰
+  // history），因此一次撤销能撤掉整批检测结果。
+  async function handleDetectFaces() {
+    if (!loaded || detecting) return;
+
+    if (!faceConfirmedRef.current) {
+      if (!window.confirm(FACE_DETECTION_CONFIRM_MESSAGE)) return;
+      faceConfirmedRef.current = true;
+    }
+
+    setDetecting(true);
+    setDetectProgress(null);
+    setError(null);
+    try {
+      // .slice() 拷贝一份新 buffer 再转移：loaded.original 要留着供预览/
+      // 「按住对比原图」复用，转移它本体的 buffer 会把它变成 detached view。
+      const rgba = loaded.original.data.slice().buffer;
+      const payload: DetectPayload = {
+        rgba,
+        width: loaded.original.width,
+        height: loaded.original.height,
+      };
+      const result = await runFaceDetection<DetectPayload, DetectResult>(
+        "detect",
+        payload,
+        (progress) => setDetectProgress(`下载模型中…${Math.round(progress * 100)}%`),
+        [rgba],
+      );
+      if (result.faces.length === 0) {
+        setError(NO_FACES_MESSAGE);
+      } else {
+        setHistory((current) => pushHistory(current, facesToRegions(current.present, result.faces)));
+      }
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setDetecting(false);
+      setDetectProgress(null);
+    }
+  }
+
   async function handleExport() {
     if (!loaded) return;
     setBusy(true);
@@ -428,6 +491,14 @@ export function ImageMosaicPlugin() {
                   </span>
                 </div>
                 <div className="stage-actions">
+                  <button
+                    type="button"
+                    className="ghost-button"
+                    onClick={() => void handleDetectFaces()}
+                    disabled={detecting}
+                  >
+                    {detecting ? (detectProgress ?? "识别中…") : "自动识别人脸"}
+                  </button>
                   <button
                     type="button"
                     className="ghost-button"

@@ -11,6 +11,10 @@ describe("modelRegistry", () => {
     expect(modelRegistry.some((asset) => asset.id === "isnet-general-use")).toBe(true);
   });
 
+  it("包含 image-mosaic 的 YuNet", () => {
+    expect(modelRegistry.some((asset) => asset.id === "yunet-face-2023mar")).toBe(true);
+  });
+
   it("每个条目至少两个镜像——单点源在国内经常不可达", () => {
     for (const asset of modelRegistry) {
       expect(asset.mirrors.length).toBeGreaterThanOrEqual(2);

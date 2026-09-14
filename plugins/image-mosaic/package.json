@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./config": "./src/config.ts",
     "./manifest.json": "./manifest.json",
     "./package.json": "./package.json"
   },
@@ -16,6 +17,7 @@
     "@repo/image-core": "workspace:*",
     "@repo/model-core": "workspace:*",
     "@repo/plugin-sdk": "workspace:*",
+    "onnxruntime-web": "^1.23.0",
     "react": "^19.2.3",
     "react-dom": "^19.2.3"
   },
