@@ -4,6 +4,14 @@ import type {
 } from "@repo/plugin-sdk";
 import { mergePdfs } from "./lib/merge";
 import { organizePdf } from "./lib/organize";
+import {
+  assertOffscreenCanvas,
+  createOverlayRasterizer,
+  prepareLogo,
+  rasterizePageNumberText,
+} from "./lib/raster";
+import { stampPageNumbers } from "./lib/stamp-page-numbers";
+import { stampWatermark } from "./lib/stamp-watermark";
 import { loadPdf } from "./lib/pdf-load";
 import { reorderPdf } from "./lib/reorder";
 import { splitPdf } from "./lib/split";
@@ -12,12 +20,16 @@ import type {
   MergeResult,
   OrganizePayload,
   OrganizeResult,
+  PageNumberPayload,
+  PageNumberResult,
   ProbePayload,
   ProbeResult,
   ReorderPayload,
   ReorderResult,
   SplitPayload,
   SplitResult,
+  WatermarkPayload,
+  WatermarkResult,
 } from "./protocol";
 
 function errorMessage(error: unknown): string {
@@ -33,7 +45,9 @@ self.onmessage = async (event: MessageEvent<PluginWorkerRequest>) => {
       | MergeResult
       | SplitResult
       | ReorderResult
-      | OrganizeResult;
+      | OrganizeResult
+      | WatermarkResult
+      | PageNumberResult;
     if (type === "probe") {
       const document = await loadPdf(
         new Uint8Array((payload as ProbePayload).fileBytes),
@@ -63,6 +77,30 @@ self.onmessage = async (event: MessageEvent<PluginWorkerRequest>) => {
       const input = payload as OrganizePayload;
       result = {
         bytes: await organizePdf(new Uint8Array(input.fileBytes), input.ops),
+      };
+    } else if (type === "watermark") {
+      const input = payload as WatermarkPayload;
+      assertOffscreenCanvas();
+      await prepareLogo(input.logo);
+      result = {
+        bytes: await stampWatermark(
+          new Uint8Array(input.fileBytes),
+          input.pages,
+          createOverlayRasterizer(input.settings),
+        ),
+      };
+    } else if (type === "page-numbers") {
+      const input = payload as PageNumberPayload;
+      result = {
+        bytes: await stampPageNumbers(
+          new Uint8Array(input.fileBytes),
+          input.pages,
+          input.options,
+          async (text, fontSize, color) => {
+            assertOffscreenCanvas();
+            return rasterizePageNumberText(text, fontSize, color);
+          },
+        ),
       };
     } else {
       return;

@@ -51,7 +51,17 @@ describe("PageGrid", () => {
   it("shows an image, an error label and a skeleton per state", () => {
     const host = mount(
       thumbs([
-        [1, { status: "ready", url: "blob:one", width: 100, height: 141 }],
+        [
+          1,
+          {
+            status: "ready",
+            url: "blob:one",
+            width: 100,
+            height: 141,
+            pageWidth: 595,
+            pageHeight: 842,
+          },
+        ],
         [2, { status: "error" }],
       ]),
     );

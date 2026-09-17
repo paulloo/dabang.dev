@@ -1,6 +1,7 @@
-import { useRef, useState } from "react";
+import { Suspense, lazy, useRef, useState } from "react";
 import { usePluginWorker } from "@repo/plugin-sdk";
 import { FileList } from "./components/FileList";
+import { ModeTabs } from "./components/ModeTabs";
 import { ImportZone } from "./components/ImportZone";
 import { errorMessage } from "./download";
 import {
@@ -13,6 +14,7 @@ import {
 } from "./exports";
 import { usePageEdits } from "./hooks/use-page-edits";
 import { usePageThumbnails } from "./hooks/use-page-thumbnails";
+import { useStampOptions } from "./hooks/use-stamp-options";
 import {
   usePdfFiles,
   type PdfItem,
@@ -25,14 +27,18 @@ import {
   type ImageFormat,
 } from "./lib/render-options";
 import { isDirty } from "./lib/page-edits";
+import { toSplitSelection } from "./lib/page-range";
 import { resolveSelection, toggleRangeInput } from "./lib/selection";
 import { ImageOptions } from "./modes/ImageOptions";
-import { EXPORT_LABELS, MODES, MODE_LABELS, type Mode } from "./modes/mode";
+import { EXPORT_LABELS, type Mode } from "./modes/mode";
 import { OrganizeMode } from "./modes/OrganizeMode";
 import { RangeSelection } from "./modes/RangeSelection";
 import type { SplitGrouping } from "./protocol";
+import { exportPageNumbers, exportWatermark } from "./stamp-exports";
 
 type Progress = { done: number; total: number };
+
+const StampPanel = lazy(() => import("./modes/StampPanel"));
 
 export function PdfToolkitPlugin() {
   const [mode, setMode] = useState<Mode>("merge");
@@ -62,8 +68,11 @@ export function PdfToolkitPlugin() {
     wantsThumbnailsRef.current ? (active?.file ?? null) : null,
   );
   const edits = usePageEdits(active);
+  const stamp = useStampOptions();
 
-  const selectionMode = mode === "reorder" || mode === "image" ? mode : "split";
+  const isStamp = mode === "watermark" || mode === "numbers";
+  const selectionMode =
+    mode === "reorder" || mode === "image" ? mode : isStamp ? "stamp" : "split";
   const selection = active
     ? resolveSelection(selectionMode, rangeInput, active.pageCount)
     : null;
@@ -119,6 +128,21 @@ export function PdfToolkitPlugin() {
       return;
     }
     const { target, range } = requireTarget();
+    if (isStamp) {
+      const pages = toSplitSelection(range).merged;
+      if (mode === "watermark") {
+        await exportWatermark(
+          run,
+          target.file,
+          pages,
+          stamp.watermark,
+          stamp.logo.file,
+        );
+      } else {
+        await exportPageNumbers(run, target.file, pages, stamp.numbers);
+      }
+      return;
+    }
     if (mode === "reorder") await exportReorder(run, target.file, range);
     else if (mode === "split")
       await exportSplit(run, target.file, range, grouping);
@@ -156,26 +180,18 @@ export function PdfToolkitPlugin() {
     <div className="app-shell tool-page pdf-tool">
       <header className="pdf-hero">
         <p>LOCAL-FIRST DOCUMENT TOOL</p>
-        <h1>PDF 合并、拆分、页面编辑与转图片</h1>
+        <h1>PDF 合并、拆分、编辑、水印与页码</h1>
         <span>所有文件只在浏览器本地处理，不上传、不联网。</span>
       </header>
       <main className="pdf-workspace">
-        <nav className="pdf-tabs" aria-label="处理模式">
-          {MODES.map((value) => (
-            <button
-              key={value}
-              className={mode === value ? "active" : ""}
-              type="button"
-              onClick={() => {
-                setMode(value);
-                setOpError(null);
-                setNotice(null);
-              }}
-            >
-              {MODE_LABELS[value]}
-            </button>
-          ))}
-        </nav>
+        <ModeTabs
+          mode={mode}
+          onSelect={(value) => {
+            setMode(value);
+            setOpError(null);
+            setNotice(null);
+          }}
+        />
 
         <ImportZone onFiles={(list) => setOpError(files.addFiles(list))} />
 
@@ -188,31 +204,29 @@ export function PdfToolkitPlugin() {
           onRemove={removeFile}
         />
 
-        {(mode === "split" || mode === "reorder" || mode === "image") &&
-          active &&
-          selection && (
-            <RangeSelection
-              mode={selectionMode}
-              pageCount={active.pageCount}
-              rangeInput={rangeInput}
-              onRangeInput={setRangeInput}
-              grouping={grouping}
-              onGrouping={setGrouping}
-              rangeError={selection.rangeError}
-              selected={selection.selected}
-              thumbnails={thumbnails}
-              onToggle={(page) =>
-                setRangeInput(
-                  toggleRangeInput(
-                    selectionMode,
-                    selection.selected,
-                    page,
-                    selection.rangeError !== null,
-                  ),
-                )
-              }
-            />
-          )}
+        {mode !== "merge" && mode !== "organize" && active && selection && (
+          <RangeSelection
+            mode={selectionMode}
+            pageCount={active.pageCount}
+            rangeInput={rangeInput}
+            onRangeInput={setRangeInput}
+            grouping={grouping}
+            onGrouping={setGrouping}
+            rangeError={selection.rangeError}
+            selected={selection.selected}
+            thumbnails={thumbnails}
+            onToggle={(page) =>
+              setRangeInput(
+                toggleRangeInput(
+                  selectionMode,
+                  selection.selected,
+                  page,
+                  selection.rangeError !== null,
+                ),
+              )
+            }
+          />
+        )}
 
         {mode === "organize" && active && edits.state && (
           <OrganizeMode
@@ -220,6 +234,17 @@ export function PdfToolkitPlugin() {
             dispatch={edits.dispatch}
             thumbnails={thumbnails}
           />
+        )}
+
+        {isStamp && active && selection && selection.selected.length > 0 && (
+          <Suspense fallback={<p className="pdf-note">正在加载参数面板…</p>}>
+            <StampPanel
+              mode={mode}
+              stamp={stamp}
+              pages={selection.selected}
+              thumbnails={thumbnails}
+            />
+          </Suspense>
         )}
 
         {mode === "image" && active && (
@@ -239,7 +264,11 @@ export function PdfToolkitPlugin() {
         <div className="pdf-actionbar">
           <button
             type="button"
-            disabled={busy || (mode === "image" && !dpiParse.ok)}
+            disabled={
+              busy ||
+              (mode === "image" && !dpiParse.ok) ||
+              (mode === "numbers" && stamp.numbersError !== null)
+            }
             onClick={() => void runExport()}
           >
             {busy

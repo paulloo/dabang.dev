@@ -31,7 +31,10 @@ describe("validateDpi", () => {
   it("拒绝空值、非整数与越界值", () => {
     expect(validateDpi("")).toEqual({ ok: false, error: "请输入 DPI" });
     expect(validateDpi("abc")).toEqual({ ok: false, error: "DPI 必须是整数" });
-    expect(validateDpi("150.5")).toEqual({ ok: false, error: "DPI 必须是整数" });
+    expect(validateDpi("150.5")).toEqual({
+      ok: false,
+      error: "DPI 必须是整数",
+    });
     expect(validateDpi("35")).toEqual({
       ok: false,
       error: "DPI 需在 36 到 600 之间",

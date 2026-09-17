@@ -54,9 +54,7 @@ export function dpiToScale(dpi: number): number {
   return dpi / PDF_POINTS_PER_INCH;
 }
 
-export type DpiParse =
-  | { ok: true; dpi: number }
-  | { ok: false; error: string };
+export type DpiParse = { ok: true; dpi: number } | { ok: false; error: string };
 
 export function validateDpi(input: string): DpiParse {
   const compact = input.trim();

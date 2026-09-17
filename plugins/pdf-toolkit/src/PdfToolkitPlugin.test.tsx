@@ -89,6 +89,8 @@ describe("PdfToolkitPlugin shell", () => {
       "拆分 / 提取",
       "重排 / 删除",
       "页面编辑",
+      "水印",
+      "页码",
       "转图片",
     ]);
     act(() => tab(host, "拆分 / 提取").click());
@@ -188,6 +190,35 @@ describe("PdfToolkitPlugin shell", () => {
     createUrl.mockRestore();
     revokeUrl.mockRestore();
     anchorClick.mockRestore();
+  });
+
+  it("disables page-number export while the template is invalid", async () => {
+    const host = mount();
+    await dropFiles(host, [pdf()]);
+    act(() => tab(host, "页码").click());
+    // 参数面板是按需加载的，等懒加载模块落地。
+    await vi.waitFor(() => {
+      if (!host.querySelector("#pdf-number-template"))
+        throw new Error("面板未加载");
+    });
+    const template = host.querySelector<HTMLInputElement>(
+      "#pdf-number-template",
+    );
+    if (!template) throw new Error("缺少模板输入框");
+    const setter = Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      "value",
+    )?.set;
+    act(() => {
+      setter?.call(template, "no number");
+      template.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const exportButton = host.querySelector<HTMLButtonElement>(
+      ".pdf-actionbar > button",
+    );
+    expect(exportButton?.textContent).toBe("导出加页码的 PDF");
+    expect(exportButton?.disabled).toBe(true);
+    expect(host.textContent).toContain("模板必须包含 {n}");
   });
 
   it("asks before removing the active file with unsaved page edits", async () => {

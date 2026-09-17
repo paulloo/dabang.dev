@@ -6,7 +6,8 @@ import {
   type PageRangeParse,
 } from "./page-range";
 
-export type SelectionMode = "split" | "reorder" | "image";
+/** `stamp`：水印 / 页码，选择语义与拆分相同（升序去重）。 */
+export type SelectionMode = "split" | "reorder" | "image" | "stamp";
 
 export type SelectionState = {
   parsed: PageRangeParse;

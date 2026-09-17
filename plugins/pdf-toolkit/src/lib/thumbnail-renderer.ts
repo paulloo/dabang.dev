@@ -11,7 +11,15 @@ import { thumbnailScale } from "./thumbnail-size";
 const THUMBNAIL_QUALITY = 0.7;
 const THUMBNAIL_MIMES = ["image/webp", "image/jpeg"] as const;
 
-export type ThumbnailResult = { blob: Blob; width: number; height: number };
+export type ThumbnailResult = {
+  blob: Blob;
+  /** 位图像素 */
+  width: number;
+  height: number;
+  /** 页面可见尺寸（pt，已应用 /Rotate），供按真实比例预览水印与页码 */
+  pageWidth: number;
+  pageHeight: number;
+};
 export type OpenedPdf = {
   document: PDFDocumentProxy;
   destroy: () => Promise<void>;
@@ -66,6 +74,8 @@ export async function renderThumbnail(
           blob: encoded.blob,
           width: canvas.width,
           height: canvas.height,
+          pageWidth: base.width,
+          pageHeight: base.height,
         };
     }
     throw new Error("缩略图编码失败");

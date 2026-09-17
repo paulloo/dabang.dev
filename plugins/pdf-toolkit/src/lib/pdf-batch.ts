@@ -13,7 +13,7 @@ export function pdfBaseName(name: string): string {
 
 export function buildOutputName(
   name: string,
-  suffix: "页面" | "重排" | "已编辑",
+  suffix: "页面" | "重排" | "已编辑" | "水印" | "页码",
 ): string {
   return `${pdfBaseName(name)}-${suffix}.pdf`;
 }

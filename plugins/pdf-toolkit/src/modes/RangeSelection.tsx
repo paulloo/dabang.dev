@@ -78,7 +78,9 @@ export function RangeSelection(props: RangeSelectionProps) {
       <p className="pdf-note">
         {mode === "image"
           ? "导出为图片会丢失文字层，结果无法再检索或复制文本。"
-          : "复制页面时，书签、大纲等文档级结构可能不会保留。"}
+          : mode === "stamp"
+            ? "水印与页码会叠加在所选页面的最上层。"
+            : "复制页面时，书签、大纲等文档级结构可能不会保留。"}
       </p>
     </section>
   );
