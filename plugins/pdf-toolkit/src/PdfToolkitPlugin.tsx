@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { usePluginWorker } from "@repo/plugin-sdk";
 import { FileList } from "./components/FileList";
 import { ImportZone } from "./components/ImportZone";
@@ -10,6 +10,7 @@ import {
   exportSplit,
   type ParsedRange,
 } from "./exports";
+import { usePageThumbnails } from "./hooks/use-page-thumbnails";
 import {
   usePdfFiles,
   type PdfItem,
@@ -49,6 +50,13 @@ export function PdfToolkitPlugin() {
     setRangeInput((value) => value || `1-${pageCount}`),
   );
   const { active } = files;
+
+  // 用户第一次进入需要缩略图的模式后才打开 pdf.js，此后切回「合并」也保持，避免反复重建。
+  const wantsThumbnailsRef = useRef(false);
+  if (mode !== "merge") wantsThumbnailsRef.current = true;
+  const thumbnails = usePageThumbnails(
+    wantsThumbnailsRef.current ? (active?.file ?? null) : null,
+  );
 
   const selectionMode = mode === "merge" ? "split" : mode;
   const selection = active
@@ -159,6 +167,7 @@ export function PdfToolkitPlugin() {
             onGrouping={setGrouping}
             rangeError={selection.rangeError}
             selected={selection.selected}
+            thumbnails={thumbnails}
             onToggle={(page) =>
               setRangeInput(
                 toggleRangeInput(

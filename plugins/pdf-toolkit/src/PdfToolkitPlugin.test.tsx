@@ -8,9 +8,18 @@ vi.mock("@repo/plugin-sdk", () => ({
   usePluginWorker: () => ({ run: runMock }),
 }));
 
+vi.mock("./hooks/use-page-thumbnails", async () => {
+  const actual = await vi.importActual<
+    typeof import("./hooks/use-page-thumbnails")
+  >("./hooks/use-page-thumbnails");
+  return { ...actual, usePageThumbnails: () => actual.EMPTY_THUMBNAILS };
+});
+
 import { PdfToolkitPlugin } from "./PdfToolkitPlugin";
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+(
+  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+).IS_REACT_ACT_ENVIRONMENT = true;
 
 let container: HTMLDivElement | null = null;
 let root: Root | null = null;
@@ -45,7 +54,9 @@ async function flush(): Promise<void> {
 }
 
 function pdf(name = "a.pdf"): File {
-  return new File([new Uint8Array([37, 80, 68, 70])], name, { type: "application/pdf" });
+  return new File([new Uint8Array([37, 80, 68, 70])], name, {
+    type: "application/pdf",
+  });
 }
 
 async function dropFiles(host: HTMLElement, files: File[]): Promise<void> {
@@ -60,9 +71,9 @@ async function dropFiles(host: HTMLElement, files: File[]): Promise<void> {
 }
 
 function tab(host: HTMLElement, label: string): HTMLButtonElement {
-  const button = Array.from(host.querySelectorAll<HTMLButtonElement>(".pdf-tabs button")).find(
-    (candidate) => candidate.textContent === label,
-  );
+  const button = Array.from(
+    host.querySelectorAll<HTMLButtonElement>(".pdf-tabs button"),
+  ).find((candidate) => candidate.textContent === label);
   if (!button) throw new Error(`找不到 tab：${label}`);
   return button;
 }
@@ -70,7 +81,9 @@ function tab(host: HTMLElement, label: string): HTMLButtonElement {
 describe("PdfToolkitPlugin shell", () => {
   it("renders the mode tabs and switches the active one", () => {
     const host = mount();
-    const labels = Array.from(host.querySelectorAll(".pdf-tabs button")).map((b) => b.textContent);
+    const labels = Array.from(host.querySelectorAll(".pdf-tabs button")).map(
+      (b) => b.textContent,
+    );
     expect(labels).toEqual(["合并", "拆分 / 提取", "重排 / 删除", "转图片"]);
     act(() => tab(host, "拆分 / 提取").click());
     expect(tab(host, "拆分 / 提取").className).toBe("active");
@@ -87,11 +100,18 @@ describe("PdfToolkitPlugin shell", () => {
   it("probes a PDF and shows its page count and page grid", async () => {
     const host = mount();
     await dropFiles(host, [pdf()]);
-    expect(runMock).toHaveBeenCalledWith("probe", expect.anything(), undefined, expect.any(Array));
+    expect(runMock).toHaveBeenCalledWith(
+      "probe",
+      expect.anything(),
+      undefined,
+      expect.any(Array),
+    );
     expect(host.textContent).toContain("3 页");
     act(() => tab(host, "拆分 / 提取").click());
     expect(host.querySelectorAll(".page-grid button")).toHaveLength(3);
-    const input = host.querySelector<HTMLInputElement>(".pdf-selection input:not([type])");
+    const input = host.querySelector<HTMLInputElement>(
+      ".pdf-selection input:not([type])",
+    );
     expect(input?.value).toBe("1-3");
   });
 
@@ -99,16 +119,21 @@ describe("PdfToolkitPlugin shell", () => {
     const host = mount();
     await dropFiles(host, [pdf()]);
     act(() => tab(host, "重排 / 删除").click());
-    const first = host.querySelectorAll<HTMLButtonElement>(".page-grid button")[0];
+    const first =
+      host.querySelectorAll<HTMLButtonElement>(".page-grid button")[0];
     act(() => first.click());
-    const input = host.querySelector<HTMLInputElement>(".pdf-selection input:not([type])");
+    const input = host.querySelector<HTMLInputElement>(
+      ".pdf-selection input:not([type])",
+    );
     expect(input?.value).toBe("2-3");
   });
 
   it("refuses to merge fewer than two ready files", async () => {
     const host = mount();
     await dropFiles(host, [pdf()]);
-    const exportButton = host.querySelector<HTMLButtonElement>(".pdf-actionbar > button");
+    const exportButton = host.querySelector<HTMLButtonElement>(
+      ".pdf-actionbar > button",
+    );
     await act(async () => exportButton?.click());
     expect(host.textContent).toContain("至少需要两份可用的 PDF 才能合并");
   });

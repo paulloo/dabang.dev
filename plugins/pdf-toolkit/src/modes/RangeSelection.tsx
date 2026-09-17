@@ -1,4 +1,5 @@
 import { PageGrid } from "../components/PageGrid";
+import type { PageThumbnails } from "../hooks/use-page-thumbnails";
 import type { SelectionMode } from "../lib/selection";
 import type { SplitGrouping } from "../protocol";
 
@@ -12,6 +13,7 @@ export interface RangeSelectionProps {
   rangeError: string | null;
   selected: readonly number[];
   onToggle: (page: number) => void;
+  thumbnails: PageThumbnails;
 }
 
 export function RangeSelection(props: RangeSelectionProps) {
@@ -25,6 +27,7 @@ export function RangeSelection(props: RangeSelectionProps) {
     rangeError,
     selected,
     onToggle,
+    thumbnails,
   } = props;
   return (
     <section className="pdf-selection">
@@ -62,11 +65,15 @@ export function RangeSelection(props: RangeSelectionProps) {
           {rangeError}
         </p>
       )}
+      {thumbnails.unavailable && (
+        <p className="pdf-note">无法生成预览，仍可按页码操作。</p>
+      )}
       <PageGrid
         pageCount={pageCount}
         selected={selected}
         showOrder={mode === "reorder"}
         onToggle={onToggle}
+        thumbnails={thumbnails}
       />
       <p className="pdf-note">
         {mode === "image"
