@@ -84,24 +84,27 @@
 ```
 lib/thumbnail-queue.ts     纯调度逻辑：优先级、去重、取消。无 DOM、无 pdf.js → 可单测
 lib/thumbnail-renderer.ts  pdf.js 适配：打开文档、渲染单页为 Blob。薄，靠浏览器验证
-hooks/use-page-thumbnails.ts  把两者接到 React：返回 Map<pageNumber, ThumbnailState> 与 observe(ref)
+hooks/use-page-thumbnails.ts  把两者接到 React：返回 { thumbnails: Map<page, ThumbnailState>, unavailable, observe }
 ```
 
-与现有 `render-pages.ts` 的关系：两者共享 `PDFJS_ASSETS`、错误归一 (`toRenderError`) 与 `canvasToBytes` 的编码回退逻辑。把这几段**提取**到 `lib/pdfjs-shared.ts`，两边都 import，不要复制。`render-pages.ts` 的行为不得改变（其测试 / 手工验证要继续通过）。
+与现有 `render-pages.ts` 的关系：两者共享 `PDFJS_ASSETS`、错误归一 (`toRenderError`) 与 canvas 编码逻辑（`encodeCanvas`）。把这几段**提取**到 `lib/pdfjs-shared.ts`，两边都 import，不要复制。`render-pages.ts` 的行为不得改变（其测试 / 手工验证要继续通过）。
 
 与 `render-pages.ts` 的一处刻意不同：导出渲染每次 `getDocument` 后 `destroy()`；缩略图需要对同一文件反复取页，所以 **每个活动文件保持一个 `PDFDocumentProxy`**，文件切换或组件卸载时销毁。
 
 ### 3. 页面编辑 = 不可变的操作序列，导出时一次应用
 
 ```ts
-// lib/page-edits.ts
+// protocol.ts
 export type Quarter = 0 | 90 | 180 | 270;
+
+// lib/page-edits.ts
 
 export type EditedPage =
   | { id: string; kind: "source"; sourcePage: number; rotationDelta: Quarter } // sourcePage 1-indexed
   | { id: string; kind: "blank"; sizeFrom: number; rotationDelta: Quarter };  // 尺寸取自哪一页原稿（1-indexed）
 
 export type EditState = {
+  pageCount: number;                          // 原文档页数，供 reset / isDirty 使用
   pages: readonly EditedPage[];
   past: readonly (readonly EditedPage[])[];   // 撤销栈，上限 50
   future: readonly (readonly EditedPage[])[]; // 重做栈
@@ -111,13 +114,13 @@ export type EditAction =
   | { type: "rotate"; id: string; delta: 90 | -90 }
   | { type: "rotateAll"; delta: 90 | -90 }
   | { type: "remove"; id: string }
-  | { type: "insertBlankAfter"; id: string }
+  | { type: "insertBlankAfter"; id: string; newId: string } // 新 id 由调用方生成，reducer 保持纯函数
   | { type: "move"; id: string; toIndex: number }
   | { type: "undo" }
   | { type: "redo" }
   | { type: "reset" };
 
-export function createEditState(pageCount: number, makeId?: () => string): EditState;
+export function createEditState(pageCount: number): EditState; // 初始页 id 为确定性的 p1…pN
 export function editReducer(state: EditState, action: EditAction): EditState;
 export function isDirty(state: EditState): boolean;          // 与初始序列是否不同
 export function toOrganizeOps(pages: readonly EditedPage[]): OrganizeOp[]; // 去掉 id，交给 worker
@@ -130,7 +133,7 @@ export function toOrganizeOps(pages: readonly EditedPage[]): OrganizeOp[]; // �
 - `insertBlankAfter` 的 `sizeFrom`：若目标是 source 页，取其 `sourcePage`；若目标本身是空白页，继承它的 `sizeFrom`。
 - `move` 的 `toIndex` 按「移除后插入」语义计算，钳制到 `[0, length-1]`。
 - 允许把页删到只剩 0 页（撤销得回来），但导出校验拦截（FR-016）。
-- `makeId` 参数用于测试注入确定性 id；默认 `crypto.randomUUID`。
+- 初始页 id 固定为 `p1…pN`（可预测，便于测试与 reset）；空白页 id 由 UI 在派发动作时生成并随 `newId` 传入，已存在的 `newId` 视为无效动作。
 
 ### 4. 旋转必须叠加在原有 `/Rotate` 之上
 
@@ -171,46 +174,55 @@ export type OrganizeResult = { bytes: Uint8Array };
 
 ```
 src/
-  PdfToolkitPlugin.tsx          外壳：tabs、导入区、文件列表、共享 state（目标 < 250 行）
+  PdfToolkitPlugin.tsx          外壳：共享 state、tabs、导出编排（≤ 300 行）
+  download.ts                   download() / errorMessage()
+  exports.ts                    各模式导出流程
   modes/
-    MergeMode.tsx
-    SplitMode.tsx               含 grouping 选择
-    ReorderMode.tsx
-    ImageMode.tsx               含格式 / DPI / 画质
+    mode.ts                     Mode 类型与文案
+    RangeSelection.tsx          拆分 / 重排 / 转图片共用：范围输入 + 分组 + 网格
+    ImageOptions.tsx            转图片参数
     OrganizeMode.tsx            新
   components/
-    PageGrid.tsx                缩略图网格，四个模式共用；props 控制选中态 / 序号徽标 / 卡片操作区
-    PageCard.tsx
+    ImportZone.tsx              拖放区 + file input
     FileList.tsx
+    PageGrid.tsx                选择型缩略图网格（拆分 / 重排 / 转图片）
+    PageThumb.tsx               单个缩略图框：骨架 / 图片 / 失败 / 空白 + 旋转
+    OrganizeCard.tsx            页面编辑卡片
   hooks/
-    use-page-thumbnails.ts      新
-    use-pdf-document.ts         新：按当前 File 打开 / 销毁 PDFDocumentProxy
+    use-pdf-files.ts            导入、探测、选择、排序、移除
+    use-page-thumbnails.ts      新：持有 PDFDocumentProxy、观察视口、驱动队列、管理 blob URL
+    use-page-edits.ts           新：按当前文件 id 保存编辑 state
   lib/
+    selection.ts                范围输入 ↔ 选中页（纯函数）+ test
     page-edits.ts               新 + test
+    edit-announcements.ts       新 + test（aria-live 文案）
     organize.ts                 新 + test
     thumbnail-queue.ts          新 + test
+    thumbnail-size.ts           新 + test
     thumbnail-renderer.ts       新
     pdfjs-shared.ts             从 render-pages.ts 提取
     （其余既有文件保持）
 ```
+
+拆分粒度按「范围选择型模式共用一个组件」而非「每模式一个文件」：拆分 / 重排 / 转图片的选择区结构完全相同，仅分组开关与序号徽标不同。
 
 `lib/` 的边界不变：无 React、无 `File`（`pdf-batch.ts` 例外）。`thumbnail-renderer.ts` 与 `render-pages.ts` 是仅有的两个依赖 DOM canvas 的 lib 文件，文件头注明。
 
 ## Thumbnail Queue 规格（`lib/thumbnail-queue.ts`）
 
 ```ts
-export type ThumbnailJob = { page: number; priority: "visible" | "nearby" };
+export type ThumbnailPriority = "visible" | "nearby";
 
 export interface ThumbnailQueue {
-  request(job: ThumbnailJob): void;          // 已完成或已在队列中则更新优先级，不重复入队
+  request(page: number, priority: ThumbnailPriority): void; // 已完成 / 正在渲染则忽略；已在队列中则更新优先级
   demote(page: number): void;                // 离开视口：visible → nearby；未开始的 nearby 出队
   cancelAll(): void;                         // 文件切换 / 卸载
   readonly running: number | null;           // 当前正在渲染的页
 }
 
-export function createThumbnailQueue(options: {
-  render: (page: number, signal: AbortSignal) => Promise<Blob>;
-  onDone: (page: number, blob: Blob) => void;
+export function createThumbnailQueue<T>(options: {
+  render: (page: number, signal: AbortSignal) => Promise<T>; // 实际使用中 T = { blob, width, height }
+  onDone: (page: number, result: T) => void;
   onError: (page: number, error: unknown) => void;
   yieldBetween?: () => Promise<void>;        // 默认 setTimeout(0)；测试注入立即 resolve
 }): ThumbnailQueue;
@@ -223,7 +235,7 @@ export function createThumbnailQueue(options: {
 
 ## UI 细节
 
-- 卡片默认宽 132px（移动端 2 列，桌面自适应 `repeat(auto-fill, minmax(132px, 1fr))`），缩略图 `object-fit: contain`，骨架占位按该页真实宽高比（`getViewport` 拿尺寸很便宜，可先于渲染取得；拿不到时用 A4 比例 1:1.414）。
+- 卡片默认宽 132px（移动端 2 列，桌面自适应 `repeat(auto-fill, minmax(132px, 1fr))`），缩略图 `object-fit: contain`，骨架占位统一用 A4 竖版比例（1:1.414），缩略图完成后切换为真实宽高比。不为骨架预先逐页 `getPage` 取尺寸——千页文档意味着千次 worker 往返。
 - 页面编辑模式下卡片操作区默认只显示 旋转 / 删除 两个主按钮，其余收进卡片的「更多」菜单（`<details>` 即可，无新依赖）；键盘聚焦卡片时操作区可见。
 - 在编辑模式里，卡片右上角的小字显示**原页码**（空白页显示「空白」），卡片下方显示**新位置**序号，二者不同时高亮新位置。
 - 被删除的页不留占位，直接从网格消失；顶部状态条显示「共 N 页（原 M 页）· 已旋转 X 页 · 已删除 Y 页」。
@@ -255,6 +267,7 @@ export function createThumbnailQueue(options: {
 - rotateAll 作为**一个**撤销单位
 - 撤销栈上限 50：连续 60 次动作后只能撤销 50 次
 - 不可变性：动作前对 state 做 `structuredClone` 快照，动作后原 state 与快照 `toEqual`
+- `insertBlankAfter` 的 `newId` 与已有 id 冲突 → 返回同一引用
 - `toOrganizeOps` 去掉 id，保持顺序
 - reset 回到初始序列且可被撤销
 
@@ -299,11 +312,13 @@ export function createThumbnailQueue(options: {
 
 ## 实施顺序（建议的提交切分）
 
+逐步可执行的任务、完整代码与测试见同目录 `plan.md`。
+
 1. `test:` 为 `PdfToolkitPlugin` 补组件级护栏测试
 2. `refactor:` 按 §7 拆出 modes / components / FileList，行为不变
 3. `refactor:` 从 `render-pages.ts` 提取 `pdfjs-shared.ts`
 4. `feat:` `thumbnail-queue.ts` + 测试
-5. `feat:` `thumbnail-renderer.ts` + `use-pdf-document` + `use-page-thumbnails`，接入 `PageGrid`（四个既有模式获得缩略图）
+5. `feat:` `thumbnail-size.ts` + `thumbnail-renderer.ts` + `use-page-thumbnails` + `PageThumb`，接入 `PageGrid`（四个既有模式获得缩略图）
 6. `feat:` `page-edits.ts` + 测试
 7. `feat:` `organize.ts` + worker 分支 + 测试
 8. `feat:` `OrganizeMode.tsx` + 组件测试 + manifest 描述
@@ -315,7 +330,7 @@ export function createThumbnailQueue(options: {
 
 - [ ] `bun run test` 全绿；`plugins/pdf-toolkit` 覆盖率 ≥ 80%
 - [ ] `bun --filter @repo/plugin-pdf-toolkit typecheck` 与 `bun studio:build` 通过
-- [ ] 所有 `.tsx` / `.ts` 文件 ≤ 400 行，`PdfToolkitPlugin.tsx` < 250 行
+- [ ] 所有 `.tsx` / `.ts` 文件 ≤ 400 行，`PdfToolkitPlugin.tsx` ≤ 300 行
 - [ ] 四个既有模式行为不变，页面网格显示缩略图
 - [ ] 页面编辑模式可完成 旋转 / 删除 / 插入空白页 / 排序 / 撤销 / 重做，导出结果在系统 PDF 阅读器中与预览一致
 - [ ] 带原生 `/Rotate` 的页旋转后朝向正确（关键回归）
