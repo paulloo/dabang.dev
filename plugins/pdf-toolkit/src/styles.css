@@ -78,92 +78,6 @@
   }
   .pdf-dropzone span,
   .pdf-list span,
-  .organize-toolbar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.4rem;
-  }
-  .organize-toolbar button,
-  .organize-actions button,
-  .organize-actions summary {
-    padding: 0.35rem 0.6rem;
-    border: 1px solid var(--line);
-    border-radius: 0.45rem;
-    color: var(--ink);
-    background: var(--surface);
-    cursor: pointer;
-  }
-  .organize-toolbar button:disabled,
-  .organize-actions button:disabled {
-    opacity: 0.45;
-    cursor: not-allowed;
-  }
-  .organize-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
-    gap: 0.75rem;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  @media (max-width: 520px) {
-    .organize-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-  .organize-card {
-    display: grid;
-    gap: 0.35rem;
-    padding: 0.45rem;
-    border: 1px solid var(--line);
-    border-radius: 0.6rem;
-    background: var(--paper);
-  }
-  .organize-card:focus-within {
-    border-color: var(--green);
-  }
-  .organize-meta {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    font-size: 0.78rem;
-  }
-  .organize-meta small {
-    color: var(--muted);
-  }
-  .organize-actions {
-    position: relative;
-    display: flex;
-    gap: 0.25rem;
-  }
-  .organize-actions details {
-    margin-left: auto;
-  }
-  .organize-actions summary {
-    list-style: none;
-  }
-  .organize-more {
-    position: absolute;
-    z-index: 2;
-    right: 0;
-    display: grid;
-    gap: 0.25rem;
-    margin-top: 0.25rem;
-    padding: 0.35rem;
-    border: 1px solid var(--line);
-    border-radius: 0.5rem;
-    background: var(--surface);
-    box-shadow: 0 6px 18px #0000001a;
-    white-space: nowrap;
-  }
-  .sr-only {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
-  }
   .pdf-note {
     color: var(--muted);
     font-size: 0.78rem;
@@ -364,153 +278,110 @@
       animation: none;
     }
   }
-  .pdf-note {
-    color: var(--muted);
-    font-size: 0.78rem;
-  }
-  .pdf-list {
-    display: grid;
-    gap: 0.55rem;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .pdf-list li {
-    display: flex;
-    align-items: center;
-    gap: 0.6rem;
-    padding: 0.8rem;
-    border: 1px solid var(--line);
-    border-radius: 0.7rem;
-    background: var(--surface);
-  }
-  .pdf-list li.selected {
-    border-color: var(--green);
-  }
-  .pdf-list li.error {
-    border-color: #c9622f;
-  }
-  .pdf-list li > div {
-    min-width: 0;
-    flex: 1;
-    display: grid;
-    gap: 0.2rem;
-  }
-  .pdf-list b {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .pdf-list button {
-    width: 2rem;
-    height: 2rem;
-    border: 1px solid var(--line);
-    border-radius: 0.45rem;
-    background: transparent;
-    cursor: pointer;
-  }
-  .pdf-selection,
-  .pdf-image-options {
-    display: grid;
-    gap: 1rem;
-    padding: 1.1rem;
-    border: 1px solid var(--line);
-    border-radius: 0.85rem;
-    background: var(--surface);
-  }
-  .pdf-selection > label,
-  .pdf-image-options > label,
-  .pdf-image-options fieldset > label:not(:has(input[type="radio"])) {
-    display: grid;
-    gap: 0.4rem;
-    font-weight: 650;
-  }
-  .pdf-selection input[type="text"],
-  .pdf-selection > label input,
-  .pdf-image-options label input:not([type="radio"]):not([type="checkbox"]) {
-    padding: 0.7rem;
-    border: 1px solid var(--line);
-    border-radius: 0.55rem;
-    background: var(--paper);
-    font: inherit;
-  }
-  .pdf-selection fieldset,
-  .pdf-image-options fieldset {
-    display: flex;
-    gap: 1.2rem;
-    border: 0;
-    padding: 0;
-  }
-  .pdf-selection legend,
-  .pdf-image-options legend {
-    margin-bottom: 0.5rem;
-    font-weight: 650;
-  }
-  /* 分辨率一栏叠了预设按钮与自定义输入，横排会挤，改为纵向堆叠。 */
-  .pdf-image-options fieldset:has(.pdf-dpi-presets) {
-    flex-direction: column;
-    gap: 0.7rem;
-  }
-  .pdf-dpi-presets {
+  .organize-toolbar {
     display: flex;
     flex-wrap: wrap;
     gap: 0.4rem;
   }
-  .pdf-dpi-presets button {
-    padding: 0.5rem 0.9rem;
-    border: 1px solid var(--line);
-    border-radius: 0.5rem;
-    background: var(--paper);
-    font: inherit;
-    cursor: pointer;
-  }
-  .pdf-dpi-presets button.active {
-    border-color: var(--green);
-    color: var(--green);
-    background: var(--green-soft);
-    font-weight: 700;
-  }
-  .pdf-quality input[type="range"] {
-    width: 100%;
-    accent-color: var(--green);
-  }
-  .pdf-transparent {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-    font-weight: 650;
-  }
-  .page-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(3rem, 1fr));
-    gap: 0.4rem;
-  }
-  .page-grid button {
-    position: relative;
-    min-height: 2.7rem;
+  .organize-toolbar button,
+  .organize-actions button,
+  .organize-actions summary {
+    padding: 0.35rem 0.6rem;
     border: 1px solid var(--line);
     border-radius: 0.45rem;
-    background: var(--paper);
+    color: var(--ink);
+    background: var(--surface);
     cursor: pointer;
   }
-  .page-grid button.active {
-    border-color: var(--green);
-    color: var(--green);
-    background: var(--green-soft);
-    font-weight: 700;
+  .organize-toolbar button:disabled,
+  .organize-actions button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
   }
-  .page-grid small {
-    position: absolute;
-    top: -0.35rem;
-    right: -0.25rem;
+  .organize-grid {
     display: grid;
-    place-items: center;
-    width: 1rem;
-    height: 1rem;
-    border-radius: 50%;
-    color: white;
-    background: var(--green);
-    font-size: 0.6rem;
+    grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+    gap: 0.75rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  @media (max-width: 520px) {
+    .organize-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  .organize-card {
+    display: grid;
+    gap: 0.35rem;
+    padding: 0.45rem;
+    border: 1px solid var(--line);
+    border-radius: 0.6rem;
+    background: var(--paper);
+  }
+  .organize-card:focus-within {
+    border-color: var(--green);
+  }
+  .organize-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-size: 0.78rem;
+  }
+  .organize-meta small {
+    color: var(--muted);
+  }
+  .organize-actions {
+    position: relative;
+    display: flex;
+    gap: 0.25rem;
+  }
+  .organize-actions summary {
+    list-style: none;
+  }
+  .organize-more {
+    position: absolute;
+    z-index: 2;
+    right: 0;
+    display: grid;
+    gap: 0.25rem;
+    margin-top: 0.25rem;
+    padding: 0.35rem;
+    border: 1px solid var(--line);
+    border-radius: 0.5rem;
+    background: var(--surface);
+    box-shadow: 0 6px 18px #0000001a;
+    white-space: nowrap;
+  }
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .page-grid button,
+  .organize-card {
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
+    /* 同一行里较矮的横版页不应把多余高度摊给按钮。 */
+    align-content: start;
+  }
+  .organize-thumb {
+    display: block;
+  }
+  .organize-actions button,
+  .organize-actions summary {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 0.3rem 0;
+    text-align: center;
+  }
+  .organize-actions details {
+    display: flex;
+    flex: 1 1 0;
+    min-width: 0;
   }
   .pdf-note {
     margin: 0;
