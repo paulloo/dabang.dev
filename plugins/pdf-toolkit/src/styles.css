@@ -452,6 +452,10 @@
     gap: 0.35rem;
   }
   .pdf-number-form input:not([type="color"]) {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    font-weight: 400;
     padding: 0.5rem 0.6rem;
     border: 1px solid var(--line);
     border-radius: 0.5rem;
@@ -488,6 +492,9 @@
     color: var(--green);
     background: var(--green-soft);
     font-weight: 700;
+  }
+  .pdf-number-row label {
+    min-width: 0;
   }
   .pdf-number-row {
     display: grid;
