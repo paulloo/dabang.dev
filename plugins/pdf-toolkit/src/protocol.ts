@@ -1,3 +1,6 @@
+import type { WatermarkSettings } from "@repo/watermark-core/render";
+import type { PageNumberOptions } from "./lib/page-number-options";
+
 export type ProbePayload = { fileBytes: ArrayBuffer };
 export type ProbeResult = { pageCount: number };
 
@@ -24,3 +27,19 @@ export type OrganizeOp =
 
 export type OrganizePayload = { fileBytes: ArrayBuffer; ops: OrganizeOp[] };
 export type OrganizeResult = { bytes: Uint8Array };
+
+export type WatermarkPayload = {
+  fileBytes: ArrayBuffer;
+  /** 1-indexed，升序去重 */
+  pages: number[];
+  settings: WatermarkSettings;
+  logo: { bytes: ArrayBuffer; type: string } | null;
+};
+export type WatermarkResult = { bytes: Uint8Array };
+
+export type PageNumberPayload = {
+  fileBytes: ArrayBuffer;
+  pages: number[];
+  options: PageNumberOptions;
+};
+export type PageNumberResult = { bytes: Uint8Array };

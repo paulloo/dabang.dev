@@ -6,10 +6,15 @@
     "tsBuildInfoFile": "../../.cache/tsconfig/plugin-pdf-toolkit.tsbuildinfo",
     "paths": {
       "@repo/plugin-sdk": ["../../packages/plugin-sdk"],
-      "@repo/plugin-sdk/*": ["../../packages/plugin-sdk/*"]
+      "@repo/plugin-sdk/*": ["../../packages/plugin-sdk/*"],
+      "@repo/watermark-core/*": ["../../packages/watermark-core/*"],
+      "@repo/image-core/*": ["../../packages/image-core/*"]
     }
   },
   "include": ["**/*.ts", "**/*.tsx", "manifest.json"],
   "exclude": ["**/node_modules/**/*", "dist"],
-  "references": [{ "path": "../../packages/plugin-sdk" }]
+  "references": [
+    { "path": "../../packages/plugin-sdk" },
+    { "path": "../../packages/watermark-core" }
+  ]
 }
