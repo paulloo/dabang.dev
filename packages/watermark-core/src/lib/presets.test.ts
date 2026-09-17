@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS, type WatermarkSettings } from "./watermark-settings";
-import { PRESET_KEY, loadPreset, savePreset, type StorageLike } from "./presets";
+import {
+  PRESET_KEY,
+  loadPreset,
+  savePreset,
+  type StorageLike,
+} from "./presets";
 
 function fakeStorage(
   seed: Record<string, string> = {},

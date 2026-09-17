@@ -110,7 +110,14 @@ describe("drawTextMark", () => {
   it("阴影状态不会从一次 shadow 绘制泄漏到下一次绘制——ctx 会在 tile / worker 里被复用", () => {
     const ctx = createStubContext();
     const call = (outline: "none" | "shadow") =>
-      drawTextMark(ctx as unknown as OffscreenCanvasRenderingContext2D, "水印", 40, 400, "#ffffff", outline);
+      drawTextMark(
+        ctx as unknown as OffscreenCanvasRenderingContext2D,
+        "水印",
+        40,
+        400,
+        "#ffffff",
+        outline,
+      );
 
     call("shadow");
     expect(ctx.shadowBlur).toBeGreaterThan(0);

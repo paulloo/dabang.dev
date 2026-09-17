@@ -1,0 +1,42 @@
+/*
+ * Styles for WatermarkControls, shared by image-watermark and pdf-toolkit.
+ * Scoped to the controls root so the generic class names (.field, .segmented…)
+ * cannot leak into the host tool. Theme tokens fall back to the Studio palette
+ * when the host does not define them.
+ */
+@scope (.watermark-controls) {
+  .ghost-button {
+    padding: 9px 14px;
+    border: 1px solid var(--line, #e0dbcd);
+    border-radius: 9px;
+    color: var(--ink, #17201b);
+    background: white;
+    font-size: 12px;
+    font-weight: 650;
+    cursor: pointer;
+    transition:
+      background 0.2s ease,
+      border-color 0.2s ease;
+  }
+  .ghost-button:hover:not(:disabled) {
+    border-color: var(--green, #1f6b45);
+    background: var(--green-soft, #e4efe7);
+  }
+  .ghost-button:disabled {
+    color: #b6bab3;
+    background: #f2f1ec;
+    cursor: not-allowed;
+  }
+
+  .text-button {
+    margin-left: 8px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--green, #1f6b45);
+    font-size: 12px;
+    font-weight: 650;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+}

@@ -22,12 +22,18 @@ describe("resolveSizePx", () => {
     // 断言测不出短边选择是否正确。
     const referenceForLandscape = { width: 3000, height: 3000 }; // 边长 = landscape 短边
     const referenceForPortrait = { width: 800, height: 800 }; // 边长 = portrait 短边
-    expect(resolveSizePx(10, landscape)).toBe(resolveSizePx(10, referenceForLandscape));
-    expect(resolveSizePx(10, portrait)).toBe(resolveSizePx(10, referenceForPortrait));
+    expect(resolveSizePx(10, landscape)).toBe(
+      resolveSizePx(10, referenceForLandscape),
+    );
+    expect(resolveSizePx(10, portrait)).toBe(
+      resolveSizePx(10, referenceForPortrait),
+    );
   });
 
   it("至少 1 像素", () => {
-    expect(resolveSizePx(0.0001, { width: 10, height: 10 })).toBeGreaterThanOrEqual(1);
+    expect(
+      resolveSizePx(0.0001, { width: 10, height: 10 }),
+    ).toBeGreaterThanOrEqual(1);
   });
 });
 
@@ -68,8 +74,8 @@ describe("anchorPosition", () => {
 
   it("九个锚点各不相同", () => {
     const positions = new Set(
-      (["tl", "tc", "tr", "ml", "mc", "mr", "bl", "bc", "br"] as const).map((anchor) =>
-        JSON.stringify(anchorPosition(anchor, 0, 0, canvas, mark)),
+      (["tl", "tc", "tr", "ml", "mc", "mr", "bl", "bc", "br"] as const).map(
+        (anchor) => JSON.stringify(anchorPosition(anchor, 0, 0, canvas, mark)),
       ),
     );
     expect(positions.size).toBe(9);
@@ -116,13 +122,24 @@ describe("批量正确性验收标准：同一套设置在悬殊尺寸的画布�
     // 1 发现的问题，与上面"横竖构图"用例最初的缺陷同源）。
     const sizePct = 8;
     const cases = [
-      { canvas: { width: 4000, height: 3000 }, reference: { width: 3000, height: 3000 } }, // 短边 3000
-      { canvas: { width: 800, height: 600 }, reference: { width: 600, height: 600 } }, // 短边 600
-      { canvas: { width: 3000, height: 400 }, reference: { width: 400, height: 400 } }, // 短边 400
+      {
+        canvas: { width: 4000, height: 3000 },
+        reference: { width: 3000, height: 3000 },
+      }, // 短边 3000
+      {
+        canvas: { width: 800, height: 600 },
+        reference: { width: 600, height: 600 },
+      }, // 短边 600
+      {
+        canvas: { width: 3000, height: 400 },
+        reference: { width: 400, height: 400 },
+      }, // 短边 400
     ];
 
     for (const { canvas, reference } of cases) {
-      expect(resolveSizePx(sizePct, canvas)).toBe(resolveSizePx(sizePct, reference));
+      expect(resolveSizePx(sizePct, canvas)).toBe(
+        resolveSizePx(sizePct, reference),
+      );
     }
   });
 });

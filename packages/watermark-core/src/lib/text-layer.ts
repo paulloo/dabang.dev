@@ -36,8 +36,16 @@ export function strokeWidthFor(sizePx: number): number {
 }
 
 /** 阴影的偏移与模糊半径都按字号等比，保证大小字号下视觉比例一致。 */
-export function shadowFor(sizePx: number): { offsetX: number; offsetY: number; blur: number } {
-  return { offsetX: sizePx * 0.03, offsetY: sizePx * 0.03, blur: sizePx * 0.08 };
+export function shadowFor(sizePx: number): {
+  offsetX: number;
+  offsetY: number;
+  blur: number;
+} {
+  return {
+    offsetX: sizePx * 0.03,
+    offsetY: sizePx * 0.03,
+    blur: sizePx * 0.08,
+  };
 }
 
 /**
@@ -49,7 +57,9 @@ export function outlineColorFor(fillColor: string): string {
   if (!match) return "#000000";
   const value = Number.parseInt(match[1], 16);
   const luminance =
-    0.299 * ((value >> 16) & 255) + 0.587 * ((value >> 8) & 255) + 0.114 * (value & 255);
+    0.299 * ((value >> 16) & 255) +
+    0.587 * ((value >> 8) & 255) +
+    0.114 * (value & 255);
   return luminance > 140 ? "#000000" : "#ffffff";
 }
 

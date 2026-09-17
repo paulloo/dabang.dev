@@ -5,9 +5,14 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { WatermarkPreview, type WatermarkPreviewProps } from "./WatermarkPreview";
+import {
+  WatermarkPreview,
+  type WatermarkPreviewProps,
+} from "./WatermarkPreview";
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+(
+  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+).IS_REACT_ACT_ENVIRONMENT = true;
 
 let container: HTMLDivElement | null = null;
 let root: Root | null = null;
@@ -58,19 +63,39 @@ function mount(props: Partial<WatermarkPreviewProps>): HTMLElement {
   // 画布固定成 400×400 且原点在 (0,0)，clientX 因此等于像素坐标。
   Object.defineProperty(canvas, "getBoundingClientRect", {
     value: () => ({
-      x: 0, y: 0, left: 0, top: 0, right: 400, bottom: 400,
-      width: 400, height: 400, toJSON: () => ({}),
+      x: 0,
+      y: 0,
+      left: 0,
+      top: 0,
+      right: 400,
+      bottom: 400,
+      width: 400,
+      height: 400,
+      toJSON: () => ({}),
     }),
   });
   return canvas;
 }
 
-function drag(target: Element, from: [number, number], to: [number, number]): void {
+function drag(
+  target: Element,
+  from: [number, number],
+  to: [number, number],
+): void {
   for (const [type, [x, y]] of [
-    ["pointerdown", from], ["pointermove", to], ["pointerup", to],
+    ["pointerdown", from],
+    ["pointermove", to],
+    ["pointerup", to],
   ] as const) {
-    const event = new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1 });
-    Object.defineProperties(event, { clientX: { value: x }, clientY: { value: y } });
+    const event = new PointerEvent(type, {
+      bubbles: true,
+      cancelable: true,
+      pointerId: 1,
+    });
+    Object.defineProperties(event, {
+      clientX: { value: x },
+      clientY: { value: y },
+    });
     act(() => void target.dispatchEvent(event));
   }
 }
@@ -104,7 +129,13 @@ describe("WatermarkPreview", () => {
     const onFreeMove = vi.fn();
     const canvas = mount({
       onFreeMove,
-      placement: { mode: "tile", angle: 30, gapX: 10, gapY: 10, stagger: false },
+      placement: {
+        mode: "tile",
+        angle: 30,
+        gapX: 10,
+        gapY: 10,
+        stagger: false,
+      },
     });
 
     drag(canvas, [200, 200], [300, 100]);
@@ -205,7 +236,13 @@ describe("WatermarkPreview", () => {
     const onFreeMove = vi.fn();
     const canvas = mount({
       onFreeMove,
-      placement: { mode: "tile", angle: 30, gapX: 10, gapY: 10, stagger: false },
+      placement: {
+        mode: "tile",
+        angle: 30,
+        gapX: 10,
+        gapY: 10,
+        stagger: false,
+      },
     });
 
     act(() => {

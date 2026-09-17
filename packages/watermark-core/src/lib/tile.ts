@@ -73,7 +73,11 @@ export function tileGrid(
 }
 
 /** 测试用断言：网格在旋转坐标系里是否覆盖画布的四个角。 */
-export function gridCovers(grid: TileGrid, canvas: Size, angleRad: number): boolean {
+export function gridCovers(
+  grid: TileGrid,
+  canvas: Size,
+  angleRad: number,
+): boolean {
   const cos = Math.cos(-angleRad);
   const sin = Math.sin(-angleRad);
   const corners = [

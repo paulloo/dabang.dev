@@ -22,16 +22,16 @@ import {
   type ImageFormat,
 } from "@repo/image-core";
 import { usePluginWorker } from "@repo/plugin-sdk";
-import { WatermarkControls } from "./WatermarkControls";
+import { WatermarkControls } from "@repo/watermark-core/controls";
 import { WatermarkPreview } from "./WatermarkPreview";
 import type { WatermarkQueueItem } from "./lib/batch";
 import { SOURCE_FORMAT, type ExportFormatChoice } from "./lib/export-format";
-import { loadPreset, savePreset } from "./lib/presets";
+import { loadPreset, savePreset } from "@repo/watermark-core/render";
 import {
   DEFAULT_SETTINGS,
   clampSettings,
   type WatermarkSettings,
-} from "./lib/watermark-settings";
+} from "@repo/watermark-core/render";
 import { PREVIEW_MAX_SIDE } from "./protocol";
 import type { PreviewPayload, PreviewResult, SetLogoPayload } from "./protocol";
 import { useBatchExport } from "./useBatchExport";
@@ -48,9 +48,17 @@ function errorMessage(error: unknown): string {
 
 /** 包一层 ImageData，不复制字节——这块内存是从 worker transfer 过来的，只有
  * 这一个持有者。 */
-function toImageData(bytes: Uint8Array, width: number, height: number): ImageData {
+function toImageData(
+  bytes: Uint8Array,
+  width: number,
+  height: number,
+): ImageData {
   return new ImageData(
-    new Uint8ClampedArray(bytes.buffer as ArrayBuffer, bytes.byteOffset, bytes.length),
+    new Uint8ClampedArray(
+      bytes.buffer as ArrayBuffer,
+      bytes.byteOffset,
+      bytes.length,
+    ),
     width,
     height,
   );
@@ -85,26 +93,40 @@ export function ImageWatermarkPlugin() {
     height: number;
   } | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
-  const [outputFormat, setOutputFormat] = useState<ExportFormatChoice>(SOURCE_FORMAT);
+  const [outputFormat, setOutputFormat] =
+    useState<ExportFormatChoice>(SOURCE_FORMAT);
   const [addError, setAddError] = useState<string | null>(null);
   const [presetSaved, setPresetSaved] = useState(false);
 
   const objectUrls = useObjectUrls();
   const previewSeqRef = useRef(0);
-  const presetSavedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const presetSavedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
 
   const { run } = usePluginWorker(
-    () => new Worker(new URL("./worker.ts", import.meta.url), { type: "module" }),
+    () =>
+      new Worker(new URL("./worker.ts", import.meta.url), { type: "module" }),
   );
 
   // useCallback 而不是普通函数：这是 useBatchExport 的 exportAll useCallback
   // 的依赖之一，普通函数每次渲染都换新身份会让 exportAll 的引用跟着每次
   // 渲染都变，虽然目前只在点击时调用、不影响正确性，但没理由留这个抖动。
-  const patchItem = useCallback((id: string, patch: Partial<WatermarkQueueItem>) => {
-    setItems((prev) => prev.map((item) => (item.id === id ? { ...item, ...patch } : item)));
-  }, []);
+  const patchItem = useCallback(
+    (id: string, patch: Partial<WatermarkQueueItem>) => {
+      setItems((prev) =>
+        prev.map((item) => (item.id === id ? { ...item, ...patch } : item)),
+      );
+    },
+    [],
+  );
 
-  const { isExporting, progress, error: exportError, exportAll } = useBatchExport({
+  const {
+    isExporting,
+    progress,
+    error: exportError,
+    exportAll,
+  } = useBatchExport({
     items,
     settings,
     hasLogo: logoFile !== null,
@@ -115,7 +137,8 @@ export function ImageWatermarkPlugin() {
     revokeObjectUrl: objectUrls.revoke,
   });
 
-  const selectedItem = items.find((item) => item.id === selectedId) ?? items[0] ?? null;
+  const selectedItem =
+    items.find((item) => item.id === selectedId) ?? items[0] ?? null;
   const selectedItemId = selectedItem?.id ?? null;
   const selectedFile = selectedItem?.file ?? null;
 
@@ -130,7 +153,8 @@ export function ImageWatermarkPlugin() {
 
   useEffect(() => {
     return () => {
-      if (presetSavedTimerRef.current) clearTimeout(presetSavedTimerRef.current);
+      if (presetSavedTimerRef.current)
+        clearTimeout(presetSavedTimerRef.current);
     };
   }, []);
 
@@ -159,7 +183,9 @@ export function ImageWatermarkPlugin() {
       })
         .then((result) => {
           if (seq !== previewSeqRef.current) return;
-          setPreviewBitmap(toImageData(result.bytes, result.width, result.height));
+          setPreviewBitmap(
+            toImageData(result.bytes, result.width, result.height),
+          );
           setPreviewSource({ width: result.width, height: result.height });
           setPreviewError(null);
         })
@@ -291,15 +317,19 @@ export function ImageWatermarkPlugin() {
                     <select
                       value={outputFormat}
                       onChange={(event) =>
-                        setOutputFormat(event.target.value as ExportFormatChoice)
+                        setOutputFormat(
+                          event.target.value as ExportFormatChoice,
+                        )
                       }
                     >
                       <option value={SOURCE_FORMAT}>保持原格式</option>
-                      {(Object.keys(IMAGE_FORMATS) as ImageFormat[]).map((key) => (
-                        <option key={key} value={key}>
-                          {IMAGE_FORMATS[key].label}
-                        </option>
-                      ))}
+                      {(Object.keys(IMAGE_FORMATS) as ImageFormat[]).map(
+                        (key) => (
+                          <option key={key} value={key}>
+                            {IMAGE_FORMATS[key].label}
+                          </option>
+                        ),
+                      )}
                     </select>
                   </label>
                   <button
@@ -319,7 +349,8 @@ export function ImageWatermarkPlugin() {
                     {isExporting ? (
                       <>
                         <SpinnerIcon />
-                        导出中 {progress?.done ?? 0}/{progress?.total ?? items.length}
+                        导出中 {progress?.done ?? 0}/
+                        {progress?.total ?? items.length}
                       </>
                     ) : (
                       <>
@@ -332,7 +363,11 @@ export function ImageWatermarkPlugin() {
                   </button>
                 </div>
 
-                <BatchSummaryPanel summary={summary} itemCount={items.length} unit="张" />
+                <BatchSummaryPanel
+                  summary={summary}
+                  itemCount={items.length}
+                  unit="张"
+                />
 
                 <WatermarkPreview
                   bitmap={previewBitmap}
@@ -375,7 +410,9 @@ export function ImageWatermarkPlugin() {
                             渲染中
                           </span>
                         ) : (
-                          <span className="status-chip">{statusLabel(item.status)}</span>
+                          <span className="status-chip">
+                            {statusLabel(item.status)}
+                          </span>
                         )}
                         <button
                           type="button"

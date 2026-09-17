@@ -9,11 +9,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useObjectUrls } from "@repo/image-core";
 import { SOURCE_FORMAT } from "./lib/export-format";
 import type { WatermarkQueueItem } from "./lib/batch";
-import { DEFAULT_SETTINGS } from "./lib/watermark-settings";
+import { DEFAULT_SETTINGS } from "@repo/watermark-core/render";
 import type { RenderResult } from "./protocol";
 import { useBatchExport, type UseBatchExportResult } from "./useBatchExport";
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+(
+  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+).IS_REACT_ACT_ENVIRONMENT = true;
 
 // happy-dom 没有真正的 object URL 存储；用同一套桩子记录「发出过哪些 / 撤销过
 // 哪些」，与 packages/video-core/src/queue/use-video-queue.test.tsx 的
@@ -96,9 +98,14 @@ type HarnessProps = {
 function Harness({ initial, run, onRender }: HarnessProps) {
   const [items, setItems] = useState<WatermarkQueueItem[]>(initial);
   const objectUrls = useObjectUrls();
-  const patchItem = useCallback((id: string, patch: Partial<WatermarkQueueItem>) => {
-    setItems((prev) => prev.map((item) => (item.id === id ? { ...item, ...patch } : item)));
-  }, []);
+  const patchItem = useCallback(
+    (id: string, patch: Partial<WatermarkQueueItem>) => {
+      setItems((prev) =>
+        prev.map((item) => (item.id === id ? { ...item, ...patch } : item)),
+      );
+    },
+    [],
+  );
   const batch = useBatchExport({
     items,
     settings: DEFAULT_SETTINGS,
@@ -113,7 +120,9 @@ function Harness({ initial, run, onRender }: HarnessProps) {
   return null;
 }
 
-function mountBatchExport(initial: WatermarkQueueItem[]): { current: Captured } {
+function mountBatchExport(initial: WatermarkQueueItem[]): {
+  current: Captured;
+} {
   const captured = { current: null as Captured | null };
   const run = fakeRun(new Uint8Array([1, 2, 3]));
 
@@ -122,7 +131,11 @@ function mountBatchExport(initial: WatermarkQueueItem[]): { current: Captured } 
   root = createRoot(container);
   act(() => {
     root?.render(
-      <Harness initial={initial} run={run} onRender={(next) => (captured.current = next)} />,
+      <Harness
+        initial={initial}
+        run={run}
+        onRender={(next) => (captured.current = next)}
+      />,
     );
   });
 

@@ -8,11 +8,15 @@ describe("outlinePadding", () => {
   });
 
   it("阴影比描边需要更多边距——阴影同时有模糊半径和位移，描边只有线宽", () => {
-    expect(outlinePadding(100, "shadow")).toBeGreaterThan(outlinePadding(100, "stroke"));
+    expect(outlinePadding(100, "shadow")).toBeGreaterThan(
+      outlinePadding(100, "stroke"),
+    );
   });
 
   it("描边边距随字号增大——大字号需要更粗的描边", () => {
-    expect(outlinePadding(200, "stroke")).toBeGreaterThan(outlinePadding(20, "stroke"));
+    expect(outlinePadding(200, "stroke")).toBeGreaterThan(
+      outlinePadding(20, "stroke"),
+    );
   });
 });
 

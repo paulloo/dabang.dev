@@ -1,0 +1,18 @@
+{
+  "extends": "../typescript-config/react.jsonc",
+  "compilerOptions": {
+    "composite": true,
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "outDir": "./dist",
+    "rootDir": "./",
+    "tsBuildInfoFile": "../../.cache/tsconfig/watermark-core.tsbuildinfo",
+    "paths": {
+      "@repo/image-core": ["../image-core"],
+      "@repo/image-core/*": ["../image-core/*"]
+    }
+  },
+  "include": ["**/*.ts", "**/*.tsx"],
+  "exclude": ["**/node_modules/**/*", "dist"],
+  "references": [{ "path": "../image-core" }]
+}

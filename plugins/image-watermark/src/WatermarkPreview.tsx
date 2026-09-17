@@ -2,7 +2,7 @@
  * @file 水印预览画布。
  *
  * 只负责显示 worker 渲染好的位图，不做任何绘制——绘制逻辑属于
- * `./lib/render.ts`，这里只 `putImageData`。free 模式下额外把指针拖拽换算成
+ * `@repo/watermark-core` 的 `src/lib/render.ts`，这里只 `putImageData`。free 模式下额外把指针拖拽换算成
  * 归一化坐标上报给父组件；anchor / tile 两种模式下位置分别由锚点、平铺规则
  * 决定，不存在单一坐标可拖，因此拖拽在这两种模式下完全不生效。
  */
@@ -15,7 +15,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactElement,
 } from "react";
-import type { Placement } from "./lib/watermark-settings";
+import type { Placement } from "@repo/watermark-core/render";
 
 export type WatermarkPreviewProps = {
   bitmap: ImageData | null;

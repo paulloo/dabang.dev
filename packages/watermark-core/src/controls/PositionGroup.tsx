@@ -5,7 +5,11 @@
  * 这里只放一句提示文字。
  */
 
-import { ANCHORS, type Anchor, type Placement } from "../lib/watermark-settings";
+import {
+  ANCHORS,
+  type Anchor,
+  type Placement,
+} from "../lib/watermark-settings";
 import { SegmentedControl, SliderField } from "./fields";
 
 type PlacementMode = Placement["mode"];
@@ -52,9 +56,19 @@ const DEFAULT_TILE_PLACEMENT: Extract<Placement, { mode: "tile" }> = {
 export type PositionGroupProps = {
   placement: Placement;
   onChange: (placement: Placement) => void;
+  /** 宿主没有可拖拽的预览时（如 PDF）应关闭自由模式。 */
+  allowFreePlacement?: boolean;
 };
 
-export function PositionGroup({ placement, onChange }: PositionGroupProps) {
+export function PositionGroup({
+  placement,
+  onChange,
+  allowFreePlacement = true,
+}: PositionGroupProps) {
+  const modeOptions = allowFreePlacement
+    ? MODE_OPTIONS
+    : MODE_OPTIONS.filter((option) => option.value !== "free");
+
   function switchMode(mode: PlacementMode) {
     if (mode === placement.mode) return;
     if (mode === "anchor") onChange(DEFAULT_ANCHOR_PLACEMENT);
@@ -67,7 +81,7 @@ export function PositionGroup({ placement, onChange }: PositionGroupProps) {
       <legend>定位</legend>
       <SegmentedControl
         ariaLabel="定位模式"
-        options={MODE_OPTIONS}
+        options={modeOptions}
         value={placement.mode}
         onChange={switchMode}
       />

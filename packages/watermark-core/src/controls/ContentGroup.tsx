@@ -92,7 +92,9 @@ function TextFields({ source, onChange }: TextFieldsProps) {
           type="text"
           maxLength={60}
           value={source.text}
-          onChange={(event) => onChange({ ...source, text: event.target.value })}
+          onChange={(event) =>
+            onChange({ ...source, text: event.target.value })
+          }
         />
       </label>
       <SliderField
@@ -112,7 +114,9 @@ function TextFields({ source, onChange }: TextFieldsProps) {
         <input
           type="color"
           value={source.color}
-          onChange={(event) => onChange({ ...source, color: event.target.value })}
+          onChange={(event) =>
+            onChange({ ...source, color: event.target.value })
+          }
         />
       </label>
       <SliderField

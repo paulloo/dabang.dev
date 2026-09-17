@@ -36,7 +36,11 @@ export function outlinePadding(sizePx: number, outline: Outline): number {
  * 切——只会在度量比估算更高时（例如带下延部分的字符、高变音符号、emoji）
  * 补足原来会被裁掉的那部分。
  */
-export function textCellHeight(sizePx: number, ascent: number, descent: number): number {
+export function textCellHeight(
+  sizePx: number,
+  ascent: number,
+  descent: number,
+): number {
   const heuristic = sizePx * 1.2;
   const safeAscent = Number.isFinite(ascent) ? ascent : 0;
   const safeDescent = Number.isFinite(descent) ? descent : 0;
@@ -44,7 +48,11 @@ export function textCellHeight(sizePx: number, ascent: number, descent: number):
 }
 
 /** Logo 单元格按短边宽度百分比缩放后的像素尺寸，保持 Logo 原始宽高比不变形。 */
-export function logoCellSize(widthPct: number, canvas: Size, aspectRatio: number): Size {
+export function logoCellSize(
+  widthPct: number,
+  canvas: Size,
+  aspectRatio: number,
+): Size {
   const width = resolveSizePx(widthPct, canvas);
   const height = Math.max(1, Math.round(width / aspectRatio));
   return { width, height };

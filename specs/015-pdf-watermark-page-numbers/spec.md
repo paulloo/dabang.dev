@@ -98,21 +98,20 @@ pdf-lib 的标准 14 字体只支持 WinAnsi，中文水印必须嵌入 CJK 字�
 
 ### 4. 抽取 `packages/watermark-core`
 
-从 `plugins/image-watermark/src` 移动（`git mv`，保留历史）：
+从 `plugins/image-watermark/src` 移动（`git mv`，保留历史，**文件名不变**）：
 
 | 原路径 | 新路径 |
 |---|---|
-| `lib/watermark-settings.ts` + test | `src/settings.ts` + test |
-| `lib/layout.ts`、`lib/tile.ts`、`lib/text-layer.ts`、`lib/mark-cell.ts`、`lib/render.ts`、`lib/presets.ts` + tests | `src/` 同名 |
-| `WatermarkControls.tsx` + test、`controls/*` | `src/controls/` |
-| 控件相关 CSS（`.watermark-controls` 及其内部类） | `src/controls/controls.css`，以 `@scope (.watermark-controls)` 限定 |
+| `lib/{watermark-settings,layout,tile,text-layer,mark-cell,render,presets}.ts` + tests | `packages/watermark-core/src/lib/` 同名 |
+| `WatermarkControls.tsx` + test、`controls/*` | `packages/watermark-core/src/controls/` |
+| 控件相关 CSS（`.watermark-controls` 及其内部类，另复制 `.ghost-button` `.text-button`） | `src/controls/controls.css`，以 `@scope (.watermark-controls)` 限定，主题变量带回退值 |
 
-包导出：
+包导出（入口文件放在包根，与 `image-core` 的 `io.ts` 同一习惯）：
 
 ```json
 "exports": {
-  "./render": "./src/render-entry.ts",     // 设置、布局、绘制、预设 —— 无 React，Worker 可用
-  "./controls": "./src/controls/index.ts", // WatermarkControls（React）
+  "./render": "./render.ts",               // 设置、布局、绘制、预设 —— 无 React，Worker 可用
+  "./controls": "./controls.ts",           // WatermarkControls（React）
   "./controls.css": "./src/controls/controls.css"
 }
 ```

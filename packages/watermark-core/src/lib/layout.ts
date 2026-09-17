@@ -49,7 +49,12 @@ const ANCHOR_AXES: Record<Anchor, { fx: 0 | 0.5 | 1; fy: 0 | 0.5 | 1 }> = {
  * 贴右边的锚点如果正偏移往外跑，会直接把水印推出画布——和用户拖动
  * 「边距」滑块时的直觉完全相反。居中锚点没有「内部方向」，偏移不生效。
  */
-function axisPosition(factor: number, span: number, markSpan: number, offsetPx: number): number {
+function axisPosition(
+  factor: number,
+  span: number,
+  markSpan: number,
+  offsetPx: number,
+): number {
   const base = (span - markSpan) * factor;
   const inward = factor === 1 ? -offsetPx : factor === 0 ? offsetPx : 0;
   return base + inward;
@@ -64,8 +69,18 @@ export function anchorPosition(
 ): Point {
   const { fx, fy } = ANCHOR_AXES[anchor];
   return {
-    x: axisPosition(fx, canvas.width, mark.width, (offsetXPct / 100) * canvas.width),
-    y: axisPosition(fy, canvas.height, mark.height, (offsetYPct / 100) * canvas.height),
+    x: axisPosition(
+      fx,
+      canvas.width,
+      mark.width,
+      (offsetXPct / 100) * canvas.width,
+    ),
+    y: axisPosition(
+      fy,
+      canvas.height,
+      mark.height,
+      (offsetYPct / 100) * canvas.height,
+    ),
   };
 }
 
@@ -77,7 +92,12 @@ function clamp(value: number, max: number): number {
  * 归一化坐标对准的是水印**中心**——拖拽水印时，手指按住的是水印本身，
  * 而不是它的左上角。贴边时把水印钳制回画布内，避免拖到边缘时被裁掉一半。
  */
-export function freePosition(x: number, y: number, canvas: Size, mark: Size): Point {
+export function freePosition(
+  x: number,
+  y: number,
+  canvas: Size,
+  mark: Size,
+): Point {
   return {
     x: clamp(x * canvas.width - mark.width / 2, canvas.width - mark.width),
     y: clamp(y * canvas.height - mark.height / 2, canvas.height - mark.height),

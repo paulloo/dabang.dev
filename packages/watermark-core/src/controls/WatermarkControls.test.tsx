@@ -6,9 +6,14 @@ import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { WatermarkControls } from "./WatermarkControls";
-import { DEFAULT_SETTINGS, type WatermarkSettings } from "./lib/watermark-settings";
+import {
+  DEFAULT_SETTINGS,
+  type WatermarkSettings,
+} from "../lib/watermark-settings";
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+(
+  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+).IS_REACT_ACT_ENVIRONMENT = true;
 
 let container: HTMLDivElement | null = null;
 let root: Root | null = null;
@@ -26,7 +31,7 @@ afterEach(() => {
  * 模块顶层而不是 `mount()` 内部——嵌套在函数里的组件每次调用都会是新的组件
  * 身份，React 会把它当成一棵全新的树。
  */
-function Harness() {
+function Harness({ allowFreePlacement }: { allowFreePlacement?: boolean }) {
   const [settings, setSettings] = useState<WatermarkSettings>(DEFAULT_SETTINGS);
   const [presetSaved, setPresetSaved] = useState(false);
   return (
@@ -37,22 +42,26 @@ function Harness() {
       onLogoFileChange={() => {}}
       onSavePreset={() => setPresetSaved(true)}
       presetSaved={presetSaved}
+      allowFreePlacement={allowFreePlacement}
     />
   );
 }
 
-function mount(): HTMLElement {
+function mount(options: { allowFreePlacement?: boolean } = {}): HTMLElement {
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
   act(() => {
-    root?.render(<Harness />);
+    root?.render(<Harness allowFreePlacement={options.allowFreePlacement} />);
   });
   if (!container.firstElementChild) throw new Error("面板未渲染");
   return container;
 }
 
-function clickButton(root: HTMLElement, matcher: (el: HTMLButtonElement) => boolean): void {
+function clickButton(
+  root: HTMLElement,
+  matcher: (el: HTMLButtonElement) => boolean,
+): void {
   const buttons = Array.from(root.querySelectorAll("button"));
   const target = buttons.find((btn): btn is HTMLButtonElement => matcher(btn));
   if (!target) throw new Error("未找到匹配的按钮");
@@ -102,6 +111,16 @@ describe("WatermarkControls — 定位分组切换", () => {
     expect(panel.textContent).toContain("在预览上拖动");
   });
 
+  it("allowFreePlacement 为 false 时不提供自由模式", () => {
+    const panel = mount({ allowFreePlacement: false });
+    const labels = Array.from(
+      panel.querySelectorAll<HTMLButtonElement>(
+        '[aria-label="定位模式"] button',
+      ),
+    ).map((btn) => btn.textContent);
+    expect(labels).toEqual(["锚点", "平铺"]);
+  });
+
   it("切到平铺模式后，出现角度与间距滑杆", () => {
     const panel = mount();
     clickButton(panel, (btn) => btn.textContent === "平铺");
@@ -116,7 +135,9 @@ describe("WatermarkControls — 定位分组切换", () => {
     const buttons = Array.from(
       panel.querySelectorAll<HTMLButtonElement>(".anchor-grid button"),
     );
-    const topLeft = buttons.find((btn) => btn.getAttribute("aria-label") === "左上");
+    const topLeft = buttons.find(
+      (btn) => btn.getAttribute("aria-label") === "左上",
+    );
     if (!topLeft) throw new Error("未找到左上角锚点按钮");
 
     expect(topLeft.getAttribute("aria-pressed")).toBe("false");

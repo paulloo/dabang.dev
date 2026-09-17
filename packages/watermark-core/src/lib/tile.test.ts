@@ -27,7 +27,9 @@ describe("tileGrid", () => {
 
   it.each([15, 30, 45, -60, 90])("旋转 %i 度后四角仍被覆盖", (degrees) => {
     const angle = (degrees * Math.PI) / 180;
-    expect(gridCovers(tileGrid(canvas, cell, 10, 10, angle), canvas, angle)).toBe(true);
+    expect(
+      gridCovers(tileGrid(canvas, cell, 10, 10, angle), canvas, angle),
+    ).toBe(true);
   });
 
   it("间距越大行列数越少", () => {
@@ -52,7 +54,13 @@ describe("tileGrid", () => {
   });
 
   it("极端长条图上也不产生荒谬的行列数", () => {
-    const grid = tileGrid({ width: 6000, height: 200 }, cell, 10, 10, Math.PI / 6);
+    const grid = tileGrid(
+      { width: 6000, height: 200 },
+      cell,
+      10,
+      10,
+      Math.PI / 6,
+    );
     expect(grid.cols * grid.rows).toBeLessThan(100000);
   });
 

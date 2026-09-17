@@ -8,11 +8,15 @@
  * 落回顶层设置对象，不在这里重复任何字段级 UI。
  */
 
-import { ContentGroup } from "./controls/ContentGroup";
-import { GeneralGroup } from "./controls/GeneralGroup";
-import { PositionGroup } from "./controls/PositionGroup";
-import { PresetGroup } from "./controls/PresetGroup";
-import type { Placement, Source, WatermarkSettings } from "./lib/watermark-settings";
+import { ContentGroup } from "./ContentGroup";
+import { GeneralGroup } from "./GeneralGroup";
+import { PositionGroup } from "./PositionGroup";
+import { PresetGroup } from "./PresetGroup";
+import type {
+  Placement,
+  Source,
+  WatermarkSettings,
+} from "../lib/watermark-settings";
 
 export type WatermarkControlsProps = {
   settings: WatermarkSettings;
@@ -21,6 +25,8 @@ export type WatermarkControlsProps = {
   onLogoFileChange: (file: File | null) => void;
   onSavePreset: () => void;
   presetSaved: boolean;
+  /** 默认 true；没有可拖拽预览的宿主传 false，隐藏「自由」定位。 */
+  allowFreePlacement?: boolean;
 };
 
 export function WatermarkControls({
@@ -30,6 +36,7 @@ export function WatermarkControls({
   onLogoFileChange,
   onSavePreset,
   presetSaved,
+  allowFreePlacement = true,
 }: WatermarkControlsProps) {
   function updateSource(source: Source) {
     onSettingsChange({ ...settings, source });
@@ -55,7 +62,11 @@ export function WatermarkControls({
         logoFileName={logoFileName}
         onLogoFileChange={onLogoFileChange}
       />
-      <PositionGroup placement={settings.placement} onChange={updatePlacement} />
+      <PositionGroup
+        placement={settings.placement}
+        onChange={updatePlacement}
+        allowFreePlacement={allowFreePlacement}
+      />
       <GeneralGroup
         opacity={settings.opacity}
         rotation={settings.rotation}

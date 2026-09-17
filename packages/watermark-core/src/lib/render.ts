@@ -14,7 +14,11 @@ import { anchorPosition, freePosition, resolveSizePx } from "./layout";
 import { logoCellSize, outlinePadding, textCellHeight } from "./mark-cell";
 import { tileGrid } from "./tile";
 import { drawTextMark, fontString } from "./text-layer";
-import type { Placement, Source, WatermarkSettings } from "./watermark-settings";
+import type {
+  Placement,
+  Source,
+  WatermarkSettings,
+} from "./watermark-settings";
 
 const NO_CANVAS = "当前浏览器不支持离屏画布，无法添加水印。";
 
@@ -45,15 +49,25 @@ function context2d(canvas: OffscreenCanvas): OffscreenCanvasRenderingContext2D {
   return ctx;
 }
 
-function renderLogoCell(source: Extract<Source, { kind: "logo" }>, canvasSize: Size): OffscreenCanvas {
+function renderLogoCell(
+  source: Extract<Source, { kind: "logo" }>,
+  canvasSize: Size,
+): OffscreenCanvas {
   if (!cachedLogo) throw new Error("请先上传水印 Logo 图片。");
-  const size = logoCellSize(source.widthPct, canvasSize, cachedLogo.width / cachedLogo.height);
+  const size = logoCellSize(
+    source.widthPct,
+    canvasSize,
+    cachedLogo.width / cachedLogo.height,
+  );
   const cell = new OffscreenCanvas(size.width, size.height);
   context2d(cell).drawImage(cachedLogo, 0, 0, size.width, size.height);
   return cell;
 }
 
-function renderTextCell(source: Extract<Source, { kind: "text" }>, canvasSize: Size): OffscreenCanvas {
+function renderTextCell(
+  source: Extract<Source, { kind: "text" }>,
+  canvasSize: Size,
+): OffscreenCanvas {
   const sizePx = resolveSizePx(source.sizePct, canvasSize);
 
   // 排版度量离不开一个已设好字体的真实 2D 上下文，先在一个占位画布上测量，
@@ -72,17 +86,30 @@ function renderTextCell(source: Extract<Source, { kind: "text" }>, canvasSize: S
     metrics.actualBoundingBoxDescent,
   );
 
-  const cell = new OffscreenCanvas(textWidth + padding * 2, textHeight + padding * 2);
+  const cell = new OffscreenCanvas(
+    textWidth + padding * 2,
+    textHeight + padding * 2,
+  );
   const ctx = context2d(cell);
   // 平移出边距，让 drawTextMark 固定画在 (0,0) 的假设仍然成立，同时给描边/
   // 阴影的溢出部分留出空间。
   ctx.translate(padding, padding);
-  drawTextMark(ctx, source.text, sizePx, source.weight, source.color, source.outline);
+  drawTextMark(
+    ctx,
+    source.text,
+    sizePx,
+    source.weight,
+    source.color,
+    source.outline,
+  );
   return cell;
 }
 
 /** 对文字用 `measureText` 求外接盒后绘制，对 Logo 用缓存的位图按比例缩放。 */
-function renderMarkCell(settings: WatermarkSettings, canvasSize: Size): OffscreenCanvas {
+function renderMarkCell(
+  settings: WatermarkSettings,
+  canvasSize: Size,
+): OffscreenCanvas {
   return settings.source.kind === "logo"
     ? renderLogoCell(settings.source, canvasSize)
     : renderTextCell(settings.source, canvasSize);
@@ -99,7 +126,10 @@ function drawTiled(
 
   // 4000×3000 的图密集平铺会产生上千次文本排版。先把一个平铺单元连同其间距
   // 渲染成一张小图，再交给 createPattern 一次性填充，把上千次排版降成一次。
-  const tile = new OffscreenCanvas(Math.ceil(grid.stepX), Math.ceil(grid.stepY));
+  const tile = new OffscreenCanvas(
+    Math.ceil(grid.stepX),
+    Math.ceil(grid.stepY),
+  );
   const tileCtx = context2d(tile);
   tileCtx.drawImage(cell, 0, 0);
   if (placement.stagger) {
@@ -115,12 +145,20 @@ function drawTiled(
   ctx.rotate(angle);
   ctx.fillStyle = pattern;
   // 按旋转坐标系里的外接范围填充，否则旋转后四角会露出来。
-  ctx.fillRect(grid.originX, grid.originY, grid.cols * grid.stepX, grid.rows * grid.stepY);
+  ctx.fillRect(
+    grid.originX,
+    grid.originY,
+    grid.cols * grid.stepX,
+    grid.rows * grid.stepY,
+  );
   ctx.restore();
 }
 
 /** 在 `canvas` 上就地叠加水印；`canvas` 上应已绘制好底图。 */
-export function drawWatermark(canvas: OffscreenCanvas, settings: WatermarkSettings): void {
+export function drawWatermark(
+  canvas: OffscreenCanvas,
+  settings: WatermarkSettings,
+): void {
   const ctx = context2d(canvas);
   const size: Size = { width: canvas.width, height: canvas.height };
   ctx.globalAlpha = settings.opacity;
