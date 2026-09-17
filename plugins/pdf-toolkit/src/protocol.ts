@@ -15,3 +15,12 @@ export type SplitResult = { outputs: SplitOutput[] };
 
 export type ReorderPayload = { fileBytes: ArrayBuffer; order: number[] };
 export type ReorderResult = { bytes: Uint8Array };
+
+export type Quarter = 0 | 90 | 180 | 270;
+
+export type OrganizeOp =
+  | { kind: "source"; sourcePage: number; rotationDelta: Quarter }
+  | { kind: "blank"; sizeFrom: number; rotationDelta: Quarter };
+
+export type OrganizePayload = { fileBytes: ArrayBuffer; ops: OrganizeOp[] };
+export type OrganizeResult = { bytes: Uint8Array };

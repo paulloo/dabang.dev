@@ -11,7 +11,10 @@ export function pdfBaseName(name: string): string {
   return name.replace(/\.pdf$/i, "");
 }
 
-export function buildOutputName(name: string, suffix: "页面" | "重排"): string {
+export function buildOutputName(
+  name: string,
+  suffix: "页面" | "重排" | "已编辑",
+): string {
   return `${pdfBaseName(name)}-${suffix}.pdf`;
 }
 

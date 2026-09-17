@@ -3,12 +3,15 @@ import type {
   PluginWorkerResponse,
 } from "@repo/plugin-sdk";
 import { mergePdfs } from "./lib/merge";
+import { organizePdf } from "./lib/organize";
 import { loadPdf } from "./lib/pdf-load";
 import { reorderPdf } from "./lib/reorder";
 import { splitPdf } from "./lib/split";
 import type {
   MergePayload,
   MergeResult,
+  OrganizePayload,
+  OrganizeResult,
   ProbePayload,
   ProbeResult,
   ReorderPayload,
@@ -25,7 +28,12 @@ function errorMessage(error: unknown): string {
 self.onmessage = async (event: MessageEvent<PluginWorkerRequest>) => {
   const { requestId, type, payload } = event.data;
   try {
-    let result: ProbeResult | MergeResult | SplitResult | ReorderResult;
+    let result:
+      | ProbeResult
+      | MergeResult
+      | SplitResult
+      | ReorderResult
+      | OrganizeResult;
     if (type === "probe") {
       const document = await loadPdf(
         new Uint8Array((payload as ProbePayload).fileBytes),
@@ -50,6 +58,11 @@ self.onmessage = async (event: MessageEvent<PluginWorkerRequest>) => {
       const input = payload as ReorderPayload;
       result = {
         bytes: await reorderPdf(new Uint8Array(input.fileBytes), input.order),
+      };
+    } else if (type === "organize") {
+      const input = payload as OrganizePayload;
+      result = {
+        bytes: await organizePdf(new Uint8Array(input.fileBytes), input.ops),
       };
     } else {
       return;

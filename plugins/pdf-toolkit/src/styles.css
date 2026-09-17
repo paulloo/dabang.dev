@@ -196,14 +196,21 @@
   }
   .page-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(3rem, 1fr));
-    gap: 0.4rem;
+    grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+    gap: 0.75rem;
+  }
+  @media (max-width: 520px) {
+    .page-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
   }
   .page-grid button {
     position: relative;
-    min-height: 2.7rem;
+    display: grid;
+    gap: 0.35rem;
+    padding: 0.45rem;
     border: 1px solid var(--line);
-    border-radius: 0.45rem;
+    border-radius: 0.6rem;
     background: var(--paper);
     cursor: pointer;
   }
@@ -215,16 +222,166 @@
   }
   .page-grid small {
     position: absolute;
-    top: -0.35rem;
-    right: -0.25rem;
+    top: -0.4rem;
+    right: -0.4rem;
     display: grid;
     place-items: center;
-    width: 1rem;
-    height: 1rem;
+    width: 1.3rem;
+    height: 1.3rem;
     border-radius: 50%;
     color: white;
     background: var(--green);
-    font-size: 0.6rem;
+    font-size: 0.7rem;
+  }
+  .page-number {
+    font-size: 0.78rem;
+  }
+  .page-thumb {
+    position: relative;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    width: 100%;
+    border-radius: 0.3rem;
+    background: white;
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+  .page-thumb img {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    object-fit: contain;
+    transition: transform 160ms ease;
+  }
+  .page-thumb-skeleton {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      100deg,
+      var(--panel) 30%,
+      var(--paper) 50%,
+      var(--panel) 70%
+    );
+    background-size: 200% 100%;
+    animation: page-thumb-shimmer 1.2s linear infinite;
+  }
+  .page-thumb-label {
+    padding: 0.5rem;
+    color: var(--muted);
+    font-size: 0.75rem;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .page-thumb img {
+      transition: none;
+    }
+    .page-thumb-skeleton {
+      animation: none;
+    }
+  }
+  .organize-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+  .organize-toolbar button,
+  .organize-actions button,
+  .organize-actions summary {
+    padding: 0.35rem 0.6rem;
+    border: 1px solid var(--line);
+    border-radius: 0.45rem;
+    color: var(--ink);
+    background: var(--surface);
+    cursor: pointer;
+  }
+  .organize-toolbar button:disabled,
+  .organize-actions button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  .organize-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+    gap: 0.75rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  @media (max-width: 520px) {
+    .organize-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  .organize-card {
+    display: grid;
+    gap: 0.35rem;
+    padding: 0.45rem;
+    border: 1px solid var(--line);
+    border-radius: 0.6rem;
+    background: var(--paper);
+  }
+  .organize-card:focus-within {
+    border-color: var(--green);
+  }
+  .organize-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-size: 0.78rem;
+  }
+  .organize-meta small {
+    color: var(--muted);
+  }
+  .organize-actions {
+    position: relative;
+    display: flex;
+    gap: 0.25rem;
+  }
+  .organize-actions summary {
+    list-style: none;
+  }
+  .organize-more {
+    position: absolute;
+    z-index: 2;
+    right: 0;
+    display: grid;
+    gap: 0.25rem;
+    margin-top: 0.25rem;
+    padding: 0.35rem;
+    border: 1px solid var(--line);
+    border-radius: 0.5rem;
+    background: var(--surface);
+    box-shadow: 0 6px 18px #0000001a;
+    white-space: nowrap;
+  }
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .page-grid button,
+  .organize-card {
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
+    /* 同一行里较矮的横版页不应把多余高度摊给按钮。 */
+    align-content: start;
+  }
+  .organize-thumb {
+    display: block;
+  }
+  .organize-actions button,
+  .organize-actions summary {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 0.3rem 0;
+    text-align: center;
+  }
+  .organize-actions details {
+    display: flex;
+    flex: 1 1 0;
+    min-width: 0;
   }
   .pdf-note {
     margin: 0;
@@ -269,5 +426,11 @@
     .pdf-image-options fieldset {
       flex-direction: column;
     }
+  }
+}
+
+@keyframes page-thumb-shimmer {
+  to {
+    background-position: -200% 0;
   }
 }
