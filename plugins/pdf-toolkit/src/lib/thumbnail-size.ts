@@ -1,4 +1,4 @@
-export type Quarter = 0 | 90 | 180 | 270;
+export type { Quarter } from "../protocol";
 
 export const THUMBNAIL_LONG_SIDE = 240;
 const MAX_THUMBNAIL_DPR = 2;
