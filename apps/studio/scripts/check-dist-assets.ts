@@ -36,7 +36,7 @@ async function main(): Promise<void> {
   const violations = findAssetViolations(assets);
 
   if (violations.length === 0) {
-    console.log(`[check-dist-assets] ${assets.length} 个产物文件，无 jsep / 超限资源。`);
+    console.log(`[check-dist-assets] ${assets.length} 个产物文件，无 jsep / 超限 / 缺哈希的长缓存资源。`);
     return;
   }
 

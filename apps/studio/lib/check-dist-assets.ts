@@ -21,6 +21,12 @@ export type AssetViolation = { file: string; reason: string };
 
 const JSEP_PATTERN = /jsep/i;
 
+// `public/_headers` 给这两个目录下的文件发 `immutable` 一年缓存。只有文件名带内容
+// 哈希才安全——无哈希的文件一旦改了内容，已访问过的浏览器会一直用旧版本。
+// `assets/` 是 Worker 子构建的产物目录（不走主构建的 `_studio/` 命名规则）。
+export const IMMUTABLE_ASSET_PREFIXES = ["_studio/assets/", "assets/"] as const;
+const HASHED_FILENAME_PATTERN = /-[A-Za-z0-9_-]{8}\.[a-z0-9]+$/;
+
 export function findAssetViolations(assets: readonly DistAsset[]): AssetViolation[] {
   const violations: AssetViolation[] = [];
 
@@ -35,6 +41,15 @@ export function findAssetViolations(assets: readonly DistAsset[]): AssetViolatio
       violations.push({
         file: asset.path,
         reason: "文件名包含 jsep——本项目的 onnxruntime-web 用法不应产出这组制品，见文件头注释",
+      });
+    }
+    if (
+      IMMUTABLE_ASSET_PREFIXES.some((prefix) => asset.path.startsWith(prefix)) &&
+      !HASHED_FILENAME_PATTERN.test(asset.path)
+    ) {
+      violations.push({
+        file: asset.path,
+        reason: `文件名缺少内容哈希，但所在目录按 immutable 长缓存下发，内容更新后浏览器会继续用旧版本`,
       });
     }
   }
