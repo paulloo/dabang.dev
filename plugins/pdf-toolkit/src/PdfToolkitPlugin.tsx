@@ -6,10 +6,12 @@ import { errorMessage } from "./download";
 import {
   exportImages,
   exportMerge,
+  exportOrganize,
   exportReorder,
   exportSplit,
   type ParsedRange,
 } from "./exports";
+import { usePageEdits } from "./hooks/use-page-edits";
 import { usePageThumbnails } from "./hooks/use-page-thumbnails";
 import {
   usePdfFiles,
@@ -22,9 +24,11 @@ import {
   validateDpi,
   type ImageFormat,
 } from "./lib/render-options";
+import { isDirty } from "./lib/page-edits";
 import { resolveSelection, toggleRangeInput } from "./lib/selection";
 import { ImageOptions } from "./modes/ImageOptions";
 import { EXPORT_LABELS, MODES, MODE_LABELS, type Mode } from "./modes/mode";
+import { OrganizeMode } from "./modes/OrganizeMode";
 import { RangeSelection } from "./modes/RangeSelection";
 import type { SplitGrouping } from "./protocol";
 
@@ -57,14 +61,24 @@ export function PdfToolkitPlugin() {
   const thumbnails = usePageThumbnails(
     wantsThumbnailsRef.current ? (active?.file ?? null) : null,
   );
+  const edits = usePageEdits(active);
 
-  const selectionMode = mode === "merge" ? "split" : mode;
+  const selectionMode = mode === "reorder" || mode === "image" ? mode : "split";
   const selection = active
     ? resolveSelection(selectionMode, rangeInput, active.pageCount)
     : null;
   const dpiParse = validateDpi(dpiInput);
 
   function chooseFile(item: PdfItem): void {
+    const switching = item.id !== active?.id;
+    if (
+      switching &&
+      edits.state &&
+      isDirty(edits.state) &&
+      !window.confirm("切换文件会丢弃当前的页面编辑，继续吗？")
+    ) {
+      return;
+    }
     if (!files.choose(item)) return;
     setRangeInput(`1-${item.pageCount}`);
     setOpError(null);
@@ -85,6 +99,11 @@ export function PdfToolkitPlugin() {
           .filter((item) => item.status === "ready")
           .map((item) => item.file),
       );
+      return;
+    }
+    if (mode === "organize") {
+      if (!active || !edits.state) throw new Error("请先选择一份可用的 PDF");
+      await exportOrganize(run, active.file, edits.state);
       return;
     }
     const { target, range } = requireTarget();
@@ -125,7 +144,7 @@ export function PdfToolkitPlugin() {
     <div className="app-shell tool-page pdf-tool">
       <header className="pdf-hero">
         <p>LOCAL-FIRST DOCUMENT TOOL</p>
-        <h1>PDF 合并、拆分、重排与转图片</h1>
+        <h1>PDF 合并、拆分、页面编辑与转图片</h1>
         <span>所有文件只在浏览器本地处理，不上传、不联网。</span>
       </header>
       <main className="pdf-workspace">
@@ -157,27 +176,37 @@ export function PdfToolkitPlugin() {
           onRemove={files.remove}
         />
 
-        {mode !== "merge" && active && selection && (
-          <RangeSelection
-            mode={selectionMode}
-            pageCount={active.pageCount}
-            rangeInput={rangeInput}
-            onRangeInput={setRangeInput}
-            grouping={grouping}
-            onGrouping={setGrouping}
-            rangeError={selection.rangeError}
-            selected={selection.selected}
+        {(mode === "split" || mode === "reorder" || mode === "image") &&
+          active &&
+          selection && (
+            <RangeSelection
+              mode={selectionMode}
+              pageCount={active.pageCount}
+              rangeInput={rangeInput}
+              onRangeInput={setRangeInput}
+              grouping={grouping}
+              onGrouping={setGrouping}
+              rangeError={selection.rangeError}
+              selected={selection.selected}
+              thumbnails={thumbnails}
+              onToggle={(page) =>
+                setRangeInput(
+                  toggleRangeInput(
+                    selectionMode,
+                    selection.selected,
+                    page,
+                    selection.rangeError !== null,
+                  ),
+                )
+              }
+            />
+          )}
+
+        {mode === "organize" && active && edits.state && (
+          <OrganizeMode
+            state={edits.state}
+            dispatch={edits.dispatch}
             thumbnails={thumbnails}
-            onToggle={(page) =>
-              setRangeInput(
-                toggleRangeInput(
-                  selectionMode,
-                  selection.selected,
-                  page,
-                  selection.rangeError !== null,
-                ),
-              )
-            }
           />
         )}
 

@@ -78,6 +78,92 @@
   }
   .pdf-dropzone span,
   .pdf-list span,
+  .organize-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+  .organize-toolbar button,
+  .organize-actions button,
+  .organize-actions summary {
+    padding: 0.35rem 0.6rem;
+    border: 1px solid var(--line);
+    border-radius: 0.45rem;
+    color: var(--ink);
+    background: var(--surface);
+    cursor: pointer;
+  }
+  .organize-toolbar button:disabled,
+  .organize-actions button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  .organize-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+    gap: 0.75rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  @media (max-width: 520px) {
+    .organize-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  .organize-card {
+    display: grid;
+    gap: 0.35rem;
+    padding: 0.45rem;
+    border: 1px solid var(--line);
+    border-radius: 0.6rem;
+    background: var(--paper);
+  }
+  .organize-card:focus-within {
+    border-color: var(--green);
+  }
+  .organize-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-size: 0.78rem;
+  }
+  .organize-meta small {
+    color: var(--muted);
+  }
+  .organize-actions {
+    position: relative;
+    display: flex;
+    gap: 0.25rem;
+  }
+  .organize-actions details {
+    margin-left: auto;
+  }
+  .organize-actions summary {
+    list-style: none;
+  }
+  .organize-more {
+    position: absolute;
+    z-index: 2;
+    right: 0;
+    display: grid;
+    gap: 0.25rem;
+    margin-top: 0.25rem;
+    padding: 0.35rem;
+    border: 1px solid var(--line);
+    border-radius: 0.5rem;
+    background: var(--surface);
+    box-shadow: 0 6px 18px #0000001a;
+    white-space: nowrap;
+  }
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
   .pdf-note {
     color: var(--muted);
     font-size: 0.78rem;

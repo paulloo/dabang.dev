@@ -11,11 +11,14 @@ import {
   toSplitSelection,
   type PageRangeParse,
 } from "./lib/page-range";
+import { toOrganizeOps, type EditState } from "./lib/page-edits";
 import { buildOutputName, pdfBaseName, uniqueName } from "./lib/pdf-batch";
 import { IMAGE_FORMATS, type ImageFormat } from "./lib/render-options";
 import type {
   MergePayload,
   MergeResult,
+  OrganizePayload,
+  OrganizeResult,
   ReorderPayload,
   ReorderResult,
   SplitGrouping,
@@ -151,4 +154,24 @@ export async function exportImages(
     "application/zip",
   );
   return notice;
+}
+
+export async function exportOrganize(
+  run: RunWorker,
+  file: File,
+  state: EditState,
+): Promise<void> {
+  if (state.pages.length === 0) throw new Error("至少要保留一页");
+  const fileBytes = await file.arrayBuffer();
+  const result = await run<OrganizePayload, OrganizeResult>(
+    "organize",
+    { fileBytes, ops: toOrganizeOps(state.pages) },
+    undefined,
+    [fileBytes],
+  );
+  download(
+    result.bytes,
+    buildOutputName(file.name, "已编辑"),
+    "application/pdf",
+  );
 }

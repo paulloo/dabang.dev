@@ -84,7 +84,13 @@ describe("PdfToolkitPlugin shell", () => {
     const labels = Array.from(host.querySelectorAll(".pdf-tabs button")).map(
       (b) => b.textContent,
     );
-    expect(labels).toEqual(["合并", "拆分 / 提取", "重排 / 删除", "转图片"]);
+    expect(labels).toEqual([
+      "合并",
+      "拆分 / 提取",
+      "重排 / 删除",
+      "页面编辑",
+      "转图片",
+    ]);
     act(() => tab(host, "拆分 / 提取").click());
     expect(tab(host, "拆分 / 提取").className).toBe("active");
     expect(tab(host, "合并").className).toBe("");
@@ -136,5 +142,74 @@ describe("PdfToolkitPlugin shell", () => {
     );
     await act(async () => exportButton?.click());
     expect(host.textContent).toContain("至少需要两份可用的 PDF 才能合并");
+  });
+  it("exports page edits through the organize worker call", async () => {
+    runMock.mockImplementation(async (type: string) => {
+      if (type === "probe") return { pageCount: 3 };
+      if (type === "organize") return { bytes: new Uint8Array([1]) };
+      throw new Error(`unexpected worker call: ${type}`);
+    });
+    const createUrl = vi
+      .spyOn(URL, "createObjectURL")
+      .mockReturnValue("blob:out");
+    const revokeUrl = vi
+      .spyOn(URL, "revokeObjectURL")
+      .mockImplementation(() => undefined);
+    // happy-dom 会对带 href 的 <a>.click() 发起真实导航，下载在这里只需被触发、不需被执行。
+    const anchorClick = vi
+      .spyOn(HTMLAnchorElement.prototype, "click")
+      .mockImplementation(() => undefined);
+    const host = mount();
+    await dropFiles(host, [pdf("scan.pdf")]);
+    act(() => tab(host, "页面编辑").click());
+    act(() =>
+      host
+        .querySelector<HTMLButtonElement>('button[aria-label="删除第 2 页"]')
+        ?.click(),
+    );
+    const exportButton = host.querySelector<HTMLButtonElement>(
+      ".pdf-actionbar > button",
+    );
+    expect(exportButton?.textContent).toBe("导出编辑结果");
+    await act(async () => exportButton?.click());
+    await flush();
+    expect(runMock).toHaveBeenCalledWith(
+      "organize",
+      expect.objectContaining({
+        ops: [
+          { kind: "source", sourcePage: 1, rotationDelta: 0 },
+          { kind: "source", sourcePage: 3, rotationDelta: 0 },
+        ],
+      }),
+      undefined,
+      expect.any(Array),
+    );
+    expect(anchorClick).toHaveBeenCalledTimes(1);
+    createUrl.mockRestore();
+    revokeUrl.mockRestore();
+    anchorClick.mockRestore();
+  });
+
+  it("asks before switching files with unsaved page edits", async () => {
+    // happy-dom 未实现 window.confirm，只能整体 stub。
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal("confirm", confirm);
+    const host = mount();
+    await dropFiles(host, [pdf("a.pdf"), pdf("b.pdf")]);
+    act(() => tab(host, "页面编辑").click());
+    act(() =>
+      host
+        .querySelector<HTMLButtonElement>('button[aria-label="删除第 1 页"]')
+        ?.click(),
+    );
+    const radios = host.querySelectorAll<HTMLInputElement>(
+      '.pdf-list input[type="radio"]',
+    );
+    act(() => radios[1].click());
+    expect(confirm).toHaveBeenCalledWith(
+      "切换文件会丢弃当前的页面编辑，继续吗？",
+    );
+    expect(radios[0].checked).toBe(true);
+    vi.unstubAllGlobals();
   });
 });

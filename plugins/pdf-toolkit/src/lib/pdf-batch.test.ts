@@ -18,6 +18,7 @@ describe("pdf batch", () => {
   });
   it("builds output and collision-free names", () => {
     expect(buildOutputName("report.PDF", "页面")).toBe("report-页面.pdf");
+    expect(buildOutputName("scan.pdf", "已编辑")).toBe("scan-已编辑.pdf");
     expect(
       uniqueName("report-1.pdf", new Set(["report-1.pdf", "report-1-2.pdf"])),
     ).toBe("report-1-3.pdf");
