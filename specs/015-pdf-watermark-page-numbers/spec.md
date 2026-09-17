@@ -2,7 +2,7 @@
 
 **Feature Branch**: `015-pdf-watermark-page-numbers`
 **Created**: 2026-09-17
-**Status**: In progress
+**Status**: Implemented（浏览器验证见 `browser-verification.md`）
 **Depends on**: `013-image-watermark`（水印参数模型与绘制）、`014-pdf-page-tools`（缩略图管线、模式结构）
 **Input**: Stirling-PDF 路线图第 2 步。给 PDF 加文字 / 图片水印与页码，全程本地、`network: false`。
 
@@ -61,7 +61,7 @@
 
 ### 非功能
 
-- **PERF-001** 同尺寸页面的水印层只栅格化、嵌入一次，所有页复用同一个图像对象：100 页 A4 加文字水印，文件体积增量应与 1 页相当（< 200 KB）。
+- **PERF-001** 同尺寸页面的水印层只栅格化、嵌入一次，所有页复用同一个图像对象，体积增量与页数无关。实测：锚点文字水印约 29 KB / 种页面尺寸；A4 满页平铺约 396 KB（原定 < 200 KB 未达成，优化方向见验证记录）。
 - **PERF-002** 水印层分辨率：每 pt 2 px（144 DPI），最长边不超过 4096 px。
 - **PERF-003** 不新增运行时依赖；pdf.js 仍按需加载。
 
@@ -126,12 +126,17 @@ image-watermark 的行为、测试数量、文件名输出必须保持不变；�
 
 ```
 src/
+  stamp-exports.ts            两个模式的导出流程（校验 → Worker → 下载）
   modes/
+    StampPanel.tsx            两个面板的入口，外壳 React.lazy 按需加载
     WatermarkMode.tsx         参数面板 + 预览
     PageNumberMode.tsx        参数面板 + 预览
   components/
     StampPreview.tsx          缩略图 + 叠加画布（两模式共用）
+    ModeTabs.tsx              模式 tab（为控制外壳行数从外壳拆出）
   lib/
+    watermark-options.ts      free → 居中锚点、水印校验、水印层像素尺寸（纯函数）
+    page-guard.ts             Worker 端页码选择校验
     visible-space.ts          决策 3 的变换 + 可见尺寸（纯函数）
     page-number-options.ts    参数类型、默认值、校验、编号与模板格式化（纯函数）
     page-number-layout.ts     给定文本尺寸与位置，求可见坐标下的放置点（纯函数）
@@ -139,7 +144,7 @@ src/
     stamp-page-numbers.ts     pdf-lib：矢量绘制；不可编码时调用注入的栅格化函数
     raster.ts                 OffscreenCanvas 栅格化（水印层、页码文本）；仅 Worker / 浏览器
   hooks/
-    use-watermark-logo.ts     Logo 文件 → 主线程 ImageBitmap（预览）与 bytes（导出）
+    use-stamp-options.ts      水印参数 / 预设 / Logo（主线程 ImageBitmap 供预览）与页码参数
 ```
 
 `stamp-*.ts` 不直接依赖 `OffscreenCanvas`：栅格化函数以参数注入，测试里注入一个返回固定 1×1 PNG 的假函数，从而在 happy-dom 下用真实 pdf-lib 测试放置、复用与旋转。
@@ -168,7 +173,7 @@ export type PageNumberResult = { bytes: Uint8Array };
 | 情况 | 文案 |
 |---|---|
 | 文字水印内容为空 | `请输入水印文字`（沿用 013 校验） |
-| Logo 模式未选择图片 | `请先选择 Logo 图片` |
+| Logo 模式未选择图片 | `请先上传水印 Logo 图片。`（沿用 013 文案） |
 | Logo 解码失败 | `无法读取 Logo 图片，请换一张 PNG 或 JPEG。` |
 | 浏览器无 `OffscreenCanvas` | `当前浏览器不支持离屏画布，无法添加水印。` |
 | 页码模板非法 | 见 FR-013 |
