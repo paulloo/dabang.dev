@@ -4,7 +4,9 @@ import { createRoot } from "react-dom/client";
 import { routeTree } from "./lib/routeTree.gen";
 import "./styles/globals.css";
 
-const router = createRouter({ routeTree });
+// Start fetching a tool's lazy route chunk on hover/focus, so the click lands
+// on an already-downloaded module instead of a blank wait.
+const router = createRouter({ routeTree, defaultPreload: "intent" });
 
 const container = document.getElementById("root");
 const root = createRoot(container!);

@@ -1,0 +1,10 @@
+# Parsed by Cloudflare Workers static assets; not served itself.
+# Everything under /_studio/assets/ is content-hashed by Vite (enforced by
+# scripts/check-dist-assets.ts), so it can be cached forever. index.html and
+# the unhashed pdf.js runtime files keep the default revalidation.
+/_studio/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Worker bundles and the wasm they load (onnxruntime, libwebp) — also hashed.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
