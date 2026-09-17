@@ -69,19 +69,31 @@ export function PdfToolkitPlugin() {
     : null;
   const dpiParse = validateDpi(dpiInput);
 
+  /** 当前文件有未导出的页面编辑时，离开它（切换或移除）前先确认（spec FR-018）。 */
+  function mayLeaveActive(message: string): boolean {
+    return !edits.state || !isDirty(edits.state) || window.confirm(message);
+  }
+
   function chooseFile(item: PdfItem): void {
-    const switching = item.id !== active?.id;
     if (
-      switching &&
-      edits.state &&
-      isDirty(edits.state) &&
-      !window.confirm("切换文件会丢弃当前的页面编辑，继续吗？")
+      item.id !== active?.id &&
+      !mayLeaveActive("切换文件会丢弃当前的页面编辑，继续吗？")
     ) {
       return;
     }
     if (!files.choose(item)) return;
     setRangeInput(`1-${item.pageCount}`);
     setOpError(null);
+  }
+
+  function removeFile(id: string): void {
+    if (
+      id === active?.id &&
+      !mayLeaveActive("移除该文件会丢弃当前的页面编辑，继续吗？")
+    ) {
+      return;
+    }
+    files.remove(id);
   }
 
   function requireTarget(): { target: ReadyPdfItem; range: ParsedRange } {
@@ -173,7 +185,7 @@ export function PdfToolkitPlugin() {
           selectable={mode !== "merge"}
           onChoose={chooseFile}
           onMove={files.move}
-          onRemove={files.remove}
+          onRemove={removeFile}
         />
 
         {(mode === "split" || mode === "reorder" || mode === "image") &&

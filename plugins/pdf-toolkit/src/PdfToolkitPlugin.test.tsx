@@ -190,6 +190,35 @@ describe("PdfToolkitPlugin shell", () => {
     anchorClick.mockRestore();
   });
 
+  it("asks before removing the active file with unsaved page edits", async () => {
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal("confirm", confirm);
+    const host = mount();
+    await dropFiles(host, [pdf("a.pdf"), pdf("b.pdf")]);
+    act(() => tab(host, "页面编辑").click());
+    act(() =>
+      host
+        .querySelector<HTMLButtonElement>('button[aria-label="删除第 1 页"]')
+        ?.click(),
+    );
+    const removeButton = (name: string) =>
+      host.querySelector<HTMLButtonElement>(
+        `button[aria-label="移除 ${name}"]`,
+      );
+
+    // 移除非当前文件不影响编辑，不应打扰用户。
+    act(() => removeButton("b.pdf")?.click());
+    expect(confirm).not.toHaveBeenCalled();
+
+    act(() => removeButton("a.pdf")?.click());
+    expect(confirm).toHaveBeenCalledWith(
+      "移除该文件会丢弃当前的页面编辑，继续吗？",
+    );
+    expect(host.querySelectorAll(".pdf-list li")).toHaveLength(1);
+    expect(host.querySelectorAll(".organize-card")).toHaveLength(2);
+    vi.unstubAllGlobals();
+  });
+
   it("asks before switching files with unsaved page edits", async () => {
     // happy-dom 未实现 window.confirm，只能整体 stub。
     const confirm = vi.fn(() => false);
