@@ -1,12 +1,6 @@
-import {
-  GlobalWorkerOptions,
-  InvalidPDFException,
-  PasswordException,
-  getDocument,
-} from "pdfjs-dist";
-import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
+import { getDocument } from "pdfjs-dist";
 import { PDFJS_ASSETS, type PdfjsAssetUrls } from "../config";
-import { ENCRYPTED_ERROR, INVALID_ERROR } from "./pdf-load";
+import { encodeCanvas, toRenderError, yieldToEventLoop } from "./pdfjs-shared";
 import {
   clampRenderScale,
   dpiToScale,
@@ -27,8 +21,6 @@ import {
  * 卡顿风险有限：主线程上 pdf.js 会用 requestAnimationFrame 把绘制切片调度，
  * 且每页之间本模块会主动让出事件循环。
  */
-
-GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
 export type RenderedPage = {
   page: number;
@@ -53,36 +45,20 @@ export type RenderRequest = {
   onProgress?: (done: number, total: number) => void;
 };
 
-function toRenderError(error: unknown): Error {
-  if (error instanceof PasswordException) {
-    return new Error(ENCRYPTED_ERROR, { cause: error });
-  }
-  if (error instanceof InvalidPDFException) {
-    return new Error(INVALID_ERROR, { cause: error });
-  }
-  if (error instanceof Error) return error;
-  return new Error("PDF 渲染失败，请重试。");
-}
-
 async function canvasToBytes(
   canvas: HTMLCanvasElement,
   mime: string,
   quality: number | undefined,
 ): Promise<Uint8Array> {
-  const blob = await new Promise<Blob | null>((resolve) => {
-    canvas.toBlob(resolve, mime, quality);
-  });
-  if (!blob) throw new Error("图片编码失败，请换一种输出格式重试。");
-  // 编码器不认识 mime 时浏览器会静默回落到 PNG，导致扩展名与内容不符。
-  if (blob.type && blob.type !== mime) {
-    throw new Error("当前浏览器不支持该输出格式，请改用 PNG 或 JPEG。");
+  const encoded = await encodeCanvas(canvas, mime, quality);
+  if (!encoded.ok) {
+    throw new Error(
+      encoded.reason === "failed"
+        ? "图片编码失败，请换一种输出格式重试。"
+        : "当前浏览器不支持该输出格式，请改用 PNG 或 JPEG。",
+    );
   }
-  return new Uint8Array(await blob.arrayBuffer());
-}
-
-/** 让出一帧，避免连续多页把主线程占满导致界面无响应。 */
-function yieldToEventLoop(): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, 0));
+  return new Uint8Array(await encoded.blob.arrayBuffer());
 }
 
 export async function renderPdfPages(
@@ -115,7 +91,11 @@ export async function renderPdfPages(
       const page = await pdf.getPage(pageNumber);
       try {
         const base = page.getViewport({ scale: 1 });
-        const fitted = clampRenderScale(base.width, base.height, requestedScale);
+        const fitted = clampRenderScale(
+          base.width,
+          base.height,
+          requestedScale,
+        );
         const viewport = page.getViewport({ scale: fitted.scale });
 
         const canvas = document.createElement("canvas");
