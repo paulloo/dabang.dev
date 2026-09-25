@@ -54,7 +54,9 @@ describe("validateWatermark", () => {
         text: "   ",
       } as WatermarkSettings["source"],
     };
-    expect(validateWatermark(blank, false)).toBe("请输入水印文字");
+    expect(validateWatermark(blank, false)).toEqual({
+      code: "watermarkTextRequired",
+    });
   });
 
   it("requires a logo image in logo mode", () => {
@@ -62,7 +64,9 @@ describe("validateWatermark", () => {
       ...DEFAULT_SETTINGS,
       source: { kind: "logo", widthPct: 20 },
     };
-    expect(validateWatermark(logo, false)).toBe("请先上传水印 Logo 图片。");
+    expect(validateWatermark(logo, false)).toEqual({
+      code: "watermarkLogoRequired",
+    });
     expect(validateWatermark(logo, true)).toBeNull();
   });
 });

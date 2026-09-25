@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { formatList, getMessages } from "@repo/i18n";
 import { describeUndecodable } from "../convert/probe";
+import { videoCoreMessages } from "../messages";
 import { buildSummary } from "./summary";
 import { validateFile } from "./validate";
 import type {
@@ -42,7 +44,9 @@ export type VideoQueue = {
 
 function normalizeError(error: unknown): string {
   if (error instanceof Error) return error.message;
-  return typeof error === "string" ? error : "视频处理失败，请更换文件重试。";
+  return typeof error === "string"
+    ? error
+    : getMessages(videoCoreMessages).queue.genericError;
 }
 
 // Splits incoming files into queue-ready items and human-readable rejection
@@ -58,7 +62,9 @@ function partitionIncomingFiles(
   for (const file of files) {
     const reason = validate(file);
     if (reason) {
-      rejected.push(`${file.name}（${reason}）`);
+      rejected.push(
+        getMessages(videoCoreMessages).queue.rejectedEntry(file.name, reason),
+      );
       continue;
     }
     accepted.push({
@@ -78,7 +84,7 @@ function partitionIncomingFiles(
 type ProbeOutcome = Pick<QueueItem, "status" | "source" | "error">;
 
 // The fields a probe result changes on a QueueItem — decodable sources become
-// pending, undecodable ones fail immediately with a Chinese explanation.
+// pending, undecodable ones fail immediately with a localized explanation.
 // Split from the full item merge so process() can also apply this same
 // outcome directly against a possibly-stale snapshot (see probeOutcomesRef).
 function probeOutcome(source: SourceInfo): ProbeOutcome {
@@ -211,7 +217,10 @@ export function useVideoQueue({
       }
       setError(
         rejected.length > 0
-          ? `已跳过 ${rejected.length} 个文件：${rejected.join("、")}`
+          ? getMessages(videoCoreMessages).queue.skipped(
+              rejected.length,
+              formatList(rejected),
+            )
           : null,
       );
 
@@ -271,7 +280,13 @@ export function useVideoQueue({
           prev.map((item) => {
             if (item.id !== id) return item;
             if (item.result) URL.revokeObjectURL(item.result.url); // retry: drop old URL
-            return { ...item, status: "done", progress: 1, result, error: null };
+            return {
+              ...item,
+              status: "done",
+              progress: 1,
+              result,
+              error: null,
+            };
           }),
         );
       } catch (caught) {
@@ -289,7 +304,7 @@ export function useVideoQueue({
 
   const process = useCallback(async () => {
     if (itemsRef.current.length === 0) {
-      setError("请先选择视频。");
+      setError(getMessages(videoCoreMessages).queue.noVideos);
       return;
     }
 
@@ -306,9 +321,7 @@ export function useVideoQueue({
       // runProbe() already catches probe failures and resolves them into an
       // `error` status, so every tracked promise settles one way or another.
       if (pendingProbesRef.current.size > 0) {
-        await Promise.allSettled(
-          Array.from(pendingProbesRef.current.values()),
-        );
+        await Promise.allSettled(Array.from(pendingProbesRef.current.values()));
       }
 
       // itemsRef.current can still read "probing" here even though every

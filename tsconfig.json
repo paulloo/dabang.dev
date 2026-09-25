@@ -8,6 +8,7 @@
     { "path": "./apps/web" },
     { "path": "./db" },
     { "path": "./packages/core" },
+    { "path": "./packages/i18n" },
     { "path": "./packages/image-core" },
     { "path": "./packages/model-core" },
     { "path": "./packages/plugin-sdk" },

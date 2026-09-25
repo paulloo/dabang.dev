@@ -1,4 +1,6 @@
-import { MODES, MODE_LABELS, type Mode } from "../modes/mode";
+import { useMessages } from "@repo/i18n";
+import { shellMessages } from "../messages";
+import { MODES, type Mode } from "../modes/mode";
 
 export interface ModeTabsProps {
   mode: Mode;
@@ -6,8 +8,9 @@ export interface ModeTabsProps {
 }
 
 export function ModeTabs({ mode, onSelect }: ModeTabsProps) {
+  const m = useMessages(shellMessages);
   return (
-    <nav className="pdf-tabs" aria-label="处理模式">
+    <nav className="pdf-tabs" aria-label={m.tabsAria}>
       {MODES.map((value) => (
         <button
           key={value}
@@ -15,7 +18,7 @@ export function ModeTabs({ mode, onSelect }: ModeTabsProps) {
           type="button"
           onClick={() => onSelect(value)}
         >
-          {MODE_LABELS[value]}
+          {m.modes[value]}
         </button>
       ))}
     </nav>

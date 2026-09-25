@@ -1,3 +1,4 @@
+import { pdfError } from "./errors";
 import { PDFDocument } from "pdf-lib";
 import { loadPdf } from "./pdf-load";
 
@@ -7,10 +8,10 @@ export async function reorderPdf(
 ): Promise<Uint8Array> {
   const source = await loadPdf(bytes);
   const pageCount = source.getPageCount();
-  if (order.length === 0) throw new Error("重排后至少要保留一页");
+  if (order.length === 0) throw pdfError({ code: "reorderKeepOnePage" });
   for (const page of order) {
     if (!Number.isInteger(page) || page < 1 || page > pageCount) {
-      throw new Error(`第 ${page} 页超出范围（共 ${pageCount} 页）`);
+      throw pdfError({ code: "pageOutOfRange", page, pageCount });
     }
   }
   const output = await PDFDocument.create();

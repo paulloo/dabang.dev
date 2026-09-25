@@ -1,39 +1,59 @@
+import { getMessages } from "@repo/i18n";
+import {
+  organizeMessages,
+  type OrganizeMessages,
+} from "../modes/organize-messages";
 import {
   normalizeQuarter,
-  pageLabel,
   type EditAction,
   type EditedPage,
 } from "./page-edits";
+
+export function pageLabel(
+  page: EditedPage,
+  index: number,
+  messages: OrganizeMessages = getMessages(organizeMessages),
+): string {
+  return page.kind === "source"
+    ? messages.sourcePage(page.sourcePage)
+    : messages.blankPage(index + 1);
+}
 
 /** 供 aria-live 播报。基于动作执行**前**的页面序列计算。 */
 export function describeEdit(
   pages: readonly EditedPage[],
   action: EditAction,
+  messages: OrganizeMessages = getMessages(organizeMessages),
 ): string {
+  const { announce } = messages;
   switch (action.type) {
     case "undo":
-      return "已撤销";
+      return announce.undo;
     case "redo":
-      return "已重做";
+      return announce.redo;
     case "reset":
-      return "已重置为原始页面";
+      return announce.reset;
     case "rotateAll":
-      return `全部页面已${action.delta > 0 ? "右" : "左"}转`;
+      return announce.rotateAll(action.delta > 0);
     default:
       break;
   }
   const index = pages.findIndex((page) => page.id === action.id);
   if (index < 0) return "";
   const page = pages[index];
-  const label = pageLabel(page, index);
+  const label = pageLabel(page, index, messages);
   switch (action.type) {
     case "rotate":
-      return `${label}已${action.delta > 0 ? "右" : "左"}转，现为 ${normalizeQuarter(page.rotationDelta + action.delta)} 度`;
+      return announce.rotated(
+        label,
+        action.delta > 0,
+        normalizeQuarter(page.rotationDelta + action.delta),
+      );
     case "remove":
-      return `已删除${label}，可撤销`;
+      return announce.removed(label);
     case "insertBlankAfter":
-      return `已在${label}后插入空白页`;
+      return announce.inserted(label);
     case "move":
-      return `${label}已移到第 ${Math.max(0, action.toIndex) + 1} 位`;
+      return announce.moved(label, Math.max(0, action.toIndex) + 1);
   }
 }

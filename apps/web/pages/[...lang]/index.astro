@@ -3,15 +3,29 @@ import SubscribeForm from "@/components/SubscribeForm.astro";
 import HeroWorkbench from "@/components/HeroWorkbench.astro";
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import { getLandingData } from "@/lib/landing";
+import {
+  DEFAULT_LOCALE,
+  getDictionary,
+  localeStaticPaths,
+  parseLocale,
+} from "@/lib/i18n";
+
+export function getStaticPaths() {
+  return localeStaticPaths();
+}
+
+const locale = parseLocale(Astro.params.lang);
+const t = getDictionary(locale);
 
 const data = await getLandingData();
 const { companyProfile: profile, focusAreas, projects } = data;
 
+// CMS copy is authored in English only, so other locales use the dictionary.
+const useCms = locale === DEFAULT_LOCALE;
 const companyName = profile.name || "dabang.dev";
-const heroTitle = profile.mission || "I build fast, private tools for the web.";
-const heroSummary =
-  profile.vision ||
-  "A one-person studio shipping browser-native products that run where your files are.";
+const heroTitle = (useCms && profile.mission) || t.hero.title;
+const heroSummary = (useCms && profile.vision) || t.hero.summary;
+const founderBio = (useCms && profile.founderBio) || t.about.bio;
 
 // Only surface areas that are live to a prospective client.
 const services = focusAreas.filter((area) => area.status !== "paused");
@@ -26,41 +40,36 @@ const metrics = projects.flatMap((project) =>
   })),
 );
 
-const compact = new Intl.NumberFormat("en-US", {
+const compact = new Intl.NumberFormat(locale === "zh" ? "zh-CN" : "en-US", {
   notation: "compact",
   maximumFractionDigits: 1,
 });
 
-const statusLabel: Record<string, string> = {
-  active: "shipping",
-  concept: "in progress",
-  paused: "paused",
-};
+const statusLabel = t.work.status;
 
 ---
 
 <BaseLayout
-  title={`${companyName} — Independent Product Studio`}
+  title={`${companyName} — ${t.meta.titleSuffix}`}
   description={`${heroTitle} ${heroSummary}`}
   companyName={companyName}
+  locale={locale}
+  path="/"
 >
   <HeroWorkbench
     heroTitle={heroTitle}
     heroSummary={heroSummary}
-    stage={profile.stage}
+    stage={useCms ? profile.stage : ""}
+    locale={locale}
   />
 
   <!-- APPROACH / SERVICES -->
   <section id="approach" class="section">
     <div class="shell">
       <header class="section-head">
-        <p class="label">Approach</p>
-        <h2 class="section-title">What I can build for you</h2>
-        <p class="section-lede">
-          Small, sharp scopes shipped end to end — from the data model to the
-          pixels — with a bias toward tools that are fast, private, and genuinely
-          useful.
-        </p>
+        <p class="label">{t.approach.label}</p>
+        <h2 class="section-title">{t.approach.title}</h2>
+        <p class="section-lede">{t.approach.lede}</p>
       </header>
 
       <div class="service-grid">
@@ -81,19 +90,17 @@ const statusLabel: Record<string, string> = {
   <section id="work" class="section section-work">
     <div class="shell">
       <header class="section-head">
-        <p class="label">Selected work</p>
-        <h2 class="section-title">Things I've actually shipped</h2>
-        <p class="section-lede">
-          Each of these runs in production. The proof is that you can open them.
-        </p>
+        <p class="label">{t.work.label}</p>
+        <h2 class="section-title">{t.work.title}</h2>
+        <p class="section-lede">{t.work.lede}</p>
       </header>
 
       {
         projects.length === 0 ? (
           <div class="empty">
-            <p>The first case studies are being written up. In the meantime,</p>
+            <p>{t.work.emptyLead}</p>
             <a class="btn btn-primary" href="mailto:hello@dabang.dev">
-              tell me what you're building
+              {t.work.emptyCta}
             </a>
           </div>
         ) : (
@@ -164,16 +171,16 @@ const statusLabel: Record<string, string> = {
   <section id="about" class="section">
     <div class="shell about-grid">
       <div>
-        <p class="label">About</p>
-        <h2 class="section-title">One person, whole stack</h2>
-        <p class="about-body">{profile.founderBio}</p>
+        <p class="label">{t.about.label}</p>
+        <h2 class="section-title">{t.about.title}</h2>
+        <p class="about-body">{founderBio}</p>
         <p class="about-body">{heroSummary}</p>
       </div>
       <aside class="about-card">
-        <p class="mono-label">Based</p>
-        <p>Wujiang, Suzhou — building for a global audience.</p>
-        <p class="mono-label">Working with</p>
-        <p>Founders and teams who need something built well, and quickly.</p>
+        <p class="mono-label">{t.about.based}</p>
+        <p>{t.about.basedBody}</p>
+        <p class="mono-label">{t.about.workingWith}</p>
+        <p>{t.about.workingWithBody}</p>
         <a class="link-arrow" href="mailto:hello@dabang.dev">hello@dabang.dev →</a>
       </aside>
     </div>
@@ -182,19 +189,16 @@ const statusLabel: Record<string, string> = {
   <!-- CONTACT -->
   <section id="contact" class="section">
     <div class="shell contact">
-      <p class="label">Contact</p>
-      <h2 class="contact-title">Have something to build?</h2>
-      <p class="contact-lede">
-        Tell me the problem in a couple of sentences. If it's a fit, you'll hear
-        back within a day or two.
-      </p>
+      <p class="label">{t.contact.label}</p>
+      <h2 class="contact-title">{t.contact.title}</h2>
+      <p class="contact-lede">{t.contact.lede}</p>
       <a class="btn btn-primary btn-lg" href="mailto:hello@dabang.dev"
         >hello@dabang.dev</a
       >
     </div>
   </section>
 
-  <SubscribeForm subscriptionCount={data.subscriptionCount} />
+  <SubscribeForm subscriptionCount={data.subscriptionCount} locale={locale} />
 
   <style>
     .section {

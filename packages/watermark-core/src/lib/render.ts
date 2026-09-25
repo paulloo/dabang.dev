@@ -19,8 +19,7 @@ import type {
   Source,
   WatermarkSettings,
 } from "./watermark-settings";
-
-const NO_CANVAS = "当前浏览器不支持离屏画布，无法添加水印。";
+import { RENDER_ERRORS } from "./render-errors";
 
 /**
  * 缓存的 Logo 位图。
@@ -45,7 +44,7 @@ export function hasLogoBitmap(): boolean {
 
 function context2d(canvas: OffscreenCanvas): OffscreenCanvasRenderingContext2D {
   const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error(NO_CANVAS);
+  if (!ctx) throw new Error(RENDER_ERRORS.noCanvas);
   return ctx;
 }
 
@@ -53,7 +52,7 @@ function renderLogoCell(
   source: Extract<Source, { kind: "logo" }>,
   canvasSize: Size,
 ): OffscreenCanvas {
-  if (!cachedLogo) throw new Error("请先上传水印 Logo 图片。");
+  if (!cachedLogo) throw new Error(RENDER_ERRORS.noLogo);
   const size = logoCellSize(
     source.widthPct,
     canvasSize,
@@ -138,7 +137,7 @@ function drawTiled(
   }
 
   const pattern = ctx.createPattern(tile, "repeat");
-  if (!pattern) throw new Error("水印平铺失败，请调整间距后重试。");
+  if (!pattern) throw new Error(RENDER_ERRORS.tileFailed);
 
   ctx.save();
   ctx.translate(size.width / 2, size.height / 2);

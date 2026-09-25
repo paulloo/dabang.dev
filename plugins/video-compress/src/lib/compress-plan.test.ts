@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { setLocale } from "@repo/i18n";
+import { beforeEach, describe, expect, it } from "vitest";
 import type { SourceInfo } from "@repo/video-core";
 import {
   settingsError,
@@ -16,18 +17,27 @@ const source = (width: number, height: number): SourceInfo => ({
 });
 
 describe("settingsError", () => {
+  beforeEach(() => setLocale("en"));
+
   it("accepts a valid resolution cap", () => {
     expect(settingsError(settings)).toBeNull();
   });
 
   it("rejects a negative maxWidth", () => {
     expect(settingsError({ ...settings, maxWidth: -1 })).toBe(
-      "分辨率设置无效。",
+      "Invalid resolution setting.",
     );
   });
 
   it("rejects a non-integer maxWidth", () => {
     expect(settingsError({ ...settings, maxWidth: 1.5 })).toBe(
+      "Invalid resolution setting.",
+    );
+  });
+
+  it("returns the Chinese message when the locale is zh", () => {
+    setLocale("zh");
+    expect(settingsError({ ...settings, maxWidth: -1 })).toBe(
       "分辨率设置无效。",
     );
   });
@@ -41,7 +51,10 @@ describe("toConversionRequest", () => {
   });
 
   it("passes the quality level straight through", () => {
-    expect(toConversionRequest({ ...settings, quality: "high" }, source(1920, 1080)).quality).toBe("high");
+    expect(
+      toConversionRequest({ ...settings, quality: "high" }, source(1920, 1080))
+        .quality,
+    ).toBe("high");
   });
 
   it("downscales the longest side and uses contain (never distorts)", () => {

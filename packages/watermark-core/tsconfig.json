@@ -8,11 +8,13 @@
     "rootDir": "./",
     "tsBuildInfoFile": "../../.cache/tsconfig/watermark-core.tsbuildinfo",
     "paths": {
+      "@repo/i18n": ["../i18n"],
+      "@repo/i18n/*": ["../i18n/*"],
       "@repo/image-core": ["../image-core"],
       "@repo/image-core/*": ["../image-core/*"]
     }
   },
   "include": ["**/*.ts", "**/*.tsx"],
   "exclude": ["**/node_modules/**/*", "dist"],
-  "references": [{ "path": "../image-core" }]
+  "references": [{ "path": "../i18n" }, { "path": "../image-core" }]
 }

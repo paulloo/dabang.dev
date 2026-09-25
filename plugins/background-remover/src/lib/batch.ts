@@ -28,8 +28,13 @@ export type QueueItem = CoreQueueItem<RemoveResult, QueueStatus>;
 
 export const validateFile = createFileValidator(WEB_RASTER);
 
-export function buildOutputName(name: string, ext: "png" | "jpg"): string {
-  return buildName(name, { suffix: "-无背景", extension: ext });
+/** `suffix` comes from the message catalog so the filename follows the UI locale. */
+export function buildOutputName(
+  name: string,
+  ext: "png" | "jpg",
+  suffix: string,
+): string {
+  return buildName(name, { suffix, extension: ext });
 }
 
 export function buildSummary(items: readonly QueueItem[]): BatchSummary {

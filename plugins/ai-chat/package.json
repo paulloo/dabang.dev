@@ -13,6 +13,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@repo/i18n": "workspace:*",
     "@mlc-ai/web-llm": "^0.2.84",
     "@repo/plugin-sdk": "workspace:*",
     "react": "^19.2.3",

@@ -13,6 +13,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@repo/i18n": "workspace:*",
     "@repo/plugin-sdk": "workspace:*",
     "@repo/video-core": "workspace:*",
     "react": "^19.2.3",

@@ -1,5 +1,7 @@
+import { useMessages } from "@repo/i18n";
 import type { ThumbnailState } from "../hooks/use-page-thumbnails";
 import { PLACEHOLDER_ASPECT, type Quarter } from "../lib/thumbnail-size";
+import { shellMessages } from "../messages";
 
 export interface PageThumbProps {
   state: ThumbnailState | undefined;
@@ -8,6 +10,7 @@ export interface PageThumbProps {
 }
 
 export function PageThumb({ state, rotation, blank = false }: PageThumbProps) {
+  const m = useMessages(shellMessages).thumb;
   const aspect =
     state?.status === "ready" ? state.width / state.height : PLACEHOLDER_ASPECT;
   const turned = rotation === 90 || rotation === 270;
@@ -24,7 +27,7 @@ export function PageThumb({ state, rotation, blank = false }: PageThumbProps) {
       style={{ aspectRatio: String(frameAspect) }}
     >
       {blank ? (
-        <span className="page-thumb-label">空白页</span>
+        <span className="page-thumb-label">{m.blank}</span>
       ) : state?.status === "ready" ? (
         <img
           src={state.url}
@@ -35,7 +38,7 @@ export function PageThumb({ state, rotation, blank = false }: PageThumbProps) {
           }}
         />
       ) : state?.status === "error" ? (
-        <span className="page-thumb-label">预览失败</span>
+        <span className="page-thumb-label">{m.failed}</span>
       ) : (
         <span className="page-thumb-skeleton" aria-hidden="true" />
       )}

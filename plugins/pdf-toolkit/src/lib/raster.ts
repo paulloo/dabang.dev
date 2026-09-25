@@ -1,3 +1,4 @@
+import { pdfError } from "./errors";
 import {
   drawWatermark,
   fontString,
@@ -13,14 +14,13 @@ import { overlayPixelSize } from "./watermark-options";
  * 无法在 happy-dom 下测试；尺寸与编码之外的决策都在可测的纯函数里。
  */
 
-const NO_CANVAS = "当前浏览器不支持离屏画布，无法添加水印。";
 /** 页码文字栅格化倍率：打印放大后仍清晰。 */
 const TEXT_SCALE = 4;
 const PAGE_NUMBER_WEIGHT = 400;
 
 function context2d(canvas: OffscreenCanvas): OffscreenCanvasRenderingContext2D {
   const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error(NO_CANVAS);
+  if (!ctx) throw pdfError({ code: "noCanvas" });
   return ctx;
 }
 
@@ -30,7 +30,8 @@ async function toPng(canvas: OffscreenCanvas): Promise<Uint8Array> {
 }
 
 export function assertOffscreenCanvas(): void {
-  if (typeof OffscreenCanvas === "undefined") throw new Error(NO_CANVAS);
+  if (typeof OffscreenCanvas === "undefined")
+    throw pdfError({ code: "noCanvas" });
 }
 
 /** 解码 Logo 并交给 watermark-core；`null` 释放上一张。 */
@@ -46,9 +47,7 @@ export async function prepareLogo(
       await createImageBitmap(new Blob([logo.bytes], { type: logo.type })),
     );
   } catch (error) {
-    throw new Error("无法读取 Logo 图片，请换一张 PNG 或 JPEG。", {
-      cause: error,
-    });
+    throw pdfError({ code: "logoUnreadable" }, error);
   }
 }
 

@@ -4,7 +4,8 @@
 // environment 传下来，这里再钉一次（与 WatermarkPreview.test.tsx 同样的理由）。
 import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { setLocale } from "@repo/i18n";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WatermarkControls } from "./WatermarkControls";
 import {
   DEFAULT_SETTINGS,
@@ -17,6 +18,10 @@ import {
 
 let container: HTMLDivElement | null = null;
 let root: Root | null = null;
+
+beforeEach(() => {
+  setLocale("en");
+});
 
 afterEach(() => {
   if (root && container) act(() => root?.unmount());
@@ -90,7 +95,7 @@ describe("WatermarkControls — 内容分组切换", () => {
     // 是空操作也会碰巧通过（因为从未离开过文字状态）。
     expect(panel.querySelector('input[type="file"]')).not.toBeNull();
 
-    clickButton(panel, (btn) => btn.textContent === "文字");
+    clickButton(panel, (btn) => btn.textContent === "Text");
 
     expect(panel.querySelector('input[type="text"]')).not.toBeNull();
     expect(panel.querySelector('input[type="file"]')).toBeNull();
@@ -105,25 +110,25 @@ describe("WatermarkControls — 定位分组切换", () => {
 
   it("切到自由模式后，锚点网格消失，出现拖拽提示", () => {
     const panel = mount();
-    clickButton(panel, (btn) => btn.textContent === "自由");
+    clickButton(panel, (btn) => btn.textContent === "Free");
 
     expect(panel.querySelectorAll(".anchor-grid button")).toHaveLength(0);
-    expect(panel.textContent).toContain("在预览上拖动");
+    expect(panel.textContent).toContain("Drag on the preview");
   });
 
   it("allowFreePlacement 为 false 时不提供自由模式", () => {
     const panel = mount({ allowFreePlacement: false });
     const labels = Array.from(
       panel.querySelectorAll<HTMLButtonElement>(
-        '[aria-label="定位模式"] button',
+        '[aria-label="Placement mode"] button',
       ),
     ).map((btn) => btn.textContent);
-    expect(labels).toEqual(["锚点", "平铺"]);
+    expect(labels).toEqual(["Anchor", "Tile"]);
   });
 
   it("切到平铺模式后，出现角度与间距滑杆", () => {
     const panel = mount();
-    clickButton(panel, (btn) => btn.textContent === "平铺");
+    clickButton(panel, (btn) => btn.textContent === "Tile");
 
     expect(panel.querySelector("#wm-tile-angle")).not.toBeNull();
     expect(panel.querySelector("#wm-tile-gap-x")).not.toBeNull();
@@ -136,7 +141,7 @@ describe("WatermarkControls — 定位分组切换", () => {
       panel.querySelectorAll<HTMLButtonElement>(".anchor-grid button"),
     );
     const topLeft = buttons.find(
-      (btn) => btn.getAttribute("aria-label") === "左上",
+      (btn) => btn.getAttribute("aria-label") === "Top left",
     );
     if (!topLeft) throw new Error("未找到左上角锚点按钮");
 
@@ -146,14 +151,14 @@ describe("WatermarkControls — 定位分组切换", () => {
 
     // 默认锚点是右下,点完左上后右下应该不再是选中态。
     const bottomRight = buttons.find(
-      (btn) => btn.getAttribute("aria-label") === "右下",
+      (btn) => btn.getAttribute("aria-label") === "Bottom right",
     );
     expect(bottomRight?.getAttribute("aria-pressed")).toBe("false");
   });
 
   it("切到平铺模式后,通用分组的旋转角滑杆被禁用", () => {
     const panel = mount();
-    clickButton(panel, (btn) => btn.textContent === "平铺");
+    clickButton(panel, (btn) => btn.textContent === "Tile");
 
     const rotation = panel.querySelector<HTMLInputElement>("#wm-rotation");
     expect(rotation?.disabled).toBe(true);
@@ -179,7 +184,22 @@ describe("WatermarkControls — 预设保存", () => {
       );
     });
 
-    clickButton(container, (btn) => btn.textContent === "保存为默认");
+    clickButton(container, (btn) => btn.textContent === "Save as default");
     expect(onSavePreset).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("WatermarkControls — 中文界面", () => {
+  it("切换到 zh 后显示中文文案，切到文字时默认文本也是中文", () => {
+    const panel = mount();
+    act(() => setLocale("zh"));
+
+    expect(panel.textContent).toContain("水印内容");
+    expect(panel.textContent).toContain("保存为默认");
+    clickButton(panel, (btn) => btn.textContent === "Logo");
+    clickButton(panel, (btn) => btn.textContent === "文字");
+    expect(
+      panel.querySelector<HTMLInputElement>('input[type="text"]')?.value,
+    ).toBe("仅供验证使用");
   });
 });

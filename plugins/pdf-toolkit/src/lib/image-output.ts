@@ -1,15 +1,21 @@
+import { getMessages } from "@repo/i18n";
+import { fileNameMessages, type FileNameMessages } from "../messages";
 import { pdfBaseName, uniqueName } from "./pdf-batch";
 
 export function buildPageImageName(
   pdfName: string,
   page: number,
   extension: string,
+  names: FileNameMessages = getMessages(fileNameMessages),
 ): string {
-  return `${pdfBaseName(pdfName)}-第${page}页.${extension}`;
+  return `${pdfBaseName(pdfName)}-${names.page(page)}.${extension}`;
 }
 
-export function buildZipName(pdfName: string): string {
-  return `${pdfBaseName(pdfName)}-图片.zip`;
+export function buildZipName(
+  pdfName: string,
+  names: FileNameMessages = getMessages(fileNameMessages),
+): string {
+  return `${pdfBaseName(pdfName)}-${names.images}.zip`;
 }
 
 type PageBytes = { page: number; bytes: Uint8Array };
@@ -22,12 +28,13 @@ export function buildZipEntries(
   pdfName: string,
   outputs: readonly PageBytes[],
   extension: string,
+  names: FileNameMessages = getMessages(fileNameMessages),
 ): Record<string, Uint8Array> {
   const used = new Set<string>();
   const entries: Record<string, Uint8Array> = {};
   for (const output of outputs) {
     const name = uniqueName(
-      buildPageImageName(pdfName, output.page, extension),
+      buildPageImageName(pdfName, output.page, extension, names),
       used,
     );
     used.add(name);

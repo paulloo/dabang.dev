@@ -1,12 +1,18 @@
 {
   "id": "dev.dabang.image.watermark",
-  "name": "图片加水印",
+  "name": "Image Watermark",
   "version": "0.1.0",
-  "description": "在浏览器内给图片批量添加文字或 Logo 水印，支持九宫格定位、自由拖拽与满图平铺，一套参数应用到多张图并打包下载，图片不出设备。",
+  "description": "Batch-add a text or logo watermark in your browser. Snap to a 3×3 grid, drag it freely, or tile it across the image, then apply one set of settings to many images and download them together. Images never leave your device.",
   "entry": "./src/ImageWatermarkPlugin.tsx",
   "permissions": ["file:read"],
   "network": false,
   "inputs": ["image/jpeg", "image/png", "image/webp"],
   "outputs": ["image/png", "image/jpeg", "image/webp", "application/zip"],
-  "capabilities": ["batch", "offline"]
+  "capabilities": ["batch", "offline"],
+  "translations": {
+    "zh": {
+      "name": "图片加水印",
+      "description": "在浏览器内给图片批量添加文字或 Logo 水印，支持九宫格定位、自由拖拽与满图平铺，一套参数应用到多张图并打包下载，图片不出设备。"
+    }
+  }
 }

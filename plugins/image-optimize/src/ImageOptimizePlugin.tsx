@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { formatList, useMessages } from "@repo/i18n";
 import {
   BoltIcon,
   ChevronIcon,
@@ -16,7 +17,6 @@ import {
 import { usePluginWorker } from "@repo/plugin-sdk";
 import {
   DEFAULT_ENCODE_SETTINGS,
-  METHOD_LABELS,
   METHOD_RANGE,
   QUALITY_RANGE,
   TARGET_WIDTH_RANGE,
@@ -33,11 +33,17 @@ import {
   type ProcessedResult,
   type QueueItem,
 } from "./lib/image-batch";
+import {
+  describeSettingsIssue,
+  describeWorkerError,
+} from "./lib/worker-errors";
+import { imageOptimizeMessages, type ImageOptimizeMessages } from "./messages";
 import type { ResizeRequestPayload, ResizeResult } from "./protocol";
 
 const DEFAULT_WIDTH = 1200;
 
 export function ImageOptimizePlugin() {
+  const m = useMessages(imageOptimizeMessages);
   const [items, setItems] = useState<QueueItem[]>([]);
   const [targetWidth, setTargetWidth] = useState(DEFAULT_WIDTH);
   const [encode, setEncode] = useState<WebpEncodeSettings>(
@@ -75,7 +81,7 @@ export function ImageOptimizePlugin() {
     for (const file of incoming) {
       const reason = validateFile(file);
       if (reason) {
-        rejected.push(`${file.name}（${reason}）`);
+        rejected.push(m.rejectedItem(file.name, reason));
         continue;
       }
       const sourceUrl = URL.createObjectURL(file);
@@ -116,7 +122,7 @@ export function ImageOptimizePlugin() {
 
     setError(
       rejected.length > 0
-        ? `已跳过 ${rejected.length} 个文件：${rejected.join("、")}`
+        ? m.skipped(rejected.length, formatList(rejected))
         : null,
     );
   }
@@ -144,7 +150,9 @@ export function ImageOptimizePlugin() {
   }
 
   function settingsError(): string | null {
-    return validateTargetWidth(targetWidth) ?? validateEncodeSettings(encode);
+    const issue =
+      validateTargetWidth(targetWidth) ?? validateEncodeSettings(encode);
+    return issue ? describeSettingsIssue(issue, m) : null;
   }
 
   async function processItem(id: string, file: File) {
@@ -191,7 +199,11 @@ export function ImageOptimizePlugin() {
       setItems((prev) =>
         prev.map((item) =>
           item.id === id
-            ? { ...item, status: "error", error: normalizeError(caughtError) }
+            ? {
+                ...item,
+                status: "error",
+                error: normalizeError(caughtError, m),
+              }
             : item,
         ),
       );
@@ -200,7 +212,7 @@ export function ImageOptimizePlugin() {
 
   async function processQueue() {
     if (items.length === 0) {
-      setError("请先选择图片。");
+      setError(m.noImages);
       return;
     }
     const invalid = settingsError();
@@ -252,7 +264,7 @@ export function ImageOptimizePlugin() {
         filename: result.filename,
         bytes: result.bytes,
       })),
-      `dabang-webp-${results.length}张.zip`,
+      m.zipName(results.length),
     );
   }
 
@@ -269,41 +281,38 @@ export function ImageOptimizePlugin() {
           <div className="hero-copy-group">
             <p className="eyebrow">LOCAL-FIRST IMAGE TOOL</p>
             <h1>
-              商品图变轻，
+              {m.hero.titleLine1}
               <br />
-              隐私不离开电脑。
+              {m.hero.titleLine2}
             </h1>
-            <p className="hero-copy">
-              使用 Rust 与 WebAssembly 在浏览器中批量缩放常用位图并转换为
-              WebP。无需上传，也不依赖后端服务。
-            </p>
+            <p className="hero-copy">{m.hero.copy}</p>
           </div>
-          <div className="hero-facts" aria-label="产品特点">
+          <div className="hero-facts" aria-label={m.hero.factsLabel}>
             <span>
               <BoltIcon />
-              <b>本地高速处理</b>
-              <small>Rust + libwebp</small>
+              <b>{m.hero.facts.speed.title}</b>
+              <small>{m.hero.facts.speed.detail}</small>
             </span>
             <span>
               <ImageIcon />
-              <b>7 种输入格式</b>
-              <small>支持批量队列</small>
+              <b>{m.hero.facts.formats.title}</b>
+              <small>{m.hero.facts.formats.detail}</small>
             </span>
             <span>
               <ShieldIcon />
-              <b>无上传请求</b>
-              <small>文件留在设备</small>
+              <b>{m.hero.facts.privacy.title}</b>
+              <small>{m.hero.facts.privacy.detail}</small>
             </span>
           </div>
         </section>
 
-        <section className="workspace" aria-label="图片处理工作区">
+        <section className="workspace" aria-label={m.workspaceLabel}>
           <div className="workspace-main">
             <ImageDropZone
               itemCount={items.length}
               accept="image/jpeg,image/png,image/bmp,image/webp,image/gif,image/tiff,image/x-icon,image/vnd.microsoft.icon,.jpg,.jpeg,.png,.bmp,.webp,.gif,.tif,.tiff,.ico"
-              title="拖入商品图片，可一次多张"
-              hint="支持 JPG / PNG / BMP / WebP / GIF / TIFF / ICO，单张最大 100 MB"
+              title={m.dropZone.title}
+              hint={m.dropZone.hint}
               onFiles={(files) => void addFiles(files)}
             />
 
@@ -317,17 +326,17 @@ export function ImageOptimizePlugin() {
               <div className="batch-summary" aria-live="polite">
                 <div className="summary-metrics">
                   <div>
-                    <span>成功</span>
+                    <span>{m.summary.succeeded}</span>
                     <strong>
                       {summary.doneCount}/{items.length}
                     </strong>
                   </div>
                   <div>
-                    <span>处理前</span>
+                    <span>{m.summary.before}</span>
                     <strong>{formatBytes(summary.totalBefore)}</strong>
                   </div>
                   <div>
-                    <span>处理后</span>
+                    <span>{m.summary.after}</span>
                     <strong>{formatBytes(summary.totalAfter)}</strong>
                   </div>
                   <div
@@ -339,8 +348,8 @@ export function ImageOptimizePlugin() {
                   >
                     <span>
                       {summary.savings !== null && summary.savings >= 0
-                        ? "节省"
-                        : "增加"}
+                        ? m.summary.saved
+                        : m.summary.grew}
                     </span>
                     <strong>
                       {summary.savings === null
@@ -356,11 +365,11 @@ export function ImageOptimizePlugin() {
                   disabled={doneCount === 0 || isProcessing}
                 >
                   <DownloadIcon />
-                  下载全部 ZIP（{doneCount}）
+                  {m.summary.downloadAll(doneCount)}
                 </button>
                 {summary.errorCount > 0 && (
                   <p className="summary-note">
-                    {summary.errorCount} 张处理失败，可单独重试。
+                    {m.summary.failedNote(summary.errorCount)}
                   </p>
                 )}
               </div>
@@ -389,14 +398,14 @@ export function ImageOptimizePlugin() {
                       <span
                         className={`queue-sub${item.status === "error" ? " is-error" : ""}`}
                       >
-                        {renderSubline(item)}
+                        {renderSubline(item, m)}
                       </span>
                     </div>
                     <div className="queue-actions">
                       {item.status === "processing" && (
                         <span className="status-chip">
                           <SpinnerIcon />
-                          处理中
+                          {m.queue.processing}
                         </span>
                       )}
                       {item.status === "done" && item.result && (
@@ -404,8 +413,10 @@ export function ImageOptimizePlugin() {
                           className="icon-button"
                           href={item.result.url}
                           download={item.result.filename}
-                          title="下载 WebP"
-                          aria-label={`下载 ${item.result.filename}`}
+                          title={m.queue.downloadTitle}
+                          aria-label={m.queue.downloadLabel(
+                            item.result.filename,
+                          )}
                         >
                           <DownloadIcon />
                         </a>
@@ -416,8 +427,8 @@ export function ImageOptimizePlugin() {
                           type="button"
                           onClick={() => void retryItem(item.id)}
                           disabled={isProcessing}
-                          title="重试"
-                          aria-label="重试"
+                          title={m.queue.retry}
+                          aria-label={m.queue.retry}
                         >
                           <RetryIcon />
                         </button>
@@ -428,8 +439,8 @@ export function ImageOptimizePlugin() {
                           type="button"
                           onClick={() => removeItem(item.id)}
                           disabled={isProcessing}
-                          title="移除"
-                          aria-label="移除"
+                          title={m.queue.remove}
+                          aria-label={m.queue.remove}
                         >
                           <CloseIcon />
                         </button>
@@ -443,12 +454,12 @@ export function ImageOptimizePlugin() {
 
           <aside className="settings-panel">
             <div className="panel-heading">
-              <p className="section-label">输出设置</p>
+              <p className="section-label">{m.settings.heading}</p>
               <span className="format-badge">WEBP</span>
             </div>
 
             <label className="field-label" htmlFor="target-width">
-              目标宽度
+              {m.settings.targetWidth}
             </label>
             <div className="number-control">
               <input
@@ -462,13 +473,11 @@ export function ImageOptimizePlugin() {
               />
               <span>px</span>
             </div>
-            <p className="field-help">
-              应用于队列中的每一张图，高度按各自比例自动计算。
-            </p>
+            <p className="field-help">{m.settings.targetWidthHelp}</p>
 
             <div className="slider-heading">
               <label className="field-label" htmlFor="quality">
-                图片质量
+                {m.settings.quality}
               </label>
               <output htmlFor="quality">{encode.quality}%</output>
             </div>
@@ -487,8 +496,8 @@ export function ImageOptimizePlugin() {
               }
             />
             <div className="slider-scale">
-              <span>更小</span>
-              <span>更清晰</span>
+              <span>{m.settings.smaller}</span>
+              <span>{m.settings.sharper}</span>
             </div>
 
             <button
@@ -498,17 +507,17 @@ export function ImageOptimizePlugin() {
               onClick={() => setShowAdvanced((prev) => !prev)}
             >
               <ChevronIcon open={showAdvanced} />
-              高级设置
+              {m.settings.advanced}
             </button>
 
             {showAdvanced && (
               <div className="advanced-panel">
                 <div className="slider-heading">
                   <label className="field-label" htmlFor="method">
-                    压缩强度
+                    {m.settings.method}
                   </label>
                   <output htmlFor="method">
-                    {METHOD_LABELS[encode.method] ?? encode.method}
+                    {m.settings.methodLabels[encode.method] ?? encode.method}
                   </output>
                 </div>
                 <input
@@ -526,12 +535,10 @@ export function ImageOptimizePlugin() {
                   }
                 />
                 <div className="slider-scale">
-                  <span>编码更快</span>
-                  <span>文件更小</span>
+                  <span>{m.settings.faster}</span>
+                  <span>{m.settings.smallerFile}</span>
                 </div>
-                <p className="field-help">
-                  在同一质量档下多花时间找压缩空间。照片类图片可小 40%
-                  以上，噪点很重的图几乎没有效果。</p>
+                <p className="field-help">{m.settings.methodHelp}</p>
 
                 <label className="checkbox-field" htmlFor="sharp-yuv">
                   <input
@@ -546,8 +553,8 @@ export function ImageOptimizePlugin() {
                     }
                   />
                   <span>
-                    <strong>锐利色度采样</strong>
-                    <small>改善饱和色边缘的溢色，编码更慢。</small>
+                    <strong>{m.settings.sharpYuv}</strong>
+                    <small>{m.settings.sharpYuvHelp}</small>
                   </span>
                 </label>
               </div>
@@ -556,8 +563,8 @@ export function ImageOptimizePlugin() {
             <div className="local-note">
               <LockIcon />
               <div>
-                <strong>文件不会离开设备</strong>
-                <span>图片字节只在浏览器的 Wasm 模块之间流转。</span>
+                <strong>{m.settings.localTitle}</strong>
+                <span>{m.settings.localBody}</span>
               </div>
             </div>
 
@@ -570,12 +577,12 @@ export function ImageOptimizePlugin() {
               {isProcessing ? (
                 <>
                   <SpinnerIcon />
-                  正在处理 {processedCount}/{items.length}
+                  {m.settings.processingProgress(processedCount, items.length)}
                 </>
               ) : (
                 <>
                   <SparkIcon />
-                  开始处理{items.length > 0 ? `（${items.length}）` : ""}
+                  {m.settings.start(items.length)}
                 </>
               )}
             </button>
@@ -586,7 +593,7 @@ export function ImageOptimizePlugin() {
                 onClick={clearAll}
                 disabled={isProcessing}
               >
-                清空队列
+                {m.settings.clear}
               </button>
             )}
           </aside>
@@ -594,25 +601,17 @@ export function ImageOptimizePlugin() {
 
         <section className="process-explainer" aria-labelledby="how-it-works">
           <div>
-            <p className="section-label">工作方式</p>
-            <h2 id="how-it-works">只有三步，没有服务器。</h2>
+            <p className="section-label">{m.explainer.label}</p>
+            <h2 id="how-it-works">{m.explainer.heading}</h2>
           </div>
           <ol>
-            <li>
-              <span>01</span>
-              <strong>读取</strong>
-              <p>浏览器读取本地文件为二进制数据。</p>
-            </li>
-            <li>
-              <span>02</span>
-              <strong>计算</strong>
-              <p>Rust Wasm 解码并缩放，libwebp 完成 WebP 编码。</p>
-            </li>
-            <li>
-              <span>03</span>
-              <strong>下载</strong>
-              <p>浏览器生成临时链接供你单张或打包保存。</p>
-            </li>
+            {m.explainer.steps.map((step, index) => (
+              <li key={step.title}>
+                <span>{String(index + 1).padStart(2, "0")}</span>
+                <strong>{step.title}</strong>
+                <p>{step.body}</p>
+              </li>
+            ))}
           </ol>
         </section>
       </main>
@@ -625,12 +624,12 @@ export function ImageOptimizePlugin() {
   );
 }
 
-function renderSubline(item: QueueItem) {
+function renderSubline(item: QueueItem, m: ImageOptimizeMessages) {
   if (item.status === "error") {
-    return item.error ?? "处理失败";
+    return item.error ?? m.queue.failed;
   }
   if (item.status === "processing") {
-    return "处理中…";
+    return m.queue.processingEllipsis;
   }
   if (item.status === "done" && item.result) {
     const savings =
@@ -638,7 +637,7 @@ function renderSubline(item: QueueItem) {
     const change =
       savings === null
         ? ""
-        : ` · ${savings >= 0 ? "节省" : "增加"} ${Math.abs(savings).toFixed(1)}%`;
+        : ` · ${m.queue.change(savings >= 0, Math.abs(savings).toFixed(1))}`;
     return `${formatBytes(item.file.size)} → ${formatBytes(item.result.size)}${change} · ${item.result.dimensions.width} × ${item.result.dimensions.height}`;
   }
   const dims = item.sourceDimensions
@@ -657,8 +656,9 @@ function readImageDimensions(url: string): Promise<ImageDetails> {
   });
 }
 
-function normalizeError(error: unknown): string {
-  if (error instanceof Error) return error.message;
-  return typeof error === "string" ? error : "图片处理失败，请换一张图片重试。";
+function normalizeError(error: unknown, m: ImageOptimizeMessages): string {
+  if (error instanceof Error) return describeWorkerError(error.message, m);
+  return typeof error === "string"
+    ? describeWorkerError(error, m)
+    : m.errors.failed;
 }
-

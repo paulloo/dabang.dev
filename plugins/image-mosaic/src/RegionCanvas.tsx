@@ -27,7 +27,9 @@ import {
   type NormPoint,
   type NormRect,
 } from "@repo/image-core/geometry";
-import { rectEntries, type Effect, type Region, type Shape } from "./lib/regions";
+import { useMessages } from "@repo/i18n";
+import { rectEntries, type Region, type Shape } from "./lib/regions";
+import { imageMosaicMessages } from "./messages";
 import { scaleStrokeRadiusToProxy } from "./lib/regions-proxy";
 
 export type MosaicTool = "select" | "rect" | "brush";
@@ -61,16 +63,17 @@ export type RegionCanvasProps = {
 type Gesture =
   | { kind: "create-rect"; start: NormPoint; current: NormPoint }
   | { kind: "move"; id: string; rect: NormRect; last: NormPoint }
-  | { kind: "resize"; id: string; rect: NormRect; handle: Handle; last: NormPoint }
+  | {
+      kind: "resize";
+      id: string;
+      rect: NormRect;
+      handle: Handle;
+      last: NormPoint;
+    }
   | { kind: "brush"; points: NormPoint[] };
 
 // 手柄命中容差：与 crop-resize-handle 的可视尺寸相当，太小在触屏上点不中。
 const HANDLE_TOLERANCE_PX = 12;
-const EFFECT_LABEL: Readonly<Record<Effect, string>> = {
-  mosaic: "马赛克",
-  blur: "模糊",
-  solid: "纯色遮盖",
-};
 
 function toNormPoint(
   event: { clientX: number; clientY: number },
@@ -108,6 +111,7 @@ function useBaseCanvas(
 }
 
 export function RegionCanvas(props: RegionCanvasProps): ReactElement {
+  const m = useMessages(imageMosaicMessages).canvas;
   const {
     previewBitmap,
     source,
@@ -154,29 +158,32 @@ export function RegionCanvas(props: RegionCanvasProps): ReactElement {
   // 笔画只需要实时预览手势中的那一条,手势结束(pointerup)后交回 onCreate,
   // 真正落地的描边由父组件重新渲染 regions 后走 previewBitmap——这里不保留
   // 历史笔画,只画当前手势。
-  const drawBrushPreview = useCallback((points: readonly NormPoint[]) => {
-    const canvas = brushCanvasRef.current;
-    if (!canvas || !source) return;
-    if (canvas.width !== source.width) canvas.width = source.width;
-    if (canvas.height !== source.height) canvas.height = source.height;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    if (points.length === 0) return;
-    ctx.strokeStyle = "rgba(37, 99, 235, 0.6)";
-    // canvas 是代理图尺寸，brushRadius 是全分辨率像素——不换算就会画出一条比真正
-    // 落地的遮盖宽 1/ratio 倍的带子。用与提交路径同一个函数，两者不可能再分叉。
-    ctx.lineWidth = scaleStrokeRadiusToProxy(brushRadius, ratio) * 2;
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    ctx.beginPath();
-    const first = points[0];
-    ctx.moveTo(first.x * canvas.width, first.y * canvas.height);
-    for (const point of points.slice(1)) {
-      ctx.lineTo(point.x * canvas.width, point.y * canvas.height);
-    }
-    ctx.stroke();
-  }, [source, brushRadius, ratio]);
+  const drawBrushPreview = useCallback(
+    (points: readonly NormPoint[]) => {
+      const canvas = brushCanvasRef.current;
+      if (!canvas || !source) return;
+      if (canvas.width !== source.width) canvas.width = source.width;
+      if (canvas.height !== source.height) canvas.height = source.height;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (points.length === 0) return;
+      ctx.strokeStyle = "rgba(37, 99, 235, 0.6)";
+      // canvas 是代理图尺寸，brushRadius 是全分辨率像素——不换算就会画出一条比真正
+      // 落地的遮盖宽 1/ratio 倍的带子。用与提交路径同一个函数，两者不可能再分叉。
+      ctx.lineWidth = scaleStrokeRadiusToProxy(brushRadius, ratio) * 2;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      const first = points[0];
+      ctx.moveTo(first.x * canvas.width, first.y * canvas.height);
+      for (const point of points.slice(1)) {
+        ctx.lineTo(point.x * canvas.width, point.y * canvas.height);
+      }
+      ctx.stroke();
+    },
+    [source, brushRadius, ratio],
+  );
 
   const clearBrushPreview = useCallback(() => {
     const canvas = brushCanvasRef.current;
@@ -190,7 +197,11 @@ export function RegionCanvas(props: RegionCanvasProps): ReactElement {
       const point = toNormPoint(event, element);
 
       if (tool === "rect") {
-        gestureRef.current = { kind: "create-rect", start: point, current: point };
+        gestureRef.current = {
+          kind: "create-rect",
+          start: point,
+          current: point,
+        };
         applyPreviewRect(rectFromDrag(point, point));
       } else if (tool === "brush") {
         gestureRef.current = { kind: "brush", points: [point] };
@@ -198,7 +209,9 @@ export function RegionCanvas(props: RegionCanvasProps): ReactElement {
       } else {
         const selected = selectedId ? findRegion(regions, selectedId) : null;
         const selectedRect =
-          selected && selected.shape.kind === "rect" ? selected.shape.rect : null;
+          selected && selected.shape.kind === "rect"
+            ? selected.shape.rect
+            : null;
         const handle =
           selectedRect && selectedId
             ? hitTestHandle(point, selectedRect, source, HANDLE_TOLERANCE_PX)
@@ -216,10 +229,17 @@ export function RegionCanvas(props: RegionCanvasProps): ReactElement {
           if (hitId) {
             const hitRegion = findRegion(regions, hitId);
             const hitRect =
-              hitRegion && hitRegion.shape.kind === "rect" ? hitRegion.shape.rect : null;
+              hitRegion && hitRegion.shape.kind === "rect"
+                ? hitRegion.shape.rect
+                : null;
             onSelect(hitId);
             if (hitRect) {
-              gestureRef.current = { kind: "move", id: hitId, rect: hitRect, last: point };
+              gestureRef.current = {
+                kind: "move",
+                id: hitId,
+                rect: hitRect,
+                last: point,
+              };
             }
           } else {
             onSelect(null);
@@ -230,7 +250,15 @@ export function RegionCanvas(props: RegionCanvasProps): ReactElement {
       }
       element.setPointerCapture(event.pointerId);
     },
-    [tool, source, selectedId, regions, onSelect, drawBrushPreview, applyPreviewRect],
+    [
+      tool,
+      source,
+      selectedId,
+      regions,
+      onSelect,
+      drawBrushPreview,
+      applyPreviewRect,
+    ],
   );
 
   const continueGesture = useCallback(
@@ -271,7 +299,10 @@ export function RegionCanvas(props: RegionCanvasProps): ReactElement {
 
     if (gesture.kind === "create-rect") {
       applyPreviewRect(null);
-      onCreate({ kind: "rect", rect: rectFromDrag(gesture.start, gesture.current) });
+      onCreate({
+        kind: "rect",
+        rect: rectFromDrag(gesture.start, gesture.current),
+      });
     } else if (gesture.kind === "brush") {
       clearBrushPreview();
       onCreate({ kind: "stroke", points: gesture.points, radius: brushRadius });
@@ -280,7 +311,13 @@ export function RegionCanvas(props: RegionCanvasProps): ReactElement {
       // "手势结束了,把这些中间帧合并成一步"。
       onGestureEnd?.();
     }
-  }, [onCreate, brushRadius, clearBrushPreview, applyPreviewRect, onGestureEnd]);
+  }, [
+    onCreate,
+    brushRadius,
+    clearBrushPreview,
+    applyPreviewRect,
+    onGestureEnd,
+  ]);
 
   const handleKeyDown = useCallback(
     (id: string, event: ReactKeyboardEvent<HTMLDivElement>) => {
@@ -319,7 +356,8 @@ export function RegionCanvas(props: RegionCanvasProps): ReactElement {
       event.stopPropagation();
       const element = canvasRef.current;
       const region = findRegion(regions, id);
-      if (!element || !source || !region || region.shape.kind !== "rect") return;
+      if (!element || !source || !region || region.shape.kind !== "rect")
+        return;
       const point = toNormPoint(event, element);
       gestureRef.current = {
         kind: "resize",
@@ -334,7 +372,7 @@ export function RegionCanvas(props: RegionCanvasProps): ReactElement {
   );
 
   if (!source) {
-    return <div className="mosaic-canvas mosaic-canvas-empty">选择一张图片开始打码</div>;
+    return <div className="mosaic-canvas mosaic-canvas-empty">{m.empty}</div>;
   }
 
   return (
@@ -347,8 +385,18 @@ export function RegionCanvas(props: RegionCanvasProps): ReactElement {
       onPointerUp={endGesture}
       onPointerCancel={endGesture}
     >
-      <canvas ref={baseCanvasRef} className="mosaic-canvas-base" width={source.width} height={source.height} />
-      <canvas ref={brushCanvasRef} className="mosaic-canvas-brush" width={source.width} height={source.height} />
+      <canvas
+        ref={baseCanvasRef}
+        className="mosaic-canvas-base"
+        width={source.width}
+        height={source.height}
+      />
+      <canvas
+        ref={brushCanvasRef}
+        className="mosaic-canvas-brush"
+        width={source.width}
+        height={source.height}
+      />
 
       {regions.map((region) => {
         if (region.shape.kind !== "rect") return null;
@@ -366,7 +414,7 @@ export function RegionCanvas(props: RegionCanvasProps): ReactElement {
             }}
             tabIndex={0}
             role="button"
-            aria-label={`遮盖区域，${EFFECT_LABEL[region.effect]}`}
+            aria-label={m.regionAria(m.effects[region.effect])}
             aria-pressed={isSelected}
             onKeyDown={(event) => handleKeyDown(region.id, event)}
           >
@@ -381,7 +429,9 @@ export function RegionCanvas(props: RegionCanvasProps): ReactElement {
                   className={`mosaic-handle is-${handle}`}
                   data-resize-handle={handle}
                   aria-hidden="true"
-                  onPointerDown={(event) => handleHandlePointerDown(region.id, handle, event)}
+                  onPointerDown={(event) =>
+                    handleHandlePointerDown(region.id, handle, event)
+                  }
                 />
               ))}
           </div>
@@ -395,9 +445,7 @@ export function RegionCanvas(props: RegionCanvasProps): ReactElement {
         style={{ display: "none" }}
       />
 
-      <span className="mosaic-brush-hint">
-        画笔涂抹的区域只能在下方列表里选中、改效果或删除，不支持在画布上拖动
-      </span>
+      <span className="mosaic-brush-hint">{m.brushHint}</span>
     </div>
   );
 }

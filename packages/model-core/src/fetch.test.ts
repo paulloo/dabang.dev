@@ -2,7 +2,9 @@ import { describe, expect, it, vi } from "vitest";
 import { downloadModel, sha256Hex } from "./fetch";
 import type { ModelAsset } from "./registry";
 
-const PAYLOAD = new TextEncoder().encode("pretend this is a 232589-byte onnx file");
+const PAYLOAD = new TextEncoder().encode(
+  "pretend this is a 232589-byte onnx file",
+);
 // git-lfs 指针：HTTP 200，内容是文本。jsDelivr 经 GitHub 取 opencv_zoo 就是这个结果。
 const LFS_POINTER = new TextEncoder().encode(
   "version https://git-lfs.github.com/spec/v1\noid sha256:abc\nsize 232589\n",
@@ -24,7 +26,10 @@ function streamed(bytes: Uint8Array): Response {
   });
 }
 
-async function assetFor(bytes: Uint8Array, mirrors: string[]): Promise<ModelAsset> {
+async function assetFor(
+  bytes: Uint8Array,
+  mirrors: string[],
+): Promise<ModelAsset> {
   return {
     id: "test-model",
     label: "测试模型",
@@ -40,9 +45,13 @@ describe("downloadModel", () => {
     const fetchImpl = vi.fn(async () => streamed(PAYLOAD));
     const progress: number[] = [];
 
-    const buffer = await downloadModel(asset, (received) => progress.push(received), {
-      fetchImpl: fetchImpl as unknown as typeof fetch,
-    });
+    const buffer = await downloadModel(
+      asset,
+      (received) => progress.push(received),
+      {
+        fetchImpl: fetchImpl as unknown as typeof fetch,
+      },
+    );
 
     expect(new Uint8Array(buffer)).toEqual(PAYLOAD);
     expect(fetchImpl).toHaveBeenCalledTimes(1);
@@ -51,7 +60,10 @@ describe("downloadModel", () => {
   });
 
   it("首个镜像网络错误时降级到下一个", async () => {
-    const asset = await assetFor(PAYLOAD, ["https://a.test/m", "https://b.test/m"]);
+    const asset = await assetFor(PAYLOAD, [
+      "https://a.test/m",
+      "https://b.test/m",
+    ]);
     const fetchImpl = vi
       .fn()
       .mockRejectedValueOnce(new TypeError("Failed to fetch"))
@@ -66,7 +78,10 @@ describe("downloadModel", () => {
   });
 
   it("HTTP 200 但校验失败（LFS 指针）也必须降级，而不是报错", async () => {
-    const asset = await assetFor(PAYLOAD, ["https://a.test/m", "https://b.test/m"]);
+    const asset = await assetFor(PAYLOAD, [
+      "https://a.test/m",
+      "https://b.test/m",
+    ]);
     const fetchImpl = vi
       .fn()
       .mockResolvedValueOnce(streamed(LFS_POINTER))
@@ -81,7 +96,10 @@ describe("downloadModel", () => {
   });
 
   it("非 2xx 响应也降级", async () => {
-    const asset = await assetFor(PAYLOAD, ["https://a.test/m", "https://b.test/m"]);
+    const asset = await assetFor(PAYLOAD, [
+      "https://a.test/m",
+      "https://b.test/m",
+    ]);
     const fetchImpl = vi
       .fn()
       .mockResolvedValueOnce(new Response("nope", { status: 503 }))
@@ -95,17 +113,25 @@ describe("downloadModel", () => {
   });
 
   it("全部镜像耗尽后抛出中文错误", async () => {
-    const asset = await assetFor(PAYLOAD, ["https://a.test/m", "https://b.test/m"]);
+    const asset = await assetFor(PAYLOAD, [
+      "https://a.test/m",
+      "https://b.test/m",
+    ]);
     const fetchImpl = vi.fn(async () => streamed(LFS_POINTER));
 
     await expect(
-      downloadModel(asset, () => {}, { fetchImpl: fetchImpl as unknown as typeof fetch }),
-    ).rejects.toThrow(/模型/);
+      downloadModel(asset, () => {}, {
+        fetchImpl: fetchImpl as unknown as typeof fetch,
+      }),
+    ).rejects.toThrow(/^Model download failed:/);
     expect(fetchImpl).toHaveBeenCalledTimes(2);
   });
 
   it("每次尝试的进度从 0 重新开始", async () => {
-    const asset = await assetFor(PAYLOAD, ["https://a.test/m", "https://b.test/m"]);
+    const asset = await assetFor(PAYLOAD, [
+      "https://a.test/m",
+      "https://b.test/m",
+    ]);
     const fetchImpl = vi
       .fn()
       .mockResolvedValueOnce(streamed(LFS_POINTER))
@@ -117,12 +143,17 @@ describe("downloadModel", () => {
     });
 
     // 第二次尝试的首个回调必须回到一个小于上一次累计值的数，而不是接着往上加
-    const restartIndex = progress.findIndex((value, index) => index > 0 && value < progress[index - 1]);
+    const restartIndex = progress.findIndex(
+      (value, index) => index > 0 && value < progress[index - 1],
+    );
     expect(restartIndex).toBeGreaterThan(0);
   });
 
   it("全部镜像耗尽后的错误信息区分每个镜像的失败原因（HTTP 状态 vs 校验失败）", async () => {
-    const asset = await assetFor(PAYLOAD, ["https://a.test/m", "https://b.test/m"]);
+    const asset = await assetFor(PAYLOAD, [
+      "https://a.test/m",
+      "https://b.test/m",
+    ]);
     const fetchImpl = vi
       .fn()
       .mockResolvedValueOnce(new Response("nope", { status: 503 }))
@@ -142,11 +173,14 @@ describe("downloadModel", () => {
     expect(message).toContain("https://a.test/m");
     expect(message).toContain("503");
     expect(message).toContain("https://b.test/m");
-    expect(message).toContain("校验失败");
+    expect(message).toContain("checksum mismatch");
   });
 
   it("全部镜像耗尽后的错误携带 cause 链", async () => {
-    const asset = await assetFor(PAYLOAD, ["https://a.test/m", "https://b.test/m"]);
+    const asset = await assetFor(PAYLOAD, [
+      "https://a.test/m",
+      "https://b.test/m",
+    ]);
     const fetchImpl = vi.fn(async () => streamed(LFS_POINTER));
 
     let thrown: unknown;

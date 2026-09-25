@@ -75,7 +75,7 @@ describe("stampPageNumbers", () => {
         { ...DEFAULT_PAGE_NUMBER_OPTIONS, template: "no number" },
         fakeTextRasterizer(),
       ),
-    ).rejects.toThrow("模板必须包含 {n}");
+    ).rejects.toMatchObject({ detail: { code: "templateMissingN" } });
   });
 
   it("rejects out-of-range pages", async () => {
@@ -86,6 +86,8 @@ describe("stampPageNumbers", () => {
         DEFAULT_PAGE_NUMBER_OPTIONS,
         fakeTextRasterizer(),
       ),
-    ).rejects.toThrow("第 2 页超出范围（共 1 页）");
+    ).rejects.toMatchObject({
+      detail: { code: "pageOutOfRange", page: 2, pageCount: 1 },
+    });
   });
 });

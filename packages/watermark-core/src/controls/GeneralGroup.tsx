@@ -6,7 +6,9 @@
  * 直接隐藏——用户切换回其他模式时应该看到自己上次设的值还在。
  */
 
+import { useMessages } from "@repo/i18n";
 import { SliderField } from "./fields";
+import { watermarkMessages } from "../messages";
 
 export type GeneralGroupProps = {
   opacity: number;
@@ -23,12 +25,13 @@ export function GeneralGroup({
   onOpacityChange,
   onRotationChange,
 }: GeneralGroupProps) {
+  const m = useMessages(watermarkMessages).general;
   return (
     <fieldset className="control-group">
-      <legend>通用</legend>
+      <legend>{m.legend}</legend>
       <SliderField
         id="wm-opacity"
-        label="不透明度"
+        label={m.opacity}
         unit="%"
         min={0}
         max={100}
@@ -38,7 +41,7 @@ export function GeneralGroup({
       />
       <SliderField
         id="wm-rotation"
-        label="旋转角"
+        label={m.rotation}
         unit="°"
         min={-180}
         max={180}
@@ -46,9 +49,7 @@ export function GeneralGroup({
         disabled={rotationDisabled}
         onChange={onRotationChange}
       />
-      {rotationDisabled && (
-        <p className="field-hint">平铺模式下旋转角由平铺角度决定。</p>
-      )}
+      {rotationDisabled && <p className="field-hint">{m.rotationTileHint}</p>}
     </fieldset>
   );
 }

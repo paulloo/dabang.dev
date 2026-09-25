@@ -1,7 +1,7 @@
 {
   "id": "dev.dabang.video.resize",
   "name": "Video Resize",
-  "description": "在浏览器本地调整视频画幅：精确宽高、9:16 / 1:1 / 16:9 等比例预设、百分比缩放，支持裁剪、补边与拉伸，默认保持原有容器格式。无需上传，不依赖后端。",
+  "description": "Resize video frames locally in your browser: exact width and height, 9:16 / 1:1 / 16:9 aspect presets, or percent scaling, with crop, pad and stretch. Keeps the original container by default. No upload, no backend.",
   "version": "0.1.0",
   "entry": "./src/VideoResizePlugin.tsx",
   "permissions": ["file:read"],
@@ -15,5 +15,11 @@
     "video/mpeg"
   ],
   "outputs": ["video/mp4", "video/webm"],
-  "capabilities": ["batch", "offline"]
+  "capabilities": ["batch", "offline"],
+  "translations": {
+    "zh": {
+      "name": "视频画幅调整",
+      "description": "在浏览器本地调整视频画幅：精确宽高、9:16 / 1:1 / 16:9 等比例预设、百分比缩放，支持裁剪、补边与拉伸，默认保持原有容器格式。无需上传，不依赖后端。"
+    }
+  }
 }

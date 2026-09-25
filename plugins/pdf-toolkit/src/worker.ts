@@ -13,6 +13,7 @@ import {
 import { stampPageNumbers } from "./lib/stamp-page-numbers";
 import { stampWatermark } from "./lib/stamp-watermark";
 import { loadPdf } from "./lib/pdf-load";
+import { pdfError } from "./lib/errors";
 import { reorderPdf } from "./lib/reorder";
 import { splitPdf } from "./lib/split";
 import type {
@@ -32,9 +33,11 @@ import type {
   WatermarkResult,
 } from "./protocol";
 
+// Workers can't see the UI locale: coded errors cross as their encoded message and
+// are translated on the main thread (see lib/error-messages.ts).
 function errorMessage(error: unknown): string {
-  if (error instanceof Error) return error.message;
-  return typeof error === "string" ? error : "PDF 处理失败，请重试。";
+  if (error instanceof Error && error.message) return error.message;
+  return pdfError({ code: "failed" }).message;
 }
 
 self.onmessage = async (event: MessageEvent<PluginWorkerRequest>) => {

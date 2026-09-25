@@ -8,5 +8,11 @@
   "network": "model-download-only",
   "inputs": [],
   "outputs": [],
-  "capabilities": ["chat", "streaming"]
+  "capabilities": ["chat", "streaming"],
+  "translations": {
+    "zh": {
+      "name": "本地 AI 对话",
+      "description": "通过 WebGPU 在本机运行小型语言模型进行对话。只需一次性下载模型，推理过程永不离开浏览器。"
+    }
+  }
 }

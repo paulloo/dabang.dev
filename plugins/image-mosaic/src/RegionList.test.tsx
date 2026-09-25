@@ -4,11 +4,14 @@
 // environment 传下来（与 RegionCanvas.test.tsx 同样的理由）。
 import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { setLocale } from "@repo/i18n";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RegionList, type RegionListProps } from "./RegionList";
 import { createRegion, type Region } from "./lib/regions";
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+(
+  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+).IS_REACT_ACT_ENVIRONMENT = true;
 
 let container: HTMLDivElement | null = null;
 let root: Root | null = null;
@@ -29,6 +32,10 @@ function setInputValue(input: HTMLInputElement, value: string): void {
   input.dispatchEvent(new Event("input", { bubbles: true }));
 }
 
+beforeEach(() => {
+  setLocale("en");
+});
+
 afterEach(() => {
   if (root && container) act(() => root?.unmount());
   container?.remove();
@@ -47,13 +54,23 @@ const solidRegion = createRegion(
   "r2",
 );
 const strokeRegion = createRegion(
-  { kind: "stroke", points: [{ x: 0, y: 0 }, { x: 0.1, y: 0.1 }], radius: 10 },
+  {
+    kind: "stroke",
+    points: [
+      { x: 0, y: 0 },
+      { x: 0.1, y: 0.1 },
+    ],
+    radius: 10,
+  },
   "blur",
   "r3",
 );
 
 /** 真正受控地包一层本地 state，让 onUpdate/onDelete 产生的变化能反映回渲染结果。 */
-function Harness(props: { initial: Region[]; onSelect?: (id: string) => void }) {
+function Harness(props: {
+  initial: Region[];
+  onSelect?: (id: string) => void;
+}) {
   const [regions, setRegions] = useState<Region[]>(props.initial);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   return (
@@ -65,10 +82,14 @@ function Harness(props: { initial: Region[]; onSelect?: (id: string) => void }) 
         props.onSelect?.(id);
       }}
       onUpdate={(id, patch) =>
-        setRegions((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)))
+        setRegions((prev) =>
+          prev.map((r) => (r.id === id ? { ...r, ...patch } : r)),
+        )
       }
       onAdjustStrength={(id, strength) =>
-        setRegions((prev) => prev.map((r) => (r.id === id ? { ...r, strength } : r)))
+        setRegions((prev) =>
+          prev.map((r) => (r.id === id ? { ...r, strength } : r)),
+        )
       }
       onCommitStrength={() => {}}
       onDelete={(id) => setRegions((prev) => prev.filter((r) => r.id !== id))}
@@ -109,7 +130,7 @@ describe("RegionList: 空态", () => {
   it("没有区域时显示提示文案而不是空列表", () => {
     const panel = mount({ regions: [] });
     expect(panel.querySelector("ul")).toBeNull();
-    expect(panel.textContent).toContain("还没有");
+    expect(panel.textContent).toContain("No redacted areas yet");
   });
 });
 
@@ -156,7 +177,9 @@ describe("RegionList: 效果与强度", () => {
       select.dispatchEvent(new Event("change", { bubbles: true }));
     });
 
-    const rangeAfter = panel.querySelector<HTMLInputElement>('input[type="range"]');
+    const rangeAfter = panel.querySelector<HTMLInputElement>(
+      'input[type="range"]',
+    );
     expect(rangeAfter?.min).toBe("1");
     expect(rangeAfter?.max).toBe("100");
   });
@@ -176,7 +199,11 @@ describe("RegionList: 效果与强度", () => {
   it("拖动强度滑杆调用 onAdjustStrength 而不是 onUpdate——拖动中的每个刻度都要能合并成一步撤销", () => {
     const onUpdate = vi.fn();
     const onAdjustStrength = vi.fn();
-    const panel = mount({ regions: [mosaicRegion], onUpdate, onAdjustStrength });
+    const panel = mount({
+      regions: [mosaicRegion],
+      onUpdate,
+      onAdjustStrength,
+    });
     const range = panel.querySelector<HTMLInputElement>('input[type="range"]');
     act(() => {
       if (!range) throw new Error("未找到强度滑杆");
@@ -192,7 +219,9 @@ describe("RegionList: 效果与强度", () => {
     const range = panel.querySelector<HTMLInputElement>('input[type="range"]');
     if (!range) throw new Error("未找到强度滑杆");
 
-    act(() => void range.dispatchEvent(new Event("pointerup", { bubbles: true })));
+    act(
+      () => void range.dispatchEvent(new Event("pointerup", { bubbles: true })),
+    );
     expect(onCommitStrength).toHaveBeenCalledTimes(1);
 
     act(() => void range.dispatchEvent(new Event("keyup", { bubbles: true })));
@@ -217,8 +246,12 @@ describe("RegionList: 形状标签", () => {
     const rows = panel.querySelectorAll(".mosaic-region-row");
     // 按行断言，而不是只看整个面板的 textContent 里有没有出现这两个字——
     // 后者哪怕两个标签被错配到对方的行上也会通过，测不出真正的映射关系。
-    expect(rows[0].querySelector(".mosaic-region-shape")?.textContent).toBe("矩形区域 1");
-    expect(rows[1].querySelector(".mosaic-region-shape")?.textContent).toBe("涂抹区域 2");
+    expect(rows[0].querySelector(".mosaic-region-shape")?.textContent).toBe(
+      "Box 1",
+    );
+    expect(rows[1].querySelector(".mosaic-region-shape")?.textContent).toBe(
+      "Brushed area 2",
+    );
   });
 });
 
@@ -226,10 +259,10 @@ describe("RegionList: 涂抹限制说明", () => {
   it("列表上方始终显示涂抹区域不能拖动、需删除后重画的说明", () => {
     const withRegions = mount({ regions: [mosaicRegion] });
     expect(withRegions.querySelector(".mosaic-hint")?.textContent).toContain(
-      "涂抹区域不能在画面上拖动",
+      "Brushed areas can't be dragged on the image",
     );
     expect(withRegions.querySelector(".mosaic-hint")?.textContent).toContain(
-      "删除后重新涂抹",
+      "brush again",
     );
   });
 
@@ -255,7 +288,9 @@ describe("RegionList: 涂抹区域也能改效果与删除", () => {
   it("涂抹区域行的删除按钮调用 onDelete", () => {
     const onDelete = vi.fn();
     const panel = mount({ regions: [strokeRegion], onDelete });
-    const deleteButton = panel.querySelector<HTMLButtonElement>("[aria-label*=删除]");
+    const deleteButton = panel.querySelector<HTMLButtonElement>(
+      "[aria-label^=Delete]",
+    );
     act(() => deleteButton?.click());
     expect(onDelete).toHaveBeenCalledWith("r3");
   });
@@ -263,10 +298,14 @@ describe("RegionList: 涂抹区域也能改效果与删除", () => {
   it("从列表中删除后涂抹区域行消失", () => {
     const panel = mountHarness([mosaicRegion, strokeRegion]);
     expect(panel.querySelectorAll("li")).toHaveLength(2);
-    const deleteButton = panel.querySelectorAll<HTMLButtonElement>("[aria-label*=删除]")[1];
+    const deleteButton = panel.querySelectorAll<HTMLButtonElement>(
+      "[aria-label^=Delete]",
+    )[1];
     act(() => deleteButton.click());
     expect(panel.querySelectorAll("li")).toHaveLength(1);
-    expect(panel.querySelector(".mosaic-region-shape")?.textContent).not.toContain("涂抹");
+    expect(
+      panel.querySelector(".mosaic-region-shape")?.textContent,
+    ).not.toContain("Brushed");
   });
 });
 
@@ -275,7 +314,9 @@ describe("RegionList: 删除", () => {
     const onDelete = vi.fn();
     const onSelect = vi.fn();
     const panel = mount({ regions: [mosaicRegion], onDelete, onSelect });
-    const deleteButton = panel.querySelector<HTMLButtonElement>("[aria-label*=删除]");
+    const deleteButton = panel.querySelector<HTMLButtonElement>(
+      "[aria-label^=Delete]",
+    );
     act(() => deleteButton?.click());
     expect(onDelete).toHaveBeenCalledWith("r1");
     expect(onSelect).not.toHaveBeenCalled();
@@ -284,8 +325,39 @@ describe("RegionList: 删除", () => {
   it("删除后该行从列表中移除", () => {
     const panel = mountHarness([mosaicRegion, solidRegion]);
     expect(panel.querySelectorAll("li")).toHaveLength(2);
-    const deleteButton = panel.querySelectorAll<HTMLButtonElement>("[aria-label*=删除]")[0];
+    const deleteButton = panel.querySelectorAll<HTMLButtonElement>(
+      "[aria-label^=Delete]",
+    )[0];
     act(() => deleteButton.click());
     expect(panel.querySelectorAll("li")).toHaveLength(1);
+  });
+});
+
+describe("RegionList: 中文界面", () => {
+  it("zh 下区域名称、半径与删除按钮都是中文", () => {
+    const regions = [
+      createRegion({
+        kind: "rect",
+        rect: { x: 0, y: 0, width: 0.1, height: 0.1 },
+      }),
+      createRegion({
+        kind: "stroke",
+        points: [{ x: 0.1, y: 0.1 }],
+        radius: 12,
+      }),
+    ];
+    const panel = mount({ regions });
+    act(() => setLocale("zh"));
+
+    const rows = panel.querySelectorAll(".mosaic-region-row");
+    expect(rows[0].querySelector(".mosaic-region-shape")?.textContent).toBe(
+      "矩形区域 1",
+    );
+    expect(rows[1].querySelector(".mosaic-region-radius")?.textContent).toBe(
+      "半径 12px",
+    );
+    expect(
+      panel.querySelector("[aria-label='删除第 2 个区域']"),
+    ).not.toBeNull();
   });
 });

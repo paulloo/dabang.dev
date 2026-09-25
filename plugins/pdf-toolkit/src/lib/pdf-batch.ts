@@ -1,21 +1,34 @@
-const MAX_FILE_BYTES = 100 * 1024 * 1024;
+import { getMessages } from "@repo/i18n";
+import {
+  fileNameMessages,
+  type FileNameMessages,
+  type OutputKind,
+} from "../messages";
+import type { PdfError } from "./errors";
 
-export function validateFile(file: File): string | null {
+const MAX_FILE_MB = 100;
+const MAX_FILE_BYTES = MAX_FILE_MB * 1024 * 1024;
+
+export function validateFile(file: File): PdfError | null {
   if (file.type !== "application/pdf" && !/\.pdf$/i.test(file.name)) {
-    return "仅支持 PDF 文件";
+    return { code: "notPdf" };
   }
-  return file.size > MAX_FILE_BYTES ? "文件超过 100MB 上限" : null;
+  return file.size > MAX_FILE_BYTES
+    ? { code: "fileTooLarge", maxMb: MAX_FILE_MB }
+    : null;
 }
 
 export function pdfBaseName(name: string): string {
   return name.replace(/\.pdf$/i, "");
 }
 
+// Names are resolved at call time so downloads follow the current locale.
 export function buildOutputName(
   name: string,
-  suffix: "页面" | "重排" | "已编辑" | "水印" | "页码",
+  kind: OutputKind,
+  names: FileNameMessages = getMessages(fileNameMessages),
 ): string {
-  return `${pdfBaseName(name)}-${suffix}.pdf`;
+  return `${pdfBaseName(name)}-${names.outputs[kind]}.pdf`;
 }
 
 export function uniqueName(name: string, used: ReadonlySet<string>): string {

@@ -12,6 +12,7 @@ import type {
   PluginWorkerResponse,
 } from "@repo/plugin-sdk";
 import {
+  RENDER_ERRORS,
   canvasFromImageData,
   drawWatermark,
   hasLogoBitmap,
@@ -24,6 +25,7 @@ import type {
   RenderResult,
   SetLogoPayload,
 } from "./protocol";
+import { WORKER_ERRORS, unsupportedRequest } from "./worker-errors";
 
 /**
  * @file 水印批量渲染，运行在主线程之外。
@@ -35,20 +37,18 @@ import type {
  * 同一个 Logo，理由与缓存实现见 `@repo/watermark-core` 的 `src/lib/render.ts`）。
  */
 
-const NO_CANVAS = "当前浏览器不支持离屏画布，无法添加水印。";
-
 type PreviewCache = { file: Blob; maxSide: number; data: ImageData };
 
 let previewCache: PreviewCache | null = null;
 
 function errorMessage(error: unknown): string {
   if (error instanceof Error) return error.message;
-  return typeof error === "string" ? error : "水印渲染失败，请重试。";
+  return typeof error === "string" ? error : WORKER_ERRORS.renderFailed;
 }
 
 function readImageData(canvas: OffscreenCanvas): ImageData {
   const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error(NO_CANVAS);
+  if (!ctx) throw new Error(RENDER_ERRORS.noCanvas);
   return ctx.getImageData(0, 0, canvas.width, canvas.height);
 }
 
@@ -88,7 +88,7 @@ async function handlePreview(payload: PreviewPayload): Promise<PreviewResult> {
 
 async function handleRender(payload: RenderPayload): Promise<RenderResult> {
   if (payload.settings.source.kind === "logo" && !hasLogoBitmap()) {
-    throw new Error("请先上传水印 Logo 图片。");
+    throw new Error(RENDER_ERRORS.noLogo);
   }
 
   // 全分辨率单独解码，不经过预览缓存：批量导出时留住每一张的全尺寸位图会让
@@ -155,7 +155,7 @@ self.onmessage = async (event: MessageEvent<PluginWorkerRequest<unknown>>) => {
     }
     // Never fall through silently: usePluginWorker only resolves on a reply, so
     // an unhandled type would leave the caller's promise pending forever.
-    throw new Error(`不支持的请求类型：${type}`);
+    throw new Error(unsupportedRequest(type));
   } catch (error) {
     const response: PluginWorkerResponse<never> = {
       requestId,

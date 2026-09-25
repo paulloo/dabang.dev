@@ -13,6 +13,9 @@
     "logs": "wrangler tail"
   },
   "dependencies": {
+    "@repo/i18n": "workspace:*",
+    "@repo/image-core": "workspace:*",
+    "@repo/model-core": "workspace:*",
     "@repo/plugin-ai-chat": "workspace:*",
     "@repo/plugin-background-remover": "workspace:*",
     "@repo/plugin-image-adjust": "workspace:*",
@@ -21,15 +24,13 @@
     "@repo/plugin-image-privacy": "workspace:*",
     "@repo/plugin-image-watermark": "workspace:*",
     "@repo/plugin-pdf-toolkit": "workspace:*",
+    "@repo/plugin-sdk": "workspace:*",
     "@repo/plugin-video-compress": "workspace:*",
     "@repo/plugin-video-resize": "workspace:*",
-    "@repo/plugin-sdk": "workspace:*",
-    "@repo/image-core": "workspace:*",
-    "@repo/model-core": "workspace:*",
     "@repo/ui": "workspace:*",
     "@tanstack/react-router": "^1.144.0",
-    "react-dom": "^19.2.3",
-    "react": "^19.2.3"
+    "react": "^19.2.3",
+    "react-dom": "^19.2.3"
   },
   "devDependencies": {
     "@repo/typescript-config": "workspace:*",

@@ -5,6 +5,7 @@ import {
   type PDFFont,
   type PDFPage,
 } from "pdf-lib";
+import { pdfError } from "./errors";
 import { normalizeQuarter } from "./page-edits";
 import { assertPageSelection } from "./page-guard";
 import {
@@ -66,7 +67,7 @@ export async function stampPageNumbers(
   rasterizeText: RasterizeText,
 ): Promise<Uint8Array> {
   const invalid = validatePageNumberOptions(options);
-  if (invalid) throw new Error(invalid);
+  if (invalid) throw pdfError(invalid);
 
   const document = await loadPdf(bytes);
   assertPageSelection(pages, document.getPageCount());

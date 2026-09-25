@@ -131,12 +131,16 @@ export function iou(a: NormRect, b: NormRect): number {
 }
 
 /** 贪心 NMS：按分数降序取最高分，剔除与其重叠超阈值的候选。不改动输入数组。 */
-export function nms(boxes: readonly FaceBox[], iouThreshold: number): FaceBox[] {
+export function nms(
+  boxes: readonly FaceBox[],
+  iouThreshold: number,
+): FaceBox[] {
   const sorted = [...boxes].sort((a, b) => b.score - a.score);
   const kept: FaceBox[] = [];
 
   for (const candidate of sorted) {
-    if (kept.some((box) => iou(box.rect, candidate.rect) > iouThreshold)) continue;
+    if (kept.some((box) => iou(box.rect, candidate.rect) > iouThreshold))
+      continue;
     kept.push(candidate);
   }
 
@@ -168,10 +172,16 @@ export function nms(boxes: readonly FaceBox[], iouThreshold: number): FaceBox[] 
 export function toRgbTensor(
   pixels: Pixels,
   target: number,
-): { data: Float32Array; width: number; height: number; scale: number; target: number } {
+): {
+  data: Float32Array;
+  width: number;
+  height: number;
+  scale: number;
+  target: number;
+} {
   assertPixels(pixels);
   if (!(target > 0)) {
-    throw new Error("目标尺寸必须是正数。");
+    throw new Error("Target size must be positive.");
   }
 
   const scale = Math.min(target / pixels.width, target / pixels.height);
@@ -211,7 +221,9 @@ function requireOutput(
 ): Float32Array {
   const tensor = outputs[name];
   if (!tensor) {
-    throw new Error(`模型输出缺少 ${name}，无法解码人脸框。`);
+    throw new Error(
+      `Model output ${name} is missing; cannot decode face boxes.`,
+    );
   }
   return tensor;
 }
@@ -306,7 +318,12 @@ export function decodeFaces(
  * 的 `inputSize`；两者必须是同一个数，所以 `decodeFacesToSource` 不再单独
  * 要 `inputSize` 参数，直接从 `letterbox.target` 取。
  */
-export type Letterbox = { width: number; height: number; scale: number; target: number };
+export type Letterbox = {
+  width: number;
+  height: number;
+  scale: number;
+  target: number;
+};
 
 /**
  * 把 `decodeFaces` 产出的方形张量坐标换算成源图归一化坐标。

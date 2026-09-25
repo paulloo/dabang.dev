@@ -1,5 +1,12 @@
 import { z } from "zod";
 
+// Localised overrides for user-facing manifest text. `name`/`description` stay
+// the English source of truth; other locales are optional and fall back to it.
+const manifestTranslationSchema = z.object({
+  name: z.string().min(1),
+  description: z.string().min(1),
+});
+
 export const pluginManifestSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
@@ -16,9 +23,11 @@ export const pluginManifestSchema = z.object({
   ]),
   inputs: z.array(z.string()),
   outputs: z.array(z.string()),
-  capabilities: z.array(
-    z.enum(["batch", "offline", "chat", "streaming"]),
-  ),
+  capabilities: z.array(z.enum(["batch", "offline", "chat", "streaming"])),
+  translations: z
+    .object({ zh: manifestTranslationSchema })
+    .partial()
+    .optional(),
 });
 
 export type PluginManifest = z.infer<typeof pluginManifestSchema>;

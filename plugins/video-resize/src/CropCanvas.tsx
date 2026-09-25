@@ -1,3 +1,4 @@
+import { useMessages } from "@repo/i18n";
 import {
   useCallback,
   useEffect,
@@ -17,6 +18,7 @@ import {
   type CropView,
   type EditorLayout,
 } from "./lib/crop-view";
+import { resizeMessages } from "./messages";
 
 export type CropCanvasProps = {
   file: File | null; // null 时显示空态
@@ -148,6 +150,7 @@ export function CropCanvas(props: CropCanvasProps): ReactElement {
     statusMessage,
     onViewChange,
   } = props;
+  const m = useMessages(resizeMessages).canvas;
 
   const frameRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -653,7 +656,7 @@ export function CropCanvas(props: CropCanvasProps): ReactElement {
     disabled && disabledReason
       ? disabledReason
       : isOversized
-        ? "已超过源分辨率，画质会下降"
+        ? m.oversized
         : null;
 
   const frameClassName = [
@@ -671,7 +674,7 @@ export function CropCanvas(props: CropCanvasProps): ReactElement {
       className={frameClassName}
       tabIndex={interactionDisabled ? -1 : 0}
       role="application"
-      aria-label="视频取景区，拖动画面定位，拖动边框或滚轮缩放"
+      aria-label={m.label}
       onPointerDown={interactionDisabled ? undefined : handlePointerDown}
       onPointerMove={interactionDisabled ? undefined : handlePointerMove}
       onPointerUp={interactionDisabled ? undefined : handlePointerUp}
@@ -708,7 +711,7 @@ export function CropCanvas(props: CropCanvasProps): ReactElement {
               className={`crop-resize-handle is-${handle}`}
               data-resize-handle={handle}
               aria-hidden="true"
-              title="拖动以缩放视频"
+              title={m.resizeHandle}
               onPointerDown={(event) => handleResizeStart(handle, event)}
               onPointerMove={handleResizeMove}
               onPointerUp={handleResizeEnd}
@@ -719,7 +722,7 @@ export function CropCanvas(props: CropCanvasProps): ReactElement {
       )}
 
       {showVideo && !interactionDisabled && (
-        <span className="crop-edit-help">拖动画面定位 · 拖动边框缩放</span>
+        <span className="crop-edit-help">{m.editHelp}</span>
       )}
 
       {file !== null && statusMessage && (
@@ -727,10 +730,10 @@ export function CropCanvas(props: CropCanvasProps): ReactElement {
       )}
 
       {showDegradedMessage && (
-        <div className="crop-status">无法预览，但仍可按默认取景导出</div>
+        <div className="crop-status">{m.previewFailed}</div>
       )}
 
-      {file === null && <div className="crop-empty">选择一个视频开始取景</div>}
+      {file === null && <div className="crop-empty">{m.empty}</div>}
 
       {showVideo && (
         <button
@@ -738,7 +741,7 @@ export function CropCanvas(props: CropCanvasProps): ReactElement {
           className="crop-play"
           onPointerDown={(event) => event.stopPropagation()}
           onClick={togglePlayback}
-          aria-label={isPlaying ? "暂停" : "播放"}
+          aria-label={isPlaying ? m.pause : m.play}
         >
           {isPlaying ? <PauseIcon /> : <PlayIcon />}
         </button>

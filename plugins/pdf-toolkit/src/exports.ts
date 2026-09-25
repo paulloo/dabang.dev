@@ -1,6 +1,9 @@
 import { zipSync } from "fflate";
+import { getMessages } from "@repo/i18n";
 import type { usePluginWorker } from "@repo/plugin-sdk";
 import { download } from "./download";
+import { pdfError } from "./lib/errors";
+import { fileNameMessages } from "./messages";
 import {
   buildPageImageName,
   buildZipEntries,
@@ -33,7 +36,7 @@ export async function exportMerge(
   run: RunWorker,
   files: readonly File[],
 ): Promise<void> {
-  if (files.length < 2) throw new Error("至少需要两份可用的 PDF 才能合并");
+  if (files.length < 2) throw pdfError({ code: "mergeNeedsTwo" });
   const buffers = await Promise.all(files.map((file) => file.arrayBuffer()));
   const result = await run<MergePayload, MergeResult>(
     "merge",
@@ -41,7 +44,11 @@ export async function exportMerge(
     undefined,
     buffers,
   );
-  download(result.bytes, "合并结果.pdf", "application/pdf");
+  download(
+    result.bytes,
+    `${getMessages(fileNameMessages).merged}.pdf`,
+    "application/pdf",
+  );
 }
 
 export async function exportReorder(
@@ -50,8 +57,8 @@ export async function exportReorder(
   range: ParsedRange,
 ): Promise<void> {
   const sequence = toReorderSequence(range);
-  if (!sequence.ok) throw new Error(sequence.error);
-  if (!sequence.order.length) throw new Error("重排后至少要保留一页");
+  if (!sequence.ok) throw pdfError(sequence.error);
+  if (!sequence.order.length) throw pdfError({ code: "reorderKeepOnePage" });
   const fileBytes = await file.arrayBuffer();
   const result = await run<ReorderPayload, ReorderResult>(
     "reorder",
@@ -59,7 +66,11 @@ export async function exportReorder(
     undefined,
     [fileBytes],
   );
-  download(result.bytes, buildOutputName(file.name, "重排"), "application/pdf");
+  download(
+    result.bytes,
+    buildOutputName(file.name, "reordered"),
+    "application/pdf",
+  );
 }
 
 export async function exportSplit(
@@ -80,7 +91,7 @@ export async function exportSplit(
   if (grouping === "single") {
     download(
       result.outputs[0].bytes,
-      buildOutputName(file.name, "页面"),
+      buildOutputName(file.name, "pages"),
       "application/pdf",
     );
     return;
@@ -97,7 +108,7 @@ export async function exportSplit(
   }
   download(
     zipSync(entries, { level: 0 }),
-    `${pdfBaseName(file.name)}-拆分.zip`,
+    `${pdfBaseName(file.name)}-${getMessages(fileNameMessages).split}.zip`,
     "application/zip",
   );
 }
@@ -112,14 +123,16 @@ export type ImageExportOptions = {
   onProgress: (done: number, total: number) => void;
 };
 
-/** 返回需要展示给用户的提示（有页被降分辨率时），否则 null。 */
+/** 有页被降分辨率时，返回需要提示用户的数量与 DPI，否则 null。 */
+export type ClampNotice = { clamped: number; dpi: number };
+
 export async function exportImages(
   options: ImageExportOptions,
-): Promise<string | null> {
+): Promise<ClampNotice | null> {
   const { file, range, dpi, format, quality, transparent, onProgress } =
     options;
   const pages = toSplitSelection(range).merged;
-  if (!pages.length) throw new Error("请至少选择一页");
+  if (!pages.length) throw pdfError({ code: "selectOnePage" });
 
   // pdfjs 约 1MB，只有真正导图片的用户才需要付这份加载成本。
   const { renderPdfPages } = await import("./lib/render-pages");
@@ -134,9 +147,7 @@ export async function exportImages(
   });
 
   const clamped = outputs.filter((output) => output.clamped).length;
-  const notice = clamped
-    ? `有 ${clamped} 页超出单页像素上限，已按比例降到 ${dpi} DPI 以下导出。`
-    : null;
+  const notice = clamped ? { clamped, dpi } : null;
 
   const { extension, mime } = IMAGE_FORMATS[format];
   if (outputs.length === 1) {
@@ -161,7 +172,7 @@ export async function exportOrganize(
   file: File,
   state: EditState,
 ): Promise<void> {
-  if (state.pages.length === 0) throw new Error("至少要保留一页");
+  if (state.pages.length === 0) throw pdfError({ code: "keepOnePage" });
   const fileBytes = await file.arrayBuffer();
   const result = await run<OrganizePayload, OrganizeResult>(
     "organize",
@@ -171,7 +182,7 @@ export async function exportOrganize(
   );
   download(
     result.bytes,
-    buildOutputName(file.name, "已编辑"),
+    buildOutputName(file.name, "edited"),
     "application/pdf",
   );
 }

@@ -1,15 +1,16 @@
 import { Suspense, lazy, useRef, useState } from "react";
+import { useMessages } from "@repo/i18n";
 import { usePluginWorker } from "@repo/plugin-sdk";
 import { FileList } from "./components/FileList";
 import { ModeTabs } from "./components/ModeTabs";
 import { ImportZone } from "./components/ImportZone";
-import { errorMessage } from "./download";
 import {
   exportImages,
   exportMerge,
   exportOrganize,
   exportReorder,
   exportSplit,
+  type ClampNotice,
   type ParsedRange,
 } from "./exports";
 import { usePageEdits } from "./hooks/use-page-edits";
@@ -19,7 +20,15 @@ import {
   usePdfFiles,
   type PdfItem,
   type ReadyPdfItem,
+  type RejectedFile,
 } from "./hooks/use-pdf-files";
+import {
+  describeError,
+  errorMessages,
+  formatPdfError,
+  type ErrorMessages,
+} from "./lib/error-messages";
+import { pdfError } from "./lib/errors";
 import {
   DEFAULT_DPI,
   DEFAULT_QUALITY,
@@ -30,7 +39,8 @@ import { isDirty } from "./lib/page-edits";
 import { toSplitSelection } from "./lib/page-range";
 import { resolveSelection, toggleRangeInput } from "./lib/selection";
 import { ImageOptions } from "./modes/ImageOptions";
-import { EXPORT_LABELS, type Mode } from "./modes/mode";
+import type { Mode } from "./modes/mode";
+import { shellMessages, type ShellMessages } from "./messages";
 import { OrganizeMode } from "./modes/OrganizeMode";
 import { RangeSelection } from "./modes/RangeSelection";
 import type { SplitGrouping } from "./protocol";
@@ -38,9 +48,29 @@ import { exportPageNumbers, exportWatermark } from "./stamp-exports";
 
 type Progress = { done: number; total: number };
 
+/** 失败原样保存，渲染时再翻译，切换语言后提示随之更新。 */
+type OpError =
+  | { kind: "skipped"; files: readonly RejectedFile[] }
+  | { kind: "failed"; error: unknown };
+
+function describeOpError(
+  op: OpError,
+  m: ShellMessages,
+  errors: ErrorMessages,
+): string {
+  if (op.kind === "failed") return describeError(op.error, errors);
+  return m.skipped(
+    op.files.map((file) =>
+      m.skippedItem(file.name, formatPdfError(file.reason, errors)),
+    ),
+  );
+}
+
 const StampPanel = lazy(() => import("./modes/StampPanel"));
 
 export function PdfToolkitPlugin() {
+  const m = useMessages(shellMessages);
+  const errors = useMessages(errorMessages);
   const [mode, setMode] = useState<Mode>("merge");
   const [rangeInput, setRangeInput] = useState("");
   const [grouping, setGrouping] = useState<SplitGrouping>("single");
@@ -50,8 +80,8 @@ export function PdfToolkitPlugin() {
   const [transparent, setTransparent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<Progress | null>(null);
-  const [opError, setOpError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [opError, setOpError] = useState<OpError | null>(null);
+  const [notice, setNotice] = useState<ClampNotice | null>(null);
   const { run } = usePluginWorker(
     () =>
       new Worker(new URL("./worker.ts", import.meta.url), { type: "module" }),
@@ -84,10 +114,7 @@ export function PdfToolkitPlugin() {
   }
 
   function chooseFile(item: PdfItem): void {
-    if (
-      item.id !== active?.id &&
-      !mayLeaveActive("切换文件会丢弃当前的页面编辑，继续吗？")
-    ) {
+    if (item.id !== active?.id && !mayLeaveActive(m.confirmSwitch)) {
       return;
     }
     if (!files.choose(item)) return;
@@ -96,19 +123,16 @@ export function PdfToolkitPlugin() {
   }
 
   function removeFile(id: string): void {
-    if (
-      id === active?.id &&
-      !mayLeaveActive("移除该文件会丢弃当前的页面编辑，继续吗？")
-    ) {
+    if (id === active?.id && !mayLeaveActive(m.confirmRemove)) {
       return;
     }
     files.remove(id);
   }
 
   function requireTarget(): { target: ReadyPdfItem; range: ParsedRange } {
-    if (!active) throw new Error("请先选择一份可用的 PDF");
+    if (!active) throw pdfError({ code: "noActivePdf" });
     if (!selection?.parsed.ok)
-      throw new Error(selection?.rangeError ?? "请输入页码范围");
+      throw pdfError(selection?.rangeError ?? { code: "rangeRequired" });
     return { target: active, range: selection.parsed };
   }
 
@@ -123,7 +147,7 @@ export function PdfToolkitPlugin() {
       return;
     }
     if (mode === "organize") {
-      if (!active || !edits.state) throw new Error("请先选择一份可用的 PDF");
+      if (!active || !edits.state) throw pdfError({ code: "noActivePdf" });
       await exportOrganize(run, active.file, edits.state);
       return;
     }
@@ -147,7 +171,7 @@ export function PdfToolkitPlugin() {
     else if (mode === "split")
       await exportSplit(run, target.file, range, grouping);
     else {
-      if (!dpiParse.ok) throw new Error(dpiParse.error);
+      if (!dpiParse.ok) throw pdfError(dpiParse.error);
       const message = await exportImages({
         file: target.file,
         range,
@@ -169,7 +193,7 @@ export function PdfToolkitPlugin() {
     try {
       await exportCurrent();
     } catch (error) {
-      setOpError(errorMessage(error));
+      setOpError({ kind: "failed", error });
     } finally {
       setBusy(false);
       setProgress(null);
@@ -180,8 +204,8 @@ export function PdfToolkitPlugin() {
     <div className="app-shell tool-page pdf-tool">
       <header className="pdf-hero">
         <p>LOCAL-FIRST DOCUMENT TOOL</p>
-        <h1>PDF 合并、拆分、编辑、水印与页码</h1>
-        <span>所有文件只在浏览器本地处理，不上传、不联网。</span>
+        <h1>{m.hero.title}</h1>
+        <span>{m.hero.subtitle}</span>
       </header>
       <main className="pdf-workspace">
         <ModeTabs
@@ -193,7 +217,14 @@ export function PdfToolkitPlugin() {
           }}
         />
 
-        <ImportZone onFiles={(list) => setOpError(files.addFiles(list))} />
+        <ImportZone
+          onFiles={(list) => {
+            const skipped = files.addFiles(list);
+            setOpError(
+              skipped.length ? { kind: "skipped", files: skipped } : null,
+            );
+          }}
+        />
 
         <FileList
           items={files.items}
@@ -237,7 +268,7 @@ export function PdfToolkitPlugin() {
         )}
 
         {isStamp && active && selection && selection.selected.length > 0 && (
-          <Suspense fallback={<p className="pdf-note">正在加载参数面板…</p>}>
+          <Suspense fallback={<p className="pdf-note">{m.loadingPanel}</p>}>
             <StampPanel
               mode={mode}
               stamp={stamp}
@@ -273,18 +304,18 @@ export function PdfToolkitPlugin() {
           >
             {busy
               ? progress
-                ? `正在渲染 ${progress.done} / ${progress.total} 页`
-                : "处理中…"
-              : EXPORT_LABELS[mode]}
+                ? m.rendering(progress.done, progress.total)
+                : m.processing
+              : m.exportLabels[mode]}
           </button>
           {opError && (
             <p className="pdf-error" role="alert">
-              {opError}
+              {describeOpError(opError, m, errors)}
             </p>
           )}
           {notice && (
             <p className="pdf-note" role="status">
-              {notice}
+              {m.clampedNotice(notice.clamped, notice.dpi)}
             </p>
           )}
         </div>

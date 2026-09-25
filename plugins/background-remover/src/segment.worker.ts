@@ -18,6 +18,7 @@ import type {
   PluginWorkerResponse,
 } from "@repo/plugin-sdk";
 import { PREPROCESS_CONFIG } from "./config";
+import { BG_ERRORS } from "./errors";
 import { toTensor } from "./lib/preprocess";
 import type {
   InitPayload,
@@ -68,7 +69,7 @@ async function initialize(payload: InitPayload): Promise<InitResult> {
 }
 
 async function segment(payload: SegmentPayload): Promise<SegmentResult> {
-  if (!session) throw new Error("模型尚未加载");
+  if (!session) throw new Error(BG_ERRORS.notLoaded);
   const rgba = new Uint8ClampedArray(payload.rgba);
   const tensor = toTensor(
     rgba,
@@ -85,17 +86,18 @@ async function segment(payload: SegmentPayload): Promise<SegmentResult> {
   const results = await session.run({ [session.inputNames[0]]: input });
   const result = results[session.outputNames[0]];
   if (!(result.data instanceof Float32Array))
-    throw new Error("模型返回了不支持的遮罩格式");
+    throw new Error(BG_ERRORS.maskFormat);
   const output = new Float32Array(result.data);
   return { output, size: PREPROCESS_CONFIG.size };
 }
 
+// Returns a code (translated on the main thread) or the raw engine message.
 function errorMessage(error: unknown): string {
   const value = error instanceof Error ? error.message : String(error);
   if (/out of memory|oom|allocation/i.test(value)) {
-    return "显存不足，请尝试关闭其他标签页，或改用较小的图片。";
+    return BG_ERRORS.outOfMemory;
   }
-  return value || "本地推理失败，请重试。";
+  return value || BG_ERRORS.inferenceFailed;
 }
 
 self.onmessage = async (event: MessageEvent<PluginWorkerRequest>) => {

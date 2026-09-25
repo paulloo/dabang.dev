@@ -10,3 +10,4 @@ export * from "./src/lib/text-layer";
 export * from "./src/lib/mark-cell";
 export * from "./src/lib/render";
 export * from "./src/lib/presets";
+export * from "./src/lib/render-errors";

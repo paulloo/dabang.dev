@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
+import { setLocale } from "@repo/i18n";
 import { DEFAULT_SETTINGS } from "@repo/watermark-core/render";
 import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EMPTY_THUMBNAILS } from "../hooks/use-page-thumbnails";
 import {
   DEFAULT_PAGE_NUMBER_OPTIONS,
@@ -18,6 +19,8 @@ import { WatermarkMode } from "./WatermarkMode";
 
 let container: HTMLDivElement | null = null;
 let root: Root | null = null;
+
+beforeEach(() => setLocale("en"));
 
 afterEach(() => {
   if (root) act(() => root?.unmount());
@@ -72,7 +75,7 @@ describe("PageNumberMode", () => {
     if (!template) throw new Error("缺少模板输入框");
     setInput(template, "第 页");
     expect(host.querySelector('[role="alert"]')?.textContent).toBe(
-      "模板必须包含 {n}",
+      "The template must include {n}.",
     );
     setInput(template, "第 {n} 页");
     expect(host.querySelector('[role="alert"]')).toBeNull();
@@ -82,11 +85,26 @@ describe("PageNumberMode", () => {
   it("selects a position", () => {
     const host = render(<NumbersHarness />);
     const button = host.querySelector<HTMLButtonElement>(
-      'button[aria-label="右上"]',
+      'button[aria-label="Top right"]',
     );
     act(() => button?.click());
     expect(latest.position).toBe("tr");
     expect(button?.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("renders Chinese labels and errors in zh", () => {
+    const host = render(<NumbersHarness />);
+    act(() => setLocale("zh"));
+    expect(host.querySelector('button[aria-label="右上"]')).not.toBeNull();
+    expect(host.querySelector("legend")?.textContent).toBe("位置");
+    const template = host.querySelector<HTMLInputElement>(
+      "#pdf-number-template",
+    );
+    if (!template) throw new Error("缺少模板输入框");
+    setInput(template, "第 页");
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe(
+      "模板必须包含 {n}",
+    );
   });
 
   it("updates numeric fields", () => {
@@ -116,9 +134,12 @@ describe("WatermarkMode", () => {
       />,
     );
     const modes = Array.from(
-      host.querySelectorAll('[aria-label="定位模式"] button'),
+      host.querySelectorAll('[aria-label="Placement mode"] button'),
     ).map((button) => button.textContent);
-    expect(modes).toEqual(["锚点", "平铺"]);
-    expect(host.textContent).toContain("第 1 页预览");
+    expect(modes).toEqual(["Anchor", "Tile"]);
+    expect(host.textContent).toContain("Page 1 preview");
+    expect(
+      host.querySelector('[aria-label="Watermark options"]'),
+    ).not.toBeNull();
   });
 });

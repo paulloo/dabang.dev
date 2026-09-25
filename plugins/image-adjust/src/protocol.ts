@@ -1,5 +1,5 @@
 import type { ImageFormat } from "@repo/image-core/io";
-import type { AdjustSettings } from "./lib/adjust-options";
+import type { AdjustSettings, SettingsField } from "./lib/adjust-options";
 
 /**
  * Decodes a file and caches a downscaled proxy inside the worker, so subsequent
@@ -48,3 +48,17 @@ export type ExportResult = {
   height: number;
   clamped: boolean;
 };
+
+/**
+ * Worker error messages are codes, not text: the worker can't see the locale,
+ * so the main thread translates them (see lib/worker-errors.ts).
+ */
+export const WORKER_ERRORS = {
+  failed: "error:failed",
+  noImage: "error:no-image",
+} as const;
+export const SETTINGS_ERROR_PREFIX = "error:settings:";
+
+export function settingsErrorCode(field: SettingsField): string {
+  return `${SETTINGS_ERROR_PREFIX}${field}`;
+}

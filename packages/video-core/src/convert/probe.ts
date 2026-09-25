@@ -1,4 +1,6 @@
+import { getMessages } from "@repo/i18n";
 import { ALL_FORMATS, BlobSource, Input } from "mediabunny";
+import { videoCoreMessages } from "../messages";
 import type { SourceInfo } from "../queue/types";
 
 // Ask the browser directly whether it can decode this track. This is an exact
@@ -11,7 +13,7 @@ export async function probeVideo(file: File): Promise<SourceInfo> {
   });
   const track = await input.getPrimaryVideoTrack();
   if (!track) {
-    throw new Error("这个文件里没有找到视频轨道。");
+    throw new Error(getMessages(videoCoreMessages).probe.noVideoTrack);
   }
   return {
     width: await track.getDisplayWidth(),
@@ -22,8 +24,6 @@ export async function probeVideo(file: File): Promise<SourceInfo> {
 }
 
 export function describeUndecodable(source: SourceInfo): string {
-  return (
-    `当前浏览器无法解码该视频的编码格式（${source.codec ?? "未知"}）。` +
-    `如果是 HEVC/H.265，请换用支持它的浏览器/系统，或先转成 H.264。`
-  );
+  const m = getMessages(videoCoreMessages).probe;
+  return m.undecodable(source.codec ?? m.unknownCodec);
 }

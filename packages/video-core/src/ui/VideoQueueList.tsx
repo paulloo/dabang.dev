@@ -1,6 +1,14 @@
+import { useMessages } from "@repo/i18n";
 import type { ReactNode } from "react";
+import { videoCoreMessages } from "../messages";
 import type { QueueItem } from "../queue/types";
-import { CloseIcon, DownloadIcon, FilmIcon, RetryIcon, SpinnerIcon } from "./icons";
+import {
+  CloseIcon,
+  DownloadIcon,
+  FilmIcon,
+  RetryIcon,
+  SpinnerIcon,
+} from "./icons";
 
 export type VideoQueueListProps = {
   items: readonly QueueItem[];
@@ -26,6 +34,7 @@ export function VideoQueueList({
   selectedId,
   onSelect,
 }: VideoQueueListProps) {
+  const m = useMessages(videoCoreMessages).queueList;
   if (items.length === 0) return null;
 
   return (
@@ -102,7 +111,7 @@ export function VideoQueueList({
                   href={item.result.url}
                   download={item.result.filename}
                   title={downloadTitle}
-                  aria-label={`下载 ${item.result.filename}`}
+                  aria-label={m.download(item.result.filename)}
                   onClick={(event) => event.stopPropagation()}
                   onKeyDown={(event) => event.stopPropagation()}
                 >
@@ -119,8 +128,8 @@ export function VideoQueueList({
                   }}
                   onKeyDown={(event) => event.stopPropagation()}
                   disabled={isProcessing}
-                  title="重试"
-                  aria-label="重试"
+                  title={m.retry}
+                  aria-label={m.retry}
                 >
                   <RetryIcon />
                 </button>
@@ -135,8 +144,8 @@ export function VideoQueueList({
                   }}
                   onKeyDown={(event) => event.stopPropagation()}
                   disabled={isProcessing}
-                  title="移除"
-                  aria-label="移除"
+                  title={m.remove}
+                  aria-label={m.remove}
                 >
                   <CloseIcon />
                 </button>

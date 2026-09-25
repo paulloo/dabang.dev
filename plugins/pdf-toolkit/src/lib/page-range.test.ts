@@ -8,7 +8,7 @@ import {
 
 function parsed(input: string, count = 10) {
   const result = parsePageRange(input, count);
-  if (!result.ok) throw new Error(result.error);
+  if (!result.ok) throw new Error(result.error.code);
   return result;
 }
 
@@ -17,13 +17,13 @@ describe("page ranges", () => {
     expect(parsed("1 - 3，5,8-").pages).toEqual([1, 2, 3, 5, 8, 9, 10]);
   });
   it.each([
-    ["", "请输入页码范围"],
-    ["abc", "无法识别的页码：abc"],
-    ["1-a", "无法识别的页码：1-a"],
-    ["0", "页码必须从 1 开始"],
-    ["-1", "页码必须从 1 开始"],
-    ["11", "第 11 页超出范围（共 10 页）"],
-    ["5-2", "范围 5-2 的起始页大于结束页"],
+    ["", { code: "rangeRequired" }],
+    ["abc", { code: "rangeUnrecognized", raw: "abc" }],
+    ["1-a", { code: "rangeUnrecognized", raw: "1-a" }],
+    ["0", { code: "rangeStartsAtOne" }],
+    ["-1", { code: "rangeStartsAtOne" }],
+    ["11", { code: "pageOutOfRange", page: 11, pageCount: 10 }],
+    ["5-2", { code: "rangeReversed", start: 5, end: 2 }],
   ])("rejects %s", (input, error) => {
     expect(parsePageRange(input, 10)).toEqual({ ok: false, error });
   });
@@ -42,7 +42,7 @@ describe("page ranges", () => {
     });
     expect(toReorderSequence(parsed("1,1"))).toEqual({
       ok: false,
-      error: "页码 1 重复出现",
+      error: { code: "rangeDuplicate", page: 1 },
     });
   });
   it("formats without sorting and round trips", () => {

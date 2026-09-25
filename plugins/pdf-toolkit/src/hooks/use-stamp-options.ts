@@ -1,5 +1,5 @@
+import { getDefaultSettings } from "@repo/watermark-core/controls";
 import {
-  DEFAULT_SETTINGS,
   loadPreset,
   savePreset,
   setLogoBitmap,
@@ -11,6 +11,7 @@ import {
   validatePageNumberOptions,
   type PageNumberOptions,
 } from "../lib/page-number-options";
+import type { PdfError } from "../lib/errors";
 import { toPdfWatermarkSettings } from "../lib/watermark-options";
 
 const PRESET_SAVED_FEEDBACK_MS = 2000;
@@ -22,7 +23,7 @@ const PRESET_SAVED_FEEDBACK_MS = 2000;
 function useWatermarkLogo() {
   const [file, setFile] = useState<File | null>(null);
   const [version, setVersion] = useState(0);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<PdfError | null>(null);
   const requestRef = useRef(0);
 
   useEffect(() => () => setLogoBitmap(null), []);
@@ -32,12 +33,12 @@ function useWatermarkLogo() {
     setFile(next);
     setError(null);
     let bitmap: ImageBitmap | null = null;
-    let failure: string | null = null;
+    let failure: PdfError | null = null;
     if (next) {
       try {
         bitmap = await createImageBitmap(next);
       } catch {
-        failure = "无法读取 Logo 图片，请换一张 PNG 或 JPEG。";
+        failure = { code: "logoUnreadable" };
       }
     }
     // 连续选了两张图时，只让最后一次生效。
@@ -55,7 +56,7 @@ function useWatermarkLogo() {
 
 export function useStampOptions() {
   const [watermark, setWatermark] = useState<WatermarkSettings>(() =>
-    toPdfWatermarkSettings(loadPreset() ?? DEFAULT_SETTINGS),
+    toPdfWatermarkSettings(loadPreset() ?? getDefaultSettings()),
   );
   const [presetSaved, setPresetSaved] = useState(false);
   const [numbers, setNumbers] = useState<PageNumberOptions>(

@@ -2,6 +2,7 @@
 //
 // Explicit per-file override: the repo-root vitest.workspace.ts doesn't reliably
 // propagate each project's own environment setting, so pin it here too.
+import { setLocale } from "@repo/i18n";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -10,8 +11,9 @@ import type { ConversionOutput, SourceInfo } from "./types";
 
 // React's act() checks this flag before allowing synchronous flushing in a
 // non-browser test environment; happy-dom doesn't set it automatically.
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT =
-  true;
+(
+  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+).IS_REACT_ACT_ENVIRONMENT = true;
 
 let created: string[] = [];
 let revoked: string[] = [];
@@ -19,6 +21,7 @@ let container: HTMLDivElement | null = null;
 let root: Root | null = null;
 
 beforeEach(() => {
+  setLocale("en");
   created = [];
   revoked = [];
   let counter = 0;
@@ -46,9 +49,9 @@ function fakeFile(name: string, size = 1000): File {
   return new File([new Uint8Array(size)], name, { type: "video/mp4" });
 }
 
-function mountQueue(
-  options: Parameters<typeof useVideoQueue>[0],
-): { current: VideoQueue } {
+function mountQueue(options: Parameters<typeof useVideoQueue>[0]): {
+  current: VideoQueue;
+} {
   const captured = { current: null as VideoQueue | null };
 
   function Harness() {
@@ -98,8 +101,22 @@ describe("useVideoQueue: enqueue", () => {
 
     expect(queue.current.items).toHaveLength(1);
     expect(queue.current.items[0].status).toBe("pending");
-    expect(queue.current.error).toContain("已跳过 1 个文件");
-    expect(queue.current.error).toContain("格式不支持");
+    expect(queue.current.error).toBe(
+      "Skipped 1 file: bad.txt (unsupported format)",
+    );
+  });
+
+  it("reports skipped files in Chinese when the locale is zh", () => {
+    setLocale("zh");
+    const queue = mountQueue({ convert: async () => okOutput });
+
+    act(() => {
+      queue.current.addFiles([
+        new File([new Uint8Array(10)], "bad.txt", { type: "text/plain" }),
+      ]);
+    });
+
+    expect(queue.current.error).toBe("已跳过 1 个文件：bad.txt（格式不支持）");
   });
 });
 
@@ -195,7 +212,7 @@ describe("useVideoQueue: processing", () => {
     await act(async () => {
       await queue.current.process();
     });
-    expect(queue.current.error).toBe("请先选择视频。");
+    expect(queue.current.error).toBe("Choose a video first.");
   });
 
   it("ignores retry() while a process() batch is still in flight", async () => {

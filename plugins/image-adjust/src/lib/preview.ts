@@ -1,3 +1,4 @@
+import { IMAGE_CORE_ERRORS } from "@repo/image-core/io";
 import type { AdjustSettings } from "./adjust-options";
 
 /**
@@ -29,7 +30,7 @@ export function computeProxySize(
     width <= 0 ||
     height <= 0
   ) {
-    throw new Error("图片尺寸无效。");
+    throw new Error(IMAGE_CORE_ERRORS.invalidSize);
   }
 
   const longest = Math.max(width, height);

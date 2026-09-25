@@ -5,32 +5,14 @@
  * 这里只放一句提示文字。
  */
 
-import {
-  ANCHORS,
-  type Anchor,
-  type Placement,
-} from "../lib/watermark-settings";
+import { ANCHORS, type Placement } from "../lib/watermark-settings";
+import { useMessages } from "@repo/i18n";
 import { SegmentedControl, SliderField } from "./fields";
+import { watermarkMessages } from "../messages";
 
 type PlacementMode = Placement["mode"];
 
-const MODE_OPTIONS: readonly { value: PlacementMode; label: string }[] = [
-  { value: "anchor", label: "锚点" },
-  { value: "free", label: "自由" },
-  { value: "tile", label: "平铺" },
-];
-
-const ANCHOR_LABELS: Record<Anchor, string> = {
-  tl: "左上",
-  tc: "上中",
-  tr: "右上",
-  ml: "左中",
-  mc: "居中",
-  mr: "右中",
-  bl: "左下",
-  bc: "下中",
-  br: "右下",
-};
+const MODES: readonly PlacementMode[] = ["anchor", "free", "tile"];
 
 // 切换到某个模式时的起点值——与 ContentGroup 同样的道理：三种 Placement
 // 没有可共享字段，切换时用一套顺眼的默认值，而不是搬运旧字段。
@@ -65,9 +47,10 @@ export function PositionGroup({
   onChange,
   allowFreePlacement = true,
 }: PositionGroupProps) {
-  const modeOptions = allowFreePlacement
-    ? MODE_OPTIONS
-    : MODE_OPTIONS.filter((option) => option.value !== "free");
+  const m = useMessages(watermarkMessages).position;
+  const modeOptions = MODES.filter(
+    (mode) => allowFreePlacement || mode !== "free",
+  ).map((value) => ({ value, label: m.modes[value] }));
 
   function switchMode(mode: PlacementMode) {
     if (mode === placement.mode) return;
@@ -78,9 +61,9 @@ export function PositionGroup({
 
   return (
     <fieldset className="control-group">
-      <legend>定位</legend>
+      <legend>{m.legend}</legend>
       <SegmentedControl
-        ariaLabel="定位模式"
+        ariaLabel={m.modeAria}
         options={modeOptions}
         value={placement.mode}
         onChange={switchMode}
@@ -88,9 +71,7 @@ export function PositionGroup({
       {placement.mode === "anchor" && (
         <AnchorFields placement={placement} onChange={onChange} />
       )}
-      {placement.mode === "free" && (
-        <p className="field-hint">在预览上拖动，或用方向键微调位置。</p>
-      )}
+      {placement.mode === "free" && <p className="field-hint">{m.freeHint}</p>}
       {placement.mode === "tile" && (
         <TileFields placement={placement} onChange={onChange} />
       )}
@@ -104,17 +85,18 @@ type AnchorFieldsProps = {
 };
 
 function AnchorFields({ placement, onChange }: AnchorFieldsProps) {
+  const m = useMessages(watermarkMessages).position;
   return (
     <>
-      <div className="anchor-grid" role="group" aria-label="选择锚点">
+      <div className="anchor-grid" role="group" aria-label={m.anchorGridAria}>
         {ANCHORS.map((anchor) => (
           <button
             key={anchor}
             type="button"
             className={anchor === placement.anchor ? "is-active" : ""}
             aria-pressed={anchor === placement.anchor}
-            aria-label={ANCHOR_LABELS[anchor]}
-            title={ANCHOR_LABELS[anchor]}
+            aria-label={m.anchors[anchor]}
+            title={m.anchors[anchor]}
             onClick={() => onChange({ ...placement, anchor })}
           >
             <span aria-hidden="true" />
@@ -123,7 +105,7 @@ function AnchorFields({ placement, onChange }: AnchorFieldsProps) {
       </div>
       <SliderField
         id="wm-offset-x"
-        label="水平偏移"
+        label={m.offsetX}
         unit="%"
         min={-50}
         max={50}
@@ -132,7 +114,7 @@ function AnchorFields({ placement, onChange }: AnchorFieldsProps) {
       />
       <SliderField
         id="wm-offset-y"
-        label="垂直偏移"
+        label={m.offsetY}
         unit="%"
         min={-50}
         max={50}
@@ -149,11 +131,12 @@ type TileFieldsProps = {
 };
 
 function TileFields({ placement, onChange }: TileFieldsProps) {
+  const m = useMessages(watermarkMessages).position;
   return (
     <>
       <SliderField
         id="wm-tile-angle"
-        label="平铺角度"
+        label={m.tileAngle}
         unit="°"
         min={-180}
         max={180}
@@ -162,7 +145,7 @@ function TileFields({ placement, onChange }: TileFieldsProps) {
       />
       <SliderField
         id="wm-tile-gap-x"
-        label="横向间距"
+        label={m.gapX}
         unit="px"
         min={1}
         max={200}
@@ -171,7 +154,7 @@ function TileFields({ placement, onChange }: TileFieldsProps) {
       />
       <SliderField
         id="wm-tile-gap-y"
-        label="纵向间距"
+        label={m.gapY}
         unit="px"
         min={1}
         max={200}
@@ -186,7 +169,7 @@ function TileFields({ placement, onChange }: TileFieldsProps) {
             onChange({ ...placement, stagger: event.target.checked })
           }
         />
-        <span>错位排列</span>
+        <span>{m.stagger}</span>
       </label>
     </>
   );

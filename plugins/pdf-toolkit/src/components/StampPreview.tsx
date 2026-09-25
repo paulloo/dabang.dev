@@ -1,8 +1,10 @@
+import { useMessages } from "@repo/i18n";
 import { useEffect, useRef, useState } from "react";
 import type {
   PageThumbnails,
   ThumbnailState,
 } from "../hooks/use-page-thumbnails";
+import { stampMessages } from "../modes/stamp-messages";
 
 /** 预览画布的几何信息：像素尺寸，以及它对应的页面可见尺寸（pt）。 */
 export type PreviewFrame = {
@@ -31,6 +33,7 @@ export function StampPreview({
   observe,
   paint,
 }: StampPreviewProps) {
+  const m = useMessages(stampMessages).preview;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [image, setImage] = useState<HTMLImageElement | null>(null);
   const url = thumbnail?.status === "ready" ? thumbnail.url : null;
@@ -70,13 +73,13 @@ export function StampPreview({
   return (
     <figure className="pdf-stamp-preview" data-page={page} ref={observe}>
       {ready ? (
-        <canvas ref={canvasRef} aria-label={`第 ${page} 页预览`} />
+        <canvas ref={canvasRef} aria-label={m.aria(page)} />
       ) : (
         <span className="pdf-stamp-preview-empty">
-          {thumbnail?.status === "error" ? "预览失败" : "正在生成预览…"}
+          {thumbnail?.status === "error" ? m.failed : m.generating}
         </span>
       )}
-      <figcaption>第 {page} 页预览</figcaption>
+      <figcaption>{m.caption(page)}</figcaption>
     </figure>
   );
 }

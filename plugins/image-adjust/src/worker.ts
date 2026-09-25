@@ -8,17 +8,22 @@ import {
   resolveBackground,
 } from "@repo/image-core/io";
 import { gaussianBlur, type Pixels } from "@repo/image-core/pixels";
-import type { PluginWorkerRequest, PluginWorkerResponse } from "@repo/plugin-sdk";
+import type {
+  PluginWorkerRequest,
+  PluginWorkerResponse,
+} from "@repo/plugin-sdk";
 import { unsharpMask } from "./lib/sharpen";
 import { validateSettings, type AdjustSettings } from "./lib/adjust-options";
 import { settingsForProxy } from "./lib/preview";
-import type {
-  ExportPayload,
-  ExportResult,
-  LoadPayload,
-  LoadResult,
-  PreviewPayload,
-  PreviewResult,
+import {
+  WORKER_ERRORS,
+  settingsErrorCode,
+  type ExportPayload,
+  type ExportResult,
+  type LoadPayload,
+  type LoadResult,
+  type PreviewPayload,
+  type PreviewResult,
 } from "./protocol";
 
 /**
@@ -40,12 +45,12 @@ let session: Session | null = null;
 
 function errorMessage(error: unknown): string {
   if (error instanceof Error) return error.message;
-  return typeof error === "string" ? error : "图片处理失败，请换一张图片重试。";
+  return typeof error === "string" ? error : WORKER_ERRORS.failed;
 }
 
 function applyFilter(pixels: Pixels, settings: AdjustSettings): Pixels {
   const check = validateSettings(settings);
-  if (!check.ok) throw new Error(check.error);
+  if (!check.ok) throw new Error(settingsErrorCode(check.field));
 
   if (settings.mode === "blur") return gaussianBlur(pixels, settings.radius);
   return unsharpMask(pixels, {
@@ -79,7 +84,7 @@ async function handleLoad(payload: LoadPayload): Promise<LoadResult> {
 }
 
 function handlePreview(payload: PreviewPayload): PreviewResult {
-  if (!session) throw new Error("请先选择一张图片。");
+  if (!session) throw new Error(WORKER_ERRORS.noImage);
 
   // The radius the user picked is in full-resolution pixels; on the proxy it has
   // to shrink by the same factor the image did, or the preview overstates it.
@@ -94,7 +99,7 @@ function handlePreview(payload: PreviewPayload): PreviewResult {
 }
 
 async function handleExport(payload: ExportPayload): Promise<ExportResult> {
-  if (!session) throw new Error("请先选择一张图片。");
+  if (!session) throw new Error(WORKER_ERRORS.noImage);
 
   // Re-decoded rather than cached: holding a full-resolution RGBA bitmap for the
   // whole session can be 120MB, and export happens once.
@@ -148,7 +153,7 @@ self.onmessage = async (event: MessageEvent<PluginWorkerRequest<unknown>>) => {
     }
     // Never fall through silently: usePluginWorker resolves on a reply, so an
     // unhandled type would leave the caller's promise pending forever.
-    throw new Error(`不支持的请求类型：${type}`);
+    throw new Error(`Unsupported request type: ${type}`);
   } catch (error) {
     const response: PluginWorkerResponse<never> = {
       requestId,

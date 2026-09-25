@@ -5,6 +5,7 @@
 import { useCallback, useState } from "react";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { setLocale } from "@repo/i18n";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useObjectUrls } from "@repo/image-core";
 import { SOURCE_FORMAT } from "./lib/export-format";
@@ -27,6 +28,7 @@ let container: HTMLDivElement | null = null;
 let root: Root | null = null;
 
 beforeEach(() => {
+  setLocale("en");
   created = [];
   revoked = [];
   let counter = 0;

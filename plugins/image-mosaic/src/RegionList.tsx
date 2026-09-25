@@ -6,7 +6,9 @@
  */
 import type { ReactElement } from "react";
 import { CloseIcon } from "@repo/image-core";
-import { STRENGTH_RANGE, type Effect, type Region, type Shape } from "./lib/regions";
+import { useMessages } from "@repo/i18n";
+import { STRENGTH_RANGE, type Effect, type Region } from "./lib/regions";
+import { imageMosaicMessages } from "./messages";
 
 export type RegionListProps = {
   regions: readonly Region[];
@@ -25,21 +27,10 @@ export type RegionListProps = {
   onDelete: (id: string) => void;
 };
 
-const EFFECT_OPTIONS: ReadonlyArray<{ value: Effect; label: string }> = [
-  { value: "mosaic", label: "马赛克" },
-  { value: "blur", label: "模糊" },
-  { value: "solid", label: "纯色块" },
-];
+const EFFECTS: readonly Effect[] = ["mosaic", "blur", "solid"];
 
-const SHAPE_LABEL: Readonly<Record<Shape["kind"], string>> = {
-  rect: "矩形区域",
-  stroke: "涂抹区域",
-};
-
-/** 涂抹区域画在覆盖 canvas 上，不参与画布上的拖拽/命中——这条限制说明必须
- * 让用户在这里看到，而不是留给他们自己发现「为什么这条笔画拖不动」。 */
-const BRUSH_LIMITATION_NOTICE =
-  "涂抹区域不能在画面上拖动，可在此处删除后重新涂抹。";
+// 涂抹区域画在覆盖 canvas 上，不参与画布上的拖拽/命中——这条限制说明
+// （`m.brushNotice`）必须让用户在这里看到，而不是留给他们自己发现「为什么这条笔画拖不动」。
 
 function RegionRow({
   region,
@@ -61,6 +52,7 @@ function RegionRow({
   onDelete: (id: string) => void;
 }): ReactElement {
   const range = STRENGTH_RANGE[region.effect];
+  const m = useMessages(imageMosaicMessages).list;
 
   return (
     <li
@@ -69,21 +61,25 @@ function RegionRow({
     >
       <span className="mosaic-region-index">{index + 1}</span>
       <span className="mosaic-region-shape">
-        {SHAPE_LABEL[region.shape.kind]} {index + 1}
+        {m.shapes[region.shape.kind]} {index + 1}
       </span>
       {region.shape.kind === "stroke" && (
-        <span className="mosaic-region-radius">半径 {region.shape.radius}px</span>
+        <span className="mosaic-region-radius">
+          {m.radius(region.shape.radius)}
+        </span>
       )}
 
       <label className="field field-inline">
-        <span>效果</span>
+        <span>{m.effect}</span>
         <select
           value={region.effect}
-          onChange={(event) => onUpdate(region.id, { effect: event.target.value as Effect })}
+          onChange={(event) =>
+            onUpdate(region.id, { effect: event.target.value as Effect })
+          }
         >
-          {EFFECT_OPTIONS.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
+          {EFFECTS.map((effect) => (
+            <option key={effect} value={effect}>
+              {m.effects[effect]}
             </option>
           ))}
         </select>
@@ -91,13 +87,15 @@ function RegionRow({
 
       {region.effect !== "solid" && (
         <label className="field field-inline">
-          <span>强度</span>
+          <span>{m.strength}</span>
           <input
             type="range"
             min={range.min}
             max={range.max}
             value={region.strength}
-            onChange={(event) => onAdjustStrength(region.id, Number(event.target.value))}
+            onChange={(event) =>
+              onAdjustStrength(region.id, Number(event.target.value))
+            }
             // 拖动滑杆每个刻度都会走 onChange；只有松开（鼠标/触摸的
             // pointerup，或按住方向键后松开的 keyup）才算这次调整完成，
             // 应该合并成一步撤销——跟 RegionCanvas 里画布拖拽用
@@ -111,11 +109,13 @@ function RegionRow({
 
       {region.effect === "solid" && (
         <label className="field field-inline">
-          <span>颜色</span>
+          <span>{m.color}</span>
           <input
             type="color"
             value={region.color}
-            onChange={(event) => onUpdate(region.id, { color: event.target.value })}
+            onChange={(event) =>
+              onUpdate(region.id, { color: event.target.value })
+            }
           />
         </label>
       )}
@@ -123,7 +123,7 @@ function RegionRow({
       <button
         type="button"
         className="icon-button ghost"
-        aria-label={`删除第 ${index + 1} 个区域`}
+        aria-label={m.deleteRegion(index + 1)}
         onClick={(event) => {
           event.stopPropagation();
           onDelete(region.id);
@@ -144,11 +144,12 @@ export function RegionList({
   onCommitStrength,
   onDelete,
 }: RegionListProps): ReactElement {
+  const m = useMessages(imageMosaicMessages).list;
   return (
     <>
-      <p className="mosaic-hint">{BRUSH_LIMITATION_NOTICE}</p>
+      <p className="mosaic-hint">{m.brushNotice}</p>
       {regions.length === 0 ? (
-        <p className="mosaic-region-empty">还没有遮盖区域，框选或涂抹图片来添加一个。</p>
+        <p className="mosaic-region-empty">{m.empty}</p>
       ) : (
         <ul className="mosaic-region-list">
           {regions.map((region, index) => (

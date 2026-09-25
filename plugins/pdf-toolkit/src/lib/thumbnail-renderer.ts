@@ -1,3 +1,4 @@
+import { pdfError } from "./errors";
 import { getDocument, type PDFDocumentProxy } from "pdfjs-dist";
 import { PDFJS_ASSETS } from "../config";
 import { encodeCanvas, toRenderError } from "./pdfjs-shared";
@@ -78,7 +79,7 @@ export async function renderThumbnail(
           pageHeight: base.height,
         };
     }
-    throw new Error("缩略图编码失败");
+    throw pdfError({ code: "thumbnailEncode" });
   } finally {
     canvas.width = 0;
     canvas.height = 0;

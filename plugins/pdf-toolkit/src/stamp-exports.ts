@@ -1,5 +1,6 @@
 import type { WatermarkSettings } from "@repo/watermark-core/render";
 import { download } from "./download";
+import { pdfError } from "./lib/errors";
 import type { RunWorker } from "./exports";
 import {
   validatePageNumberOptions,
@@ -22,7 +23,7 @@ export async function exportWatermark(
   logo: File | null,
 ): Promise<void> {
   const invalid = validateWatermark(settings, logo !== null);
-  if (invalid) throw new Error(invalid);
+  if (invalid) throw pdfError(invalid);
   const fileBytes = await file.arrayBuffer();
   // Logo 只在 Logo 模式下传输：文字水印不需要解码一张用不到的图。
   const logoPayload =
@@ -36,7 +37,11 @@ export async function exportWatermark(
     undefined,
     transfer,
   );
-  download(result.bytes, buildOutputName(file.name, "水印"), "application/pdf");
+  download(
+    result.bytes,
+    buildOutputName(file.name, "watermarked"),
+    "application/pdf",
+  );
 }
 
 export async function exportPageNumbers(
@@ -46,7 +51,7 @@ export async function exportPageNumbers(
   options: PageNumberOptions,
 ): Promise<void> {
   const invalid = validatePageNumberOptions(options);
-  if (invalid) throw new Error(invalid);
+  if (invalid) throw pdfError(invalid);
   const fileBytes = await file.arrayBuffer();
   const result = await run<PageNumberPayload, PageNumberResult>(
     "page-numbers",
@@ -54,5 +59,9 @@ export async function exportPageNumbers(
     undefined,
     [fileBytes],
   );
-  download(result.bytes, buildOutputName(file.name, "页码"), "application/pdf");
+  download(
+    result.bytes,
+    buildOutputName(file.name, "numbered"),
+    "application/pdf",
+  );
 }

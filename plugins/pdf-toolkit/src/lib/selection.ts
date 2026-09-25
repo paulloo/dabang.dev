@@ -1,3 +1,4 @@
+import type { PdfError } from "./errors";
 import {
   formatPageRange,
   parsePageRange,
@@ -13,7 +14,7 @@ export type SelectionState = {
   parsed: PageRangeParse;
   /** split / image 为升序去重；reorder 为书写顺序。出错时为空数组。 */
   selected: number[];
-  rangeError: string | null;
+  rangeError: PdfError | null;
 };
 
 export function resolveSelection(

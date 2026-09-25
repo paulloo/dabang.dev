@@ -1,3 +1,4 @@
+import { useMessages } from "@repo/i18n";
 import { useCallback, useMemo, useState } from "react";
 import {
   BatchSummaryPanel,
@@ -26,28 +27,20 @@ import {
   toConversionRequest,
   type CompressSettings,
 } from "./lib/compress-plan";
+import { compressMessages } from "./messages";
 
 const ACCEPT =
   "video/mp4,video/quicktime,video/webm,video/x-msvideo,video/x-matroska,video/mpeg,.mp4,.m4v,.mov,.webm,.avi,.mkv,.mpg,.mpeg";
 
-const DROP_HINT =
-  "支持 MP4 / MOV / MKV / WebM / AVI 等，单个最大 2 GB · 由浏览器解码能力决定";
+// Labels live in the catalog, keyed by value, so they follow the locale toggle.
+const RESOLUTION_VALUES: readonly number[] = [0, 1920, 1280, 854, 640];
 
-const RESOLUTION_OPTIONS: ReadonlyArray<{ label: string; value: number }> = [
-  { label: "原始分辨率", value: 0 },
-  { label: "1080p (最长边 1920)", value: 1920 },
-  { label: "720p (最长边 1280)", value: 1280 },
-  { label: "480p (最长边 854)", value: 854 },
-  { label: "360p (最长边 640)", value: 640 },
-];
+const QUALITY_VALUES: readonly QualityLevel[] = ["low", "medium", "high"];
 
-const QUALITY_OPTIONS: ReadonlyArray<{ label: string; value: QualityLevel }> = [
-  { label: "更小体积", value: "low" },
-  { label: "均衡", value: "medium" },
-  { label: "更高画质", value: "high" },
-];
+type CompressMessages = (typeof compressMessages)["en"];
 
 export function VideoCompressPlugin() {
+  const m = useMessages(compressMessages);
   const [quality, setQuality] = useState<QualityLevel>("medium");
   // A 720p cap is a sensible "compress for web" default. It clamps the LONGEST
   // side and never upscales, so smaller sources are untouched.
@@ -68,11 +61,15 @@ export function VideoCompressPlugin() {
       const request = toConversionRequest(settings, source);
       const { plan } = await pickOutputPlan(request, source, file.name);
       callbacks.onLog?.(
-        `源：${source.width}×${source.height}（${source.codec ?? "未知"}）`,
+        m.sourceLog(
+          source.width,
+          source.height,
+          source.codec ?? m.unknownCodec,
+        ),
       );
       return convertVideo(file, plan, callbacks);
     },
-    [settings],
+    [m, settings],
   );
 
   const queue = useVideoQueue({ convert, probe: probeVideo });
@@ -97,40 +94,37 @@ export function VideoCompressPlugin() {
           <div className="hero-copy-group">
             <p className="eyebrow">LOCAL-FIRST VIDEO TOOL</p>
             <h1>
-              视频变小，
+              {m.hero.titleLine1}
               <br />
-              隐私不离开电脑。
+              {m.hero.titleLine2}
             </h1>
-            <p className="hero-copy">
-              使用浏览器原生 WebCodecs 硬件加速编码，把视频转换为适合网页播放的
-              WebM。无需上传，也不依赖后端服务。
-            </p>
+            <p className="hero-copy">{m.hero.copy}</p>
           </div>
-          <div className="hero-facts" aria-label="产品特点">
+          <div className="hero-facts" aria-label={m.factsLabel}>
             <span>
               <BoltIcon />
-              <b>硬件加速</b>
+              <b>{m.facts.hardware}</b>
               <small>WebCodecs</small>
             </span>
             <span>
               <FilmIcon />
-              <b>转 WebM 格式</b>
+              <b>{m.facts.webm}</b>
               <small>VP9 / VP8 + Opus</small>
             </span>
             <span>
               <ShieldIcon />
-              <b>无上传请求</b>
-              <small>文件留在设备</small>
+              <b>{m.facts.noUpload}</b>
+              <small>{m.facts.staysOnDevice}</small>
             </span>
           </div>
         </section>
 
-        <section className="workspace" aria-label="视频处理工作区">
+        <section className="workspace" aria-label={m.workspaceLabel}>
           <div className="workspace-main">
             <VideoDropZone
               itemCount={queue.items.length}
               accept={ACCEPT}
-              hint={DROP_HINT}
+              hint={m.dropHint}
               onFiles={queue.addFiles}
             />
 
@@ -148,8 +142,8 @@ export function VideoCompressPlugin() {
             <VideoQueueList
               items={queue.items}
               isProcessing={queue.isProcessing}
-              downloadTitle="下载 WebM"
-              renderSubline={renderSubline}
+              downloadTitle={m.downloadTitle}
+              renderSubline={(item) => renderSubline(item, m)}
               onRetry={(id) => void queue.retry(id)}
               onRemove={queue.removeItem}
             />
@@ -162,12 +156,12 @@ export function VideoCompressPlugin() {
 
           <aside className="settings-panel">
             <div className="panel-heading">
-              <p className="section-label">输出设置</p>
+              <p className="section-label">{m.settings.heading}</p>
               <span className="format-badge">WEBM</span>
             </div>
 
             <label className="field-label" htmlFor="resolution">
-              最大分辨率
+              {m.settings.maxResolution}
             </label>
             <select
               id="resolution"
@@ -175,18 +169,16 @@ export function VideoCompressPlugin() {
               value={maxWidth}
               onChange={(event) => setMaxWidth(Number(event.target.value))}
             >
-              {RESOLUTION_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
+              {RESOLUTION_VALUES.map((value) => (
+                <option key={value} value={value}>
+                  {m.resolution[String(value)]}
                 </option>
               ))}
             </select>
-            <p className="field-help">
-              仅在源视频更大时缩小，绝不放大，高度按比例自动计算。
-            </p>
+            <p className="field-help">{m.settings.resolutionHelp}</p>
 
             <label className="field-label" htmlFor="quality">
-              画质
+              {m.settings.quality}
             </label>
             <select
               id="quality"
@@ -196,21 +188,19 @@ export function VideoCompressPlugin() {
                 setQuality(event.target.value as QualityLevel)
               }
             >
-              {QUALITY_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
+              {QUALITY_VALUES.map((value) => (
+                <option key={value} value={value}>
+                  {m.quality[value]}
                 </option>
               ))}
             </select>
-            <p className="field-help">
-              画质越高，输出体积越大。音频统一转为 Opus。
-            </p>
+            <p className="field-help">{m.settings.qualityHelp}</p>
 
             <div className="local-note">
               <LockIcon />
               <div>
-                <strong>文件不会离开设备</strong>
-                <span>视频直接交给浏览器原生编解码器处理。</span>
+                <strong>{m.settings.localTitle}</strong>
+                <span>{m.settings.localBody}</span>
               </div>
             </div>
 
@@ -223,13 +213,15 @@ export function VideoCompressPlugin() {
               {queue.isProcessing ? (
                 <>
                   <SpinnerIcon />
-                  正在处理 {processedCount}/{queue.items.length}
+                  {m.settings.processing(processedCount, queue.items.length)}
                 </>
               ) : (
                 <>
                   <SparkIcon />
-                  开始压缩
-                  {queue.items.length > 0 ? `（${queue.items.length}）` : ""}
+                  {m.settings.start}
+                  {queue.items.length > 0
+                    ? m.settings.startCount(queue.items.length)
+                    : ""}
                 </>
               )}
             </button>
@@ -240,38 +232,26 @@ export function VideoCompressPlugin() {
                 onClick={queue.clearAll}
                 disabled={queue.isProcessing}
               >
-                清空队列
+                {m.settings.clear}
               </button>
             )}
-            <p className="field-help engine-note">
-              使用浏览器原生
-              WebCodecs，无需下载编码器，通常有硬件加速。能否处理某个编码（如
-              HEVC/H.265）取决于你的浏览器与系统支持，不支持时会明确提示。
-            </p>
+            <p className="field-help engine-note">{m.settings.engineNote}</p>
           </aside>
         </section>
 
         <section className="process-explainer" aria-labelledby="how-it-works">
           <div>
-            <p className="section-label">工作方式</p>
-            <h2 id="how-it-works">只有三步，没有服务器。</h2>
+            <p className="section-label">{m.explainer.label}</p>
+            <h2 id="how-it-works">{m.explainer.title}</h2>
           </div>
           <ol>
-            <li>
-              <span>01</span>
-              <strong>读取</strong>
-              <p>浏览器读取本地视频为二进制数据。</p>
-            </li>
-            <li>
-              <span>02</span>
-              <strong>编码</strong>
-              <p>WebCodecs 硬件加速转码为 WebM。</p>
-            </li>
-            <li>
-              <span>03</span>
-              <strong>下载</strong>
-              <p>浏览器生成临时链接供你逐个保存。</p>
-            </li>
+            {m.explainer.steps.map((step, index) => (
+              <li key={step.title}>
+                <span>{String(index + 1).padStart(2, "0")}</span>
+                <strong>{step.title}</strong>
+                <p>{step.body}</p>
+              </li>
+            ))}
           </ol>
         </section>
       </main>
@@ -284,12 +264,13 @@ export function VideoCompressPlugin() {
   );
 }
 
-function renderSubline(item: QueueItem) {
-  if (item.status === "error") return item.error ?? "处理失败";
-  if (item.status === "probing") return "读取视频信息…";
+function renderSubline(item: QueueItem, m: CompressMessages) {
+  const s = m.subline;
+  if (item.status === "error") return item.error ?? s.failed;
+  if (item.status === "probing") return s.probing;
   if (item.status === "processing") {
     // Before the first progress event we're still probing/configuring the codecs.
-    return item.progress > 0 ? "编码中…" : "准备编码器…";
+    return item.progress > 0 ? s.encoding : s.preparing;
   }
   if (item.status === "done" && item.result) {
     const savings =
@@ -297,7 +278,7 @@ function renderSubline(item: QueueItem) {
     const change =
       savings === null
         ? ""
-        : ` · ${savings >= 0 ? "节省" : "增加"} ${Math.abs(savings).toFixed(1)}%`;
+        : ` · ${s.change(savings >= 0, Math.abs(savings).toFixed(1))}`;
     return `${formatBytes(item.file.size)} → ${formatBytes(item.result.size)}${change}`;
   }
   return formatBytes(item.file.size);

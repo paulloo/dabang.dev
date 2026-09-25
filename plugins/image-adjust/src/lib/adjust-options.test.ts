@@ -29,22 +29,28 @@ describe("clampToRange", () => {
 
 describe("validateSettings", () => {
   it("accepts a blur at either end of its range", () => {
-    expect(validateSettings({ mode: "blur", radius: BLUR_RADIUS.min })).toEqual({
-      ok: true,
-    });
-    expect(validateSettings({ mode: "blur", radius: BLUR_RADIUS.max })).toEqual({
-      ok: true,
-    });
+    expect(validateSettings({ mode: "blur", radius: BLUR_RADIUS.min })).toEqual(
+      {
+        ok: true,
+      },
+    );
+    expect(validateSettings({ mode: "blur", radius: BLUR_RADIUS.max })).toEqual(
+      {
+        ok: true,
+      },
+    );
   });
 
   it("rejects an out-of-range blur radius", () => {
     const result = validateSettings({ mode: "blur", radius: 500 });
     expect(result.ok).toBe(false);
-    expect(result.ok === false && result.error).toContain("模糊半径");
+    expect(result.ok === false && result.field).toBe("blurRadius");
   });
 
   it("rejects a non-finite radius rather than passing NaN to the filter", () => {
-    expect(validateSettings({ mode: "blur", radius: Number.NaN }).ok).toBe(false);
+    expect(validateSettings({ mode: "blur", radius: Number.NaN }).ok).toBe(
+      false,
+    );
   });
 
   it("accepts a valid sharpen", () => {
@@ -65,7 +71,7 @@ describe("validateSettings", () => {
       amount: 1,
       threshold: 4,
     });
-    expect(badRadius.ok === false && badRadius.error).toContain("锐化半径");
+    expect(badRadius.ok === false && badRadius.field).toBe("sharpenRadius");
 
     const badAmount = validateSettings({
       mode: "sharpen",
@@ -73,7 +79,7 @@ describe("validateSettings", () => {
       amount: SHARPEN_AMOUNT.max + 1,
       threshold: 4,
     });
-    expect(badAmount.ok === false && badAmount.error).toContain("锐化强度");
+    expect(badAmount.ok === false && badAmount.field).toBe("sharpenAmount");
 
     const badThreshold = validateSettings({
       mode: "sharpen",
@@ -81,7 +87,7 @@ describe("validateSettings", () => {
       amount: 1,
       threshold: SHARPEN_THRESHOLD.max + 1,
     });
-    expect(badThreshold.ok === false && badThreshold.error).toContain("阈值");
+    expect(badThreshold.ok === false && badThreshold.field).toBe("threshold");
   });
 });
 

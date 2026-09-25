@@ -31,6 +31,8 @@
       "@repo/model-core/*": ["../../packages/model-core/*"],
       "@repo/plugin-sdk": ["../../packages/plugin-sdk"],
       "@repo/plugin-sdk/*": ["../../packages/plugin-sdk/*"],
+      "@repo/i18n": ["../../packages/i18n"],
+      "@repo/i18n/*": ["../../packages/i18n/*"],
       "@repo/ui": ["../../packages/ui"],
       "@repo/ui/*": ["../../packages/ui/*"]
     }
@@ -39,6 +41,7 @@
   "exclude": ["**/dist/**/*", "**/node_modules/**/*"],
   "references": [
     { "path": "../../packages/plugin-sdk" },
+    { "path": "../../packages/i18n" },
     { "path": "../../packages/image-core" },
     { "path": "../../packages/model-core" },
     { "path": "../../packages/ui" }

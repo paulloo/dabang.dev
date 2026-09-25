@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
+import { setLocale } from "@repo/i18n";
 import { act, useReducer } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { EMPTY_THUMBNAILS } from "../hooks/use-page-thumbnails";
 import { createEditState, editReducer } from "../lib/page-edits";
 import { OrganizeMode } from "./OrganizeMode";
@@ -12,6 +13,8 @@ import { OrganizeMode } from "./OrganizeMode";
 
 let container: HTMLDivElement | null = null;
 let root: Root | null = null;
+
+beforeEach(() => setLocale("en"));
 
 afterEach(() => {
   if (root) act(() => root?.unmount());
@@ -69,39 +72,39 @@ function press(
 describe("OrganizeMode", () => {
   it("rotates a page and announces it", () => {
     const host = mount();
-    act(() => button(host, "将第 2 页右转 90 度").click());
+    act(() => button(host, "Rotate page 2 right 90°").click());
     expect(
       cards(host)[1]
         .querySelector(".page-thumb")
         ?.getAttribute("data-rotation"),
     ).toBe("90");
     expect(host.querySelector("[aria-live]")?.textContent).toBe(
-      "第 2 页已右转，现为 90 度",
+      "Page 2 rotated right, now at 90°",
     );
   });
 
   it("deletes, then undoes with the toolbar", () => {
     const host = mount();
-    act(() => button(host, "删除第 1 页").click());
+    act(() => button(host, "Delete page 1").click());
     expect(cards(host)).toHaveLength(2);
     expect(host.textContent).toContain(
-      "共 2 页（原 3 页）· 已旋转 0 页 · 已删除 1 页",
+      "2 pages (originally 3) · 0 rotated · 1 deleted",
     );
-    act(() => button(host, "撤销").click());
+    act(() => button(host, "Undo").click());
     expect(cards(host)).toHaveLength(3);
   });
 
   it("inserts a blank page after a card", () => {
     const host = mount();
-    act(() => button(host, "在第 1 页后插入空白页").click());
+    act(() => button(host, "Insert a blank page after page 1").click());
     expect(cards(host)).toHaveLength(4);
-    expect(cards(host)[1].textContent).toContain("空白页");
+    expect(cards(host)[1].textContent).toContain("Blank page");
   });
 
   it("moves a page forward and disables impossible moves", () => {
     const host = mount();
-    expect(button(host, "将第 1 页前移").disabled).toBe(true);
-    act(() => button(host, "将第 3 页前移").click());
+    expect(button(host, "Move page 1 earlier").disabled).toBe(true);
+    act(() => button(host, "Move page 3 earlier").click());
     expect(
       Array.from(cards(host)).map((card) => card.getAttribute("data-source")),
     ).toEqual(["1", "3", "2"]);
@@ -109,7 +112,7 @@ describe("OrganizeMode", () => {
 
   it("supports Ctrl+Z and Ctrl+Shift+Z outside text fields only", () => {
     const host = mount();
-    act(() => button(host, "删除第 1 页").click());
+    act(() => button(host, "Delete page 1").click());
     const outside = host.querySelector<HTMLInputElement>(
       'input[aria-label="outside"]',
     );
@@ -124,7 +127,20 @@ describe("OrganizeMode", () => {
 
   it("disables undo and redo when there is no history", () => {
     const host = mount();
-    expect(button(host, "撤销").disabled).toBe(true);
-    expect(button(host, "重做").disabled).toBe(true);
+    expect(button(host, "Undo").disabled).toBe(true);
+    expect(button(host, "Redo").disabled).toBe(true);
+  });
+
+  it("renders Chinese labels and announcements in zh", () => {
+    const host = mount();
+    act(() => setLocale("zh"));
+    act(() => button(host, "将第 2 页右转 90 度").click());
+    expect(host.querySelector("[aria-live]")?.textContent).toBe(
+      "第 2 页已右转，现为 90 度",
+    );
+    expect(host.textContent).toContain(
+      "共 3 页（原 3 页）· 已旋转 1 页 · 已删除 0 页",
+    );
+    expect(button(host, "撤销").disabled).toBe(false);
   });
 });

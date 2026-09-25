@@ -1,3 +1,4 @@
+import { pdfError } from "./errors";
 import { PDFDocument } from "pdf-lib";
 import { formatPageRange } from "./page-range";
 import { loadPdf } from "./pdf-load";
@@ -6,7 +7,7 @@ import type { SplitGrouping, SplitOutput } from "../protocol";
 function assertPages(groups: readonly number[][], pageCount: number): void {
   for (const page of groups.flat()) {
     if (!Number.isInteger(page) || page < 1 || page > pageCount) {
-      throw new Error(`第 ${page} 页超出范围（共 ${pageCount} 页）`);
+      throw pdfError({ code: "pageOutOfRange", page, pageCount });
     }
   }
 }
@@ -32,12 +33,17 @@ export async function splitPdf(
   const source = await loadPdf(bytes);
   assertPages(groups, source.getPageCount());
   if (groups.length === 0 || groups.some((group) => group.length === 0)) {
-    throw new Error("请至少选择一页");
+    throw pdfError({ code: "selectOnePage" });
   }
 
   if (grouping === "single") {
     const pages = [...new Set(groups.flat())].sort((a, b) => a - b);
-    return [{ label: "页面", bytes: await copySelection(source, pages) }];
+    return [
+      {
+        label: formatPageRange(pages),
+        bytes: await copySelection(source, pages),
+      },
+    ];
   }
   return Promise.all(
     groups.map(async (group) => ({

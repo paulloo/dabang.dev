@@ -9,6 +9,8 @@ import {
   WebMOutputFormat,
   type OutputFormat,
 } from "mediabunny";
+import { formatList, getMessages } from "@repo/i18n";
+import { videoCoreMessages } from "../messages";
 import { buildOutputName } from "../queue/format";
 import type { ConversionOutput, ConvertCallbacks } from "../queue/types";
 import type { Container, ConversionPlan } from "./plan";
@@ -32,17 +34,29 @@ function outputFormatFor(container: Container): OutputFormat {
 }
 
 function describeDiscarded(conversion: Conversion): string {
-  return conversion.discardedTracks
-    .map((entry) => `${entry.track.type}（${entry.reason}）`)
-    .join("、");
+  const m = getMessages(videoCoreMessages).convert;
+  return formatList(
+    conversion.discardedTracks.map((entry) =>
+      m.discardedTrack(entry.track.type, entry.reason),
+    ),
+  );
 }
 
 function buildOutputLog(plan: ConversionPlan): string {
-  return (
-    `输出：${plan.container.toUpperCase()}（${plan.video.codec} + ${plan.audio.codec}）` +
-    (plan.video.width && plan.video.height
-      ? ` · ${plan.video.width}×${plan.video.height}（${plan.video.fit}）`
-      : " · 保持源尺寸")
+  const m = getMessages(videoCoreMessages).convert;
+  const size =
+    plan.video.width && plan.video.height
+      ? m.outputSize(
+          plan.video.width,
+          plan.video.height,
+          plan.video.fit ?? "fill",
+        )
+      : m.keepSourceSize;
+  return m.outputLog(
+    plan.container.toUpperCase(),
+    plan.video.codec,
+    plan.audio.codec,
+    size,
   );
 }
 
@@ -51,13 +65,12 @@ function validateConversion(
   discardedTracksDesc: string,
   onLog?: (line: string) => void,
 ): void {
+  const m = getMessages(videoCoreMessages).convert;
   if (conversion.discardedTracks.length > 0) {
-    onLog?.(`已丢弃轨道：${discardedTracksDesc}`);
+    onLog?.(m.discardedTracks(discardedTracksDesc));
   }
   if (!conversion.isValid) {
-    throw new Error(
-      `无法转换这个文件。原因：${discardedTracksDesc || "输出不包含任何可用轨道"}。`,
-    );
+    throw new Error(m.invalid(discardedTracksDesc || m.noUsableTracks));
   }
 }
 
@@ -100,12 +113,15 @@ export async function convertVideo(
 
   const buffer = output.target.buffer;
   if (!buffer) {
-    throw new Error("转换完成但没有产出数据，请重试。");
+    throw new Error(getMessages(videoCoreMessages).convert.emptyOutput);
   }
 
   return {
     bytes: new Uint8Array(buffer),
-    filename: buildOutputName(file.name, EXTENSION_BY_CONTAINER[plan.container]),
+    filename: buildOutputName(
+      file.name,
+      EXTENSION_BY_CONTAINER[plan.container],
+    ),
     mimeType: MIME_BY_CONTAINER[plan.container],
   };
 }

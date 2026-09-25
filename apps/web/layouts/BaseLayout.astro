@@ -1,31 +1,52 @@
 ---
 import "@/styles/globals.css";
+import {
+  DEFAULT_LOCALE,
+  HTML_LANG,
+  LOCALES,
+  OG_LOCALE,
+  getDictionary,
+  localizePath,
+  type Locale,
+} from "@/lib/i18n";
 
 export interface Props {
   title?: string;
   description?: string;
   image?: string;
   companyName?: string;
+  locale?: Locale;
+  /** Locale-neutral path of this page, used for hreflang and the language switch. */
+  path?: string;
 }
 
 const {
-  title = "dabang.dev — Independent Product Studio",
-  description =
-    "A one-person studio that builds fast, private, browser-native tools and products. Files stay on your device — no servers, no uploads.",
+  locale = DEFAULT_LOCALE,
+  path = "/",
   image = "/og-image.png",
   companyName = "dabang.dev",
 } = Astro.props;
+const t = getDictionary(locale);
+const title = Astro.props.title ?? `dabang.dev — ${t.meta.titleSuffix}`;
+const description = Astro.props.description ?? t.meta.description;
+
+const otherLocale: Locale = locale === "en" ? "zh" : "en";
+const canonical = new URL(localizePath(path, locale), Astro.url);
+const alternates = LOCALES.map((alt) => ({
+  hreflang: HTML_LANG[alt],
+  href: new URL(localizePath(path, alt), Astro.url).href,
+}));
 
 const nav = [
-  { label: "Work", href: "#work" },
-  { label: "Approach", href: "#approach" },
-  { label: "About", href: "#about" },
-  { label: "Contact", href: "#contact" },
+  { label: t.nav.work, href: "#work" },
+  { label: t.nav.approach, href: "#approach" },
+  { label: t.nav.about, href: "#about" },
+  { label: t.nav.contact, href: "#contact" },
 ];
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang={HTML_LANG[locale]}>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -39,10 +60,14 @@ const nav = [
     />
 
     <title>{title}</title>
+    <link rel="canonical" href={canonical.href} />
+    {alternates.map((alt) => <link rel="alternate" hreflang={alt.hreflang} href={alt.href} />)}
+    <link rel="alternate" hreflang="x-default" href={new URL(path, Astro.url).href} />
     <meta name="title" content={title} />
     <meta name="description" content={description} />
 
     <meta property="og:type" content="website" />
+    <meta property="og:locale" content={OG_LOCALE[locale]} />
     <meta property="og:url" content={Astro.url} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
@@ -55,33 +80,49 @@ const nav = [
     <meta property="twitter:image" content={new URL(image, Astro.url)} />
   </head>
   <body>
-    <a class="skip-link" href="#main">Skip to content</a>
+    <a class="skip-link" href="#main">{t.nav.skip}</a>
 
     <header class="site-header">
       <div class="shell header-inner">
-        <a class="wordmark" href="/" aria-label={`${companyName} home`}>
+        <a class="wordmark" href={localizePath("/", locale)} aria-label={t.nav.home(companyName)}>
           <span class="wordmark-name">dabang</span><span class="wordmark-tld"
             >.dev</span
           >
         </a>
 
-        <nav class="nav-desktop" aria-label="Primary">
+        <nav class="nav-desktop" aria-label={t.nav.primary}>
           {nav.map((item) => <a href={item.href}>{item.label}</a>)}
-          <a class="nav-cta" href="mailto:hello@dabang.dev">Start a project</a>
+          <a
+            class="nav-lang"
+            href={localizePath(path, otherLocale)}
+            hreflang={HTML_LANG[otherLocale]}
+            lang={HTML_LANG[otherLocale]}
+            aria-label={t.nav.switchTo}
+            title={t.nav.switchTo}>{t.nav.switchLabel}</a
+          >
+          <a class="nav-cta" href="mailto:hello@dabang.dev">{t.nav.cta}</a>
         </nav>
 
-        <details class="nav-mobile">
-          <summary aria-label="Menu">
-            <span class="bars" aria-hidden="true"></span>
-            <span class="menu-word">Menu</span>
-          </summary>
-          <nav aria-label="Primary mobile">
-            {nav.map((item) => <a href={item.href}>{item.label}</a>)}
-            <a class="nav-cta" href="mailto:hello@dabang.dev"
-              >Start a project</a
-            >
-          </nav>
-        </details>
+        <div class="nav-mobile-group">
+          <a
+            class="nav-lang nav-lang-mobile"
+            href={localizePath(path, otherLocale)}
+            hreflang={HTML_LANG[otherLocale]}
+            lang={HTML_LANG[otherLocale]}
+            aria-label={t.nav.switchTo}
+            title={t.nav.switchTo}>{t.nav.switchLabel}</a
+          >
+          <details class="nav-mobile">
+            <summary aria-label={t.nav.menu}>
+              <span class="bars" aria-hidden="true"></span>
+              <span class="menu-word">{t.nav.menu}</span>
+            </summary>
+            <nav aria-label={t.nav.primaryMobile}>
+              {nav.map((item) => <a href={item.href}>{item.label}</a>)}
+              <a class="nav-cta" href="mailto:hello@dabang.dev">{t.nav.cta}</a>
+            </nav>
+          </details>
+        </div>
       </div>
     </header>
 
@@ -92,7 +133,7 @@ const nav = [
     <footer class="site-footer">
       <div class="shell footer-inner">
         <div class="footer-brand">
-          <a class="wordmark" href="/">
+          <a class="wordmark" href={localizePath("/", locale)}>
             <span class="wordmark-name">dabang</span><span class="wordmark-tld"
               >.dev</span
             >
@@ -100,21 +141,21 @@ const nav = [
           <p>{description}</p>
         </div>
         <div class="footer-links">
-          <p class="footer-label">Site</p>
-          <a href="#work">Work</a>
-          <a href="#approach">Approach</a>
-          <a href="#about">About</a>
+          <p class="footer-label">{t.footer.site}</p>
+          <a href="#work">{t.nav.work}</a>
+          <a href="#approach">{t.nav.approach}</a>
+          <a href="#about">{t.nav.about}</a>
         </div>
         <div class="footer-links">
-          <p class="footer-label">Contact</p>
+          <p class="footer-label">{t.footer.contact}</p>
           <a href="mailto:hello@dabang.dev">hello@dabang.dev</a>
-          <a href="#subscribe">Build notes</a>
-          <span class="footer-note">Wujiang, Suzhou · remote-friendly</span>
+          <a href="#subscribe">{t.footer.buildNotes}</a>
+          <span class="footer-note">{t.footer.location}</span>
         </div>
       </div>
       <div class="shell footer-base">
         <span>© {new Date().getFullYear()} {companyName}</span>
-        <span class="mono">built local-first · Astro · Cloudflare</span>
+        <span class="mono">{t.footer.builtWith}</span>
       </div>
     </footer>
 
@@ -209,8 +250,27 @@ const nav = [
         background: var(--forest-deep);
       }
 
-      .nav-mobile {
+      .nav-lang {
+        padding: 0.35rem 0.7rem;
+        border: 1px solid var(--line-strong);
+        border-radius: 999px;
+        font-size: 0.8rem !important;
+        font-weight: 600 !important;
+      }
+      .nav-lang:hover {
+        border-color: var(--forest);
+        color: var(--forest) !important;
+      }
+      .nav-mobile-group {
         display: none;
+        align-items: center;
+        gap: 0.5rem;
+      }
+      .nav-lang-mobile {
+        color: var(--ink-soft);
+        text-decoration: none;
+      }
+      .nav-mobile {
         position: relative;
       }
       .nav-mobile summary {
@@ -339,8 +399,8 @@ const nav = [
         .nav-desktop {
           display: none;
         }
-        .nav-mobile {
-          display: block;
+        .nav-mobile-group {
+          display: flex;
         }
         .footer-inner {
           grid-template-columns: 1fr;

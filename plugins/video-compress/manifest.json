@@ -15,5 +15,11 @@
     "video/mpeg"
   ],
   "outputs": ["video/webm"],
-  "capabilities": ["batch", "offline"]
+  "capabilities": ["batch", "offline"],
+  "translations": {
+    "zh": {
+      "name": "视频压缩",
+      "description": "在浏览器本地将 MP4/MOV/AVI/MKV/WebM 视频压缩并转换为适合网页播放的 WebM（VP9/VP8 + Opus），使用硬件加速的 WebCodecs——无需上传，不依赖后端。"
+    }
+  }
 }

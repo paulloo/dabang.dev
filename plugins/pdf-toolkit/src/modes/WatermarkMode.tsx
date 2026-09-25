@@ -1,3 +1,4 @@
+import { useMessages } from "@repo/i18n";
 import { WatermarkControls } from "@repo/watermark-core/controls";
 import {
   drawWatermark,
@@ -9,7 +10,10 @@ import type {
   PageThumbnails,
   ThumbnailState,
 } from "../hooks/use-page-thumbnails";
+import { errorMessages, formatPdfError } from "../lib/error-messages";
+import type { PdfError } from "../lib/errors";
 import { validateWatermark } from "../lib/watermark-options";
+import { stampMessages } from "./stamp-messages";
 
 export interface WatermarkModeProps {
   settings: WatermarkSettings;
@@ -17,7 +21,7 @@ export interface WatermarkModeProps {
   logoFile: File | null;
   /** Logo 位图就绪后递增，触发预览重绘 */
   logoVersion: number;
-  logoError: string | null;
+  logoError: PdfError | null;
   onLogoChange: (file: File | null) => void;
   onSavePreset: () => void;
   presetSaved: boolean;
@@ -40,6 +44,8 @@ export function WatermarkMode(props: WatermarkModeProps) {
     thumbnail,
     observe,
   } = props;
+  const m = useMessages(stampMessages).watermark;
+  const errors = useMessages(errorMessages);
   const invalid = logoError ?? validateWatermark(settings, logoFile !== null);
 
   const paint = useCallback(
@@ -56,7 +62,7 @@ export function WatermarkMode(props: WatermarkModeProps) {
   );
 
   return (
-    <section className="pdf-stamp" aria-label="水印参数">
+    <section className="pdf-stamp" aria-label={m.aria}>
       <StampPreview
         page={previewPage}
         thumbnail={thumbnail}
@@ -75,12 +81,10 @@ export function WatermarkMode(props: WatermarkModeProps) {
         />
         {invalid && (
           <p className="pdf-error" role="alert">
-            {invalid}
+            {formatPdfError(invalid, errors)}
           </p>
         )}
-        <p className="pdf-note">
-          水印以透明图像叠加在页面最上层，与图片工具的预设通用。
-        </p>
+        <p className="pdf-note">{m.note}</p>
       </div>
     </section>
   );

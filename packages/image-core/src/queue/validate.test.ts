@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { setLocale } from "@repo/i18n";
+import { beforeEach, describe, expect, it } from "vitest";
 import {
   MAX_IMAGE_BYTES,
   WEB_RASTER,
@@ -14,6 +15,8 @@ function fakeFile(name: string, type: string, size = 1024): File {
 }
 
 describe("createFileValidator", () => {
+  beforeEach(() => setLocale("en"));
+
   const validateWeb = createFileValidator(WEB_RASTER);
   const validateWide = createFileValidator(WIDE_RASTER);
 
@@ -28,10 +31,10 @@ describe("createFileValidator", () => {
 
   it("rejects an unsupported format with the configured message", () => {
     expect(validateWeb(fakeFile("a.gif", "image/gif"))).toBe(
-      "仅支持 JPEG、PNG、WebP",
+      "Only JPEG, PNG and WebP are supported",
     );
     expect(validateWide(fakeFile("a.psd", "image/vnd.adobe.photoshop"))).toBe(
-      "格式不支持",
+      "Unsupported format",
     );
   });
 
@@ -47,19 +50,36 @@ describe("createFileValidator", () => {
   });
 
   it("rejects oversize files only after the format passes", () => {
-    expect(validateWeb(fakeFile("a.png", "image/png", MAX_IMAGE_BYTES + 1))).toBe(
-      "文件超过 100MB 上限",
-    );
-    expect(validateWide(fakeFile("a.png", "image/png", MAX_IMAGE_BYTES + 1))).toBe(
-      "超过 100 MB",
-    );
+    expect(
+      validateWeb(fakeFile("a.png", "image/png", MAX_IMAGE_BYTES + 1)),
+    ).toBe("File is over the 100 MB limit");
+    expect(
+      validateWide(fakeFile("a.png", "image/png", MAX_IMAGE_BYTES + 1)),
+    ).toBe("Over 100 MB");
     // A file that is both wrong-format and oversize reports the format first.
     expect(validateWeb(fakeFile("a.psd", "", MAX_IMAGE_BYTES + 1))).toBe(
-      "仅支持 JPEG、PNG、WebP",
+      "Only JPEG, PNG and WebP are supported",
     );
   });
 
+  it("follows the locale at call time, not when the validator was built", () => {
+    setLocale("zh");
+    expect(validateWeb(fakeFile("a.gif", "image/gif"))).toBe(
+      "仅支持 JPEG、PNG、WebP",
+    );
+    expect(
+      validateWide(fakeFile("a.png", "image/png", MAX_IMAGE_BYTES + 1)),
+    ).toBe("超过 100 MB");
+  });
+
+  it("still accepts plain string messages", () => {
+    const validate = createFileValidator({ ...WEB_RASTER, typeError: "nope" });
+    expect(validate(fakeFile("a.gif", "image/gif"))).toBe("nope");
+  });
+
   it("accepts a file sitting exactly on the cap", () => {
-    expect(validateWeb(fakeFile("a.png", "image/png", MAX_IMAGE_BYTES))).toBeNull();
+    expect(
+      validateWeb(fakeFile("a.png", "image/png", MAX_IMAGE_BYTES)),
+    ).toBeNull();
   });
 });

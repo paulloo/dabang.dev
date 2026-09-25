@@ -1,3 +1,5 @@
+import { useMessages } from "@repo/i18n";
+import { videoCoreMessages } from "../messages";
 import { formatBytes } from "../queue/format";
 import type { BatchSummary } from "../queue/types";
 
@@ -10,6 +12,7 @@ export function BatchSummaryPanel({
   summary,
   itemCount,
 }: BatchSummaryPanelProps) {
+  const m = useMessages(videoCoreMessages).summary;
   if (summary.doneCount === 0 && summary.errorCount === 0) return null;
   const shrank = summary.savings !== null && summary.savings >= 0;
 
@@ -17,21 +20,21 @@ export function BatchSummaryPanel({
     <div className="batch-summary" aria-live="polite">
       <div className="summary-metrics">
         <div>
-          <span>成功</span>
+          <span>{m.succeeded}</span>
           <strong>
             {summary.doneCount}/{itemCount}
           </strong>
         </div>
         <div>
-          <span>处理前</span>
+          <span>{m.before}</span>
           <strong>{formatBytes(summary.totalBefore)}</strong>
         </div>
         <div>
-          <span>处理后</span>
+          <span>{m.after}</span>
           <strong>{formatBytes(summary.totalAfter)}</strong>
         </div>
         <div className={shrank ? "positive" : ""}>
-          <span>{shrank ? "节省" : "增加"}</span>
+          <span>{shrank ? m.saved : m.grew}</span>
           <strong>
             {summary.savings === null
               ? "—"
@@ -40,9 +43,7 @@ export function BatchSummaryPanel({
         </div>
       </div>
       {summary.errorCount > 0 && (
-        <p className="summary-note">
-          {summary.errorCount} 个处理失败，可单独重试。
-        </p>
+        <p className="summary-note">{m.failedNote(summary.errorCount)}</p>
       )}
     </div>
   );

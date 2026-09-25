@@ -1,10 +1,13 @@
+import { useMessages } from "@repo/i18n";
 import { useRef } from "react";
+import { shellMessages } from "../messages";
 
 export interface ImportZoneProps {
   onFiles: (files: FileList | null) => void;
 }
 
 export function ImportZone({ onFiles }: ImportZoneProps) {
+  const m = useMessages(shellMessages).importZone;
   const inputRef = useRef<HTMLInputElement>(null);
   return (
     <>
@@ -18,8 +21,8 @@ export function ImportZone({ onFiles }: ImportZoneProps) {
           onFiles(event.dataTransfer.files);
         }}
       >
-        <b>拖入或选择 PDF</b>
-        <span>支持多选，单份最大 100MB</span>
+        <b>{m.title}</b>
+        <span>{m.hint}</span>
       </button>
       <input
         ref={inputRef}

@@ -2,6 +2,7 @@
 //
 // Explicit per-file override: the repo-root vitest.workspace.ts doesn't reliably
 // propagate each project's own environment setting, so pin it here too.
+import { setLocale } from "@repo/i18n";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -20,6 +21,7 @@ let container: HTMLDivElement | null = null;
 let root: Root | null = null;
 
 beforeEach(() => {
+  setLocale("en");
   created = [];
   revoked = [];
   let counter = 0;
@@ -229,5 +231,22 @@ describe("CropCanvas: editing gestures", () => {
     const after = videoCenterAnchor(committed, baseProps.frame, source);
     expect(after.x).toBeCloseTo(before.x, 10);
     expect(after.y).toBeCloseTo(before.y, 10);
+  });
+});
+
+describe("CropCanvas: localized empty state", () => {
+  it("prompts in English by default", () => {
+    mount(null);
+    expect(container?.querySelector(".crop-empty")?.textContent).toBe(
+      "Choose a video to start framing",
+    );
+  });
+
+  it("switches the prompt to Chinese when the locale changes", () => {
+    mount(null);
+    act(() => setLocale("zh"));
+    expect(container?.querySelector(".crop-empty")?.textContent).toBe(
+      "选择一个视频开始取景",
+    );
   });
 });

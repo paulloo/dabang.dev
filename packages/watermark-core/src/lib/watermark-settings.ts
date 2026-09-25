@@ -57,10 +57,14 @@ export type WatermarkSettings = {
   rotation: number;
 };
 
+// 本模块要能进 Worker，不能依赖界面语言，所以默认文字固定为英文；界面上需要
+// 本地化的默认值请用 `@repo/watermark-core/controls` 的 `getDefaultSettings()`。
+export const DEFAULT_WATERMARK_TEXT = "For verification only";
+
 export const DEFAULT_SETTINGS: WatermarkSettings = {
   source: {
     kind: "text",
-    text: "仅供验证使用",
+    text: DEFAULT_WATERMARK_TEXT,
     sizePct: 5,
     color: "#ffffff",
     weight: 600,

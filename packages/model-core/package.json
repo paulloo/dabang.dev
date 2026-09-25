@@ -16,5 +16,8 @@
     "happy-dom": "^20.0.11",
     "typescript": "~6.0.2",
     "vitest": "~4.0.16"
+  },
+  "dependencies": {
+    "@repo/i18n": "workspace:*"
   }
 }

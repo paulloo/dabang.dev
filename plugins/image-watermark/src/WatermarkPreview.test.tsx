@@ -4,6 +4,7 @@
 // environment 传下来，这里再钉一次。
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { setLocale } from "@repo/i18n";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   WatermarkPreview,
@@ -24,6 +25,7 @@ let putImageDataCalls: unknown[][] = [];
 let clearRectCalls: unknown[][] = [];
 
 beforeEach(() => {
+  setLocale("en");
   // happy-dom 没有实现指针捕获；组件在 pointerdown 里会调它。
   Element.prototype.setPointerCapture = vi.fn();
   Element.prototype.releasePointerCapture = vi.fn();
@@ -163,7 +165,18 @@ describe("WatermarkPreview", () => {
     act(() => {
       root?.render(<WatermarkPreview {...baseProps} source={null} />);
     });
-    expect(container.textContent).toContain("选择");
+    expect(container.textContent).toContain("Pick an image");
+  });
+
+  it("zh 语言下空态显示中文", () => {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    act(() => {
+      root?.render(<WatermarkPreview {...baseProps} source={null} />);
+    });
+    act(() => setLocale("zh"));
+    expect(container.textContent).toContain("选择一张图片开始预览水印效果");
   });
 
   it("statusMessage 非空时把它显示出来", () => {

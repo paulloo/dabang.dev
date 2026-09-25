@@ -25,39 +25,44 @@ describe("validatePageNumberOptions", () => {
   const valid = DEFAULT_PAGE_NUMBER_OPTIONS;
 
   it("requires {n} in the template", () => {
-    expect(validatePageNumberOptions({ ...valid, template: "第 页" })).toBe(
-      "模板必须包含 {n}",
-    );
+    expect(validatePageNumberOptions({ ...valid, template: "第 页" })).toEqual({
+      code: "templateMissingN",
+    });
   });
 
   it("limits the template to 40 characters", () => {
     expect(
       validatePageNumberOptions({ ...valid, template: `{n}${"x".repeat(38)}` }),
-    ).toBe("模板不能超过 40 个字符");
+    ).toEqual({ code: "templateTooLong", max: 40 });
     expect(
       validatePageNumberOptions({ ...valid, template: `{n}${"x".repeat(37)}` }),
     ).toBeNull();
   });
 
   it("rejects out-of-range numbers", () => {
-    expect(validatePageNumberOptions({ ...valid, startAt: -1 })).toBe(
-      "起始编号必须是 0–9999 的整数",
+    const startAt = { code: "startAtRange", min: 0, max: 9999 };
+    expect(validatePageNumberOptions({ ...valid, startAt: -1 })).toEqual(
+      startAt,
     );
-    expect(validatePageNumberOptions({ ...valid, startAt: 1.5 })).toBe(
-      "起始编号必须是 0–9999 的整数",
+    expect(validatePageNumberOptions({ ...valid, startAt: 1.5 })).toEqual(
+      startAt,
     );
-    expect(validatePageNumberOptions({ ...valid, fontSize: 5 })).toBe(
-      "字号必须在 6–48 pt 之间",
-    );
-    expect(validatePageNumberOptions({ ...valid, margin: 145 })).toBe(
-      "边距必须在 0–144 pt 之间",
-    );
+    expect(validatePageNumberOptions({ ...valid, fontSize: 5 })).toEqual({
+      code: "fontSizeRange",
+      min: 6,
+      max: 48,
+    });
+    expect(validatePageNumberOptions({ ...valid, margin: 145 })).toEqual({
+      code: "marginRange",
+      min: 0,
+      max: 144,
+    });
   });
 
   it("rejects colors that are not #rrggbb", () => {
-    expect(validatePageNumberOptions({ ...valid, color: "red" })).toBe(
-      "颜色必须是 #rrggbb 格式",
-    );
+    expect(validatePageNumberOptions({ ...valid, color: "red" })).toEqual({
+      code: "colorFormat",
+    });
   });
 });
 

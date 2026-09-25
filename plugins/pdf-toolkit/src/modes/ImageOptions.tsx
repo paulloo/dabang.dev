@@ -1,9 +1,12 @@
+import { useMessages } from "@repo/i18n";
+import { errorMessages, formatPdfError } from "../lib/error-messages";
 import {
   DPI_PRESETS,
   IMAGE_FORMATS,
   type DpiParse,
   type ImageFormat,
 } from "../lib/render-options";
+import { selectionMessages } from "./selection-messages";
 
 export interface ImageOptionsProps {
   format: ImageFormat;
@@ -29,11 +32,13 @@ export function ImageOptions(props: ImageOptionsProps) {
     transparent,
     onTransparent,
   } = props;
+  const m = useMessages(selectionMessages).image;
+  const errors = useMessages(errorMessages);
   const formatSpec = IMAGE_FORMATS[format];
   return (
     <section className="pdf-image-options">
       <fieldset>
-        <legend>输出格式</legend>
+        <legend>{m.format}</legend>
         {(Object.keys(IMAGE_FORMATS) as ImageFormat[]).map((value) => (
           <label key={value}>
             <input
@@ -48,7 +53,7 @@ export function ImageOptions(props: ImageOptionsProps) {
       </fieldset>
 
       <fieldset>
-        <legend>分辨率</legend>
+        <legend>{m.resolution}</legend>
         <div className="pdf-dpi-presets">
           {DPI_PRESETS.map((preset) => (
             <button
@@ -62,7 +67,7 @@ export function ImageOptions(props: ImageOptionsProps) {
           ))}
         </div>
         <label>
-          自定义 DPI
+          {m.customDpi}
           <input
             value={dpiInput}
             inputMode="numeric"
@@ -71,14 +76,14 @@ export function ImageOptions(props: ImageOptionsProps) {
         </label>
         {!dpiParse.ok && (
           <p className="pdf-error" role="alert">
-            {dpiParse.error}
+            {formatPdfError(dpiParse.error, errors)}
           </p>
         )}
       </fieldset>
 
       {formatSpec.supportsQuality && (
         <label className="pdf-quality">
-          画质 {Math.round(quality * 100)}%
+          {m.quality(Math.round(quality * 100))}
           <input
             type="range"
             min={0.1}
@@ -97,10 +102,10 @@ export function ImageOptions(props: ImageOptionsProps) {
             checked={transparent}
             onChange={(event) => onTransparent(event.target.checked)}
           />{" "}
-          保留透明背景
+          {m.transparent}
         </label>
       ) : (
-        <p className="pdf-note">JPEG 不支持透明通道，一律输出白底。</p>
+        <p className="pdf-note">{m.jpegNote}</p>
       )}
     </section>
   );

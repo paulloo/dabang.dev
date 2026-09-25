@@ -8,12 +8,32 @@
 
 export type RequestType = "load" | "preview" | "export" | "release";
 
-const REQUEST_TYPES: readonly RequestType[] = ["load", "preview", "export", "release"];
+const REQUEST_TYPES: readonly RequestType[] = [
+  "load",
+  "preview",
+  "export",
+  "release",
+];
 
-/** 把任意错误值转成用户可读的中文提示。 */
+/**
+ * Worker 读不到界面语言，这里只放英文原文；主线程用 `localizeError`
+ * （见 `messages.ts`）按原文换成当前语言。
+ */
+export const WORKER_ERRORS = {
+  processFailed: "Couldn't process this image. Try a different one.",
+  noImage: "Choose an image first.",
+} as const;
+
+export type WorkerErrorKey = keyof typeof WORKER_ERRORS;
+
+/** 把任意错误值转成可显示的提示（英文原文，主线程再翻译）。 */
 export function errorMessage(error: unknown): string {
   if (error instanceof Error) return error.message;
-  return typeof error === "string" ? error : "图片处理失败，请换一张图片重试。";
+  return typeof error === "string" ? error : WORKER_ERRORS.processFailed;
+}
+
+export function unsupportedRequestMessage(type: string): string {
+  return `Unsupported request type: ${type}`;
 }
 
 /**
@@ -22,8 +42,10 @@ export function errorMessage(error: unknown): string {
  * `usePluginWorker` 只在收到回复时 resolve 调用方的 promise；一个静默落空的
  * 未知类型会让那个 promise 永远挂着，所以这里必须抛错而不是返回布尔值。
  */
-export function assertKnownRequestType(type: string): asserts type is RequestType {
+export function assertKnownRequestType(
+  type: string,
+): asserts type is RequestType {
   if (!REQUEST_TYPES.includes(type as RequestType)) {
-    throw new Error(`不支持的请求类型：${type}`);
+    throw new Error(unsupportedRequestMessage(type));
   }
 }

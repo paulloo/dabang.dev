@@ -1,5 +1,7 @@
 /** @file 页码参数：类型、默认值、校验与编号规则（spec 015 FR-011 ~ FR-013）。 */
 
+import type { PdfError } from "./errors";
+
 export const NUMBER_POSITIONS = ["tl", "tc", "tr", "bl", "bc", "br"] as const;
 export type NumberPosition = (typeof NUMBER_POSITIONS)[number];
 
@@ -41,26 +43,26 @@ function inRange(
   return Number.isFinite(value) && value >= min && value <= max;
 }
 
-/** 返回第一条错误文案；合法时返回 null。 */
+/** 返回第一条错误；合法时返回 null。 */
 export function validatePageNumberOptions(
   options: PageNumberOptions,
-): string | null {
+): PdfError | null {
   const limits = PAGE_NUMBER_LIMITS;
-  if (!options.template.includes("{n}")) return "模板必须包含 {n}";
+  if (!options.template.includes("{n}")) return { code: "templateMissingN" };
   if (options.template.length > limits.templateLength) {
-    return `模板不能超过 ${limits.templateLength} 个字符`;
+    return { code: "templateTooLong", max: limits.templateLength };
   }
   if (
     !Number.isInteger(options.startAt) ||
     !inRange(options.startAt, limits.startAt)
   ) {
-    return "起始编号必须是 0–9999 的整数";
+    return { code: "startAtRange", ...limits.startAt };
   }
   if (!inRange(options.fontSize, limits.fontSize))
-    return "字号必须在 6–48 pt 之间";
+    return { code: "fontSizeRange", ...limits.fontSize };
   if (!inRange(options.margin, limits.margin))
-    return "边距必须在 0–144 pt 之间";
-  if (!HEX_COLOR.test(options.color)) return "颜色必须是 #rrggbb 格式";
+    return { code: "marginRange", ...limits.margin };
+  if (!HEX_COLOR.test(options.color)) return { code: "colorFormat" };
   return null;
 }
 

@@ -69,77 +69,57 @@ const gradient = (x: number, y: number): [number, number, number] => [
 ];
 
 describe("worker resize pipeline", () => {
-  it(
-    "decodes, resizes and encodes to a decodable WebP",
-    async () => {
-      const result = await resize({
-        fileBytes: bmp(200, 100, gradient),
+  it("decodes, resizes and encodes to a decodable WebP", async () => {
+    const result = await resize({
+      fileBytes: bmp(200, 100, gradient),
+      targetWidth: 100,
+      encode: DEFAULT_ENCODE_SETTINGS,
+    });
+
+    expect(result.width).toBe(100);
+    expect(result.height).toBe(50);
+
+    const decoded = await decodeWebp(result.bytes.buffer as ArrayBuffer);
+    expect(decoded.width).toBe(100);
+    expect(decoded.height).toBe(50);
+  }, 60_000);
+
+  it("rounds the scaled height rather than truncating it", async () => {
+    // 90 * 100 / 200 = 45 exactly; 91 * 100 / 200 = 45.5, which must round up.
+    const result = await resize({
+      fileBytes: bmp(200, 91, gradient),
+      targetWidth: 100,
+      encode: DEFAULT_ENCODE_SETTINGS,
+    });
+    expect(result.height).toBe(46);
+  }, 60_000);
+
+  it("surfaces the Wasm core's message for unsupported input", async () => {
+    await expect(
+      resize({
+        fileBytes: new TextEncoder().encode("definitely not an image").buffer,
         targetWidth: 100,
         encode: DEFAULT_ENCODE_SETTINGS,
-      });
+      }),
+    ).rejects.toThrow(/仅支持/);
+  }, 60_000);
 
-      expect(result.width).toBe(100);
-      expect(result.height).toBe(50);
+  it("rejects encode settings before touching the codec", async () => {
+    await expect(
+      resize({
+        fileBytes: bmp(20, 10, gradient),
+        targetWidth: 10,
+        encode: { ...DEFAULT_ENCODE_SETTINGS, method: 99 },
+      }),
+    ).rejects.toThrow("error:settings:method");
+  }, 60_000);
 
-      const decoded = await decodeWebp(result.bytes.buffer as ArrayBuffer);
-      expect(decoded.width).toBe(100);
-      expect(decoded.height).toBe(50);
-    },
-    60_000,
-  );
-
-  it(
-    "rounds the scaled height rather than truncating it",
-    async () => {
-      // 90 * 100 / 200 = 45 exactly; 91 * 100 / 200 = 45.5, which must round up.
-      const result = await resize({
-        fileBytes: bmp(200, 91, gradient),
-        targetWidth: 100,
-        encode: DEFAULT_ENCODE_SETTINGS,
-      });
-      expect(result.height).toBe(46);
-    },
-    60_000,
-  );
-
-  it(
-    "surfaces the Wasm core's message for unsupported input",
-    async () => {
-      await expect(
-        resize({
-          fileBytes: new TextEncoder().encode("definitely not an image").buffer,
-          targetWidth: 100,
-          encode: DEFAULT_ENCODE_SETTINGS,
-        }),
-      ).rejects.toThrow(/仅支持/);
-    },
-    60_000,
-  );
-
-  it(
-    "rejects encode settings before touching the codec",
-    async () => {
-      await expect(
-        resize({
-          fileBytes: bmp(20, 10, gradient),
-          targetWidth: 10,
-          encode: { ...DEFAULT_ENCODE_SETTINGS, method: 99 },
-        }),
-      ).rejects.toThrow(/压缩强度/);
-    },
-    60_000,
-  );
-
-  it(
-    "reports the target width even when the source is smaller",
-    async () => {
-      const result = await resize({
-        fileBytes: bmp(40, 20, gradient),
-        targetWidth: 80,
-        encode: DEFAULT_ENCODE_SETTINGS,
-      });
-      expect([result.width, result.height]).toEqual([80, 40]);
-    },
-    60_000,
-  );
+  it("reports the target width even when the source is smaller", async () => {
+    const result = await resize({
+      fileBytes: bmp(40, 20, gradient),
+      targetWidth: 80,
+      encode: DEFAULT_ENCODE_SETTINGS,
+    });
+    expect([result.width, result.height]).toEqual([80, 40]);
+  }, 60_000);
 });

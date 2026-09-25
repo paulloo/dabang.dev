@@ -1,3 +1,5 @@
+import { BG_ERRORS } from "../errors";
+
 export type Background =
   | { kind: "transparent" }
   | { kind: "color"; hex: string };
@@ -6,7 +8,7 @@ export function normalizeMask(
   output: Float32Array,
   size: number,
 ): Uint8ClampedArray {
-  if (output.length !== size * size) throw new Error("模型遮罩尺寸无效");
+  if (output.length !== size * size) throw new Error(BG_ERRORS.invalidMask);
   let min = Infinity;
   let max = -Infinity;
   for (const value of output) {
@@ -23,7 +25,7 @@ export function normalizeMask(
 
 function color(hex: string): [number, number, number] {
   const match = /^#([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i.exec(hex);
-  if (!match) throw new Error("背景颜色无效");
+  if (!match) throw new Error(BG_ERRORS.invalidColor);
   return [
     Number.parseInt(match[1], 16),
     Number.parseInt(match[2], 16),
@@ -42,7 +44,7 @@ export function composite(
     sourceRgba.length !== width * height * 4 ||
     maskAtSourceSize.length !== width * height
   ) {
-    throw new Error("图片或遮罩尺寸无效");
+    throw new Error(BG_ERRORS.invalidComposite);
   }
   const result = new Uint8ClampedArray(sourceRgba.length);
   const backgroundRgb =

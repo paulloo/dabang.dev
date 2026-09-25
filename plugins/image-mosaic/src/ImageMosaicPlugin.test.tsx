@@ -16,10 +16,21 @@
 // FakeWorker 只是把组件推进到「已加载」状态的必要脚手架。
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { setLocale } from "@repo/i18n";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { ImageMosaicPlugin } from "./ImageMosaicPlugin";
 
-type FakeMessage = { data: { requestId: string; status: "done"; result: unknown } };
+type FakeMessage = {
+  data: { requestId: string; status: "done"; result: unknown };
+};
 
 /**
  * 一个真正能收发消息的最小桩：`load`/`preview`/`export` 一律回声一张 4x4 的
@@ -58,14 +69,30 @@ function buildFakeResponse(request: {
     return {
       requestId,
       status: "done",
-      result: { bytes, width: 4, height: 4, sourceWidth: 4, sourceHeight: 4, ratio: 1, clamped: false },
+      result: {
+        bytes,
+        width: 4,
+        height: 4,
+        sourceWidth: 4,
+        sourceHeight: 4,
+        ratio: 1,
+        clamped: false,
+      },
     };
   }
   if (type === "preview") {
-    return { requestId, status: "done", result: { bytes, width: 4, height: 4 } };
+    return {
+      requestId,
+      status: "done",
+      result: { bytes, width: 4, height: 4 },
+    };
   }
   if (type === "export") {
-    return { requestId, status: "done", result: { bytes, width: 4, height: 4, clamped: false } };
+    return {
+      requestId,
+      status: "done",
+      result: { bytes, width: 4, height: 4, clamped: false },
+    };
   }
   return { requestId, status: "done", result: null }; // release
 }
@@ -91,10 +118,16 @@ beforeAll(() => {
   (globalThis as { ImageData?: unknown }).ImageData = FakeImageData;
 });
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+(
+  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+).IS_REACT_ACT_ENVIRONMENT = true;
 
 let container: HTMLDivElement | null = null;
 let root: Root | null = null;
+
+beforeEach(() => {
+  setLocale("en");
+});
 
 afterEach(() => {
   if (root && container) act(() => root?.unmount());
@@ -119,11 +152,13 @@ describe("ImageMosaicPlugin: 安全提示文案", () => {
     const notes = Array.from(panel.querySelectorAll(".mosaic-note")).map(
       (el) => el.textContent ?? "",
     );
-    const irreversibilityNote = notes.find((text) => text.includes("不可逆"));
+    const irreversibilityNote = notes.find((text) =>
+      text.includes("irreversible"),
+    );
     expect(irreversibilityNote).toBeDefined();
-    expect(irreversibilityNote).toContain("纯色块");
-    expect(irreversibilityNote).toContain("马赛克");
-    expect(irreversibilityNote).toContain("模糊");
+    expect(irreversibilityNote).toContain("solid blocks");
+    expect(irreversibilityNote).toContain("Pixelation");
+    expect(irreversibilityNote).toContain("blur");
   });
 
   it("显示导出会清除 EXIF 的提示，并指向图片隐私清理", () => {
@@ -134,18 +169,22 @@ describe("ImageMosaicPlugin: 安全提示文案", () => {
     const exifNote = notes.find((text) => text.includes("EXIF"));
     expect(exifNote).toBeDefined();
 
-    const link = panel.querySelector<HTMLAnchorElement>('a[href="/image-privacy"]');
+    const link = panel.querySelector<HTMLAnchorElement>(
+      'a[href="/image-privacy"]',
+    );
     expect(link).not.toBeNull();
-    expect(link?.textContent).toContain("图片隐私清理");
+    expect(link?.textContent).toContain("Image Privacy");
   });
 });
 
 describe("ImageMosaicPlugin: 工具切换", () => {
   it("默认矩形工具处于激活态，选择工具不是", () => {
     const panel = mount();
-    const buttons = Array.from(panel.querySelectorAll<HTMLButtonElement>(".mode-switch button"));
-    const rectButton = buttons.find((btn) => btn.textContent === "矩形");
-    const selectButton = buttons.find((btn) => btn.textContent === "选择");
+    const buttons = Array.from(
+      panel.querySelectorAll<HTMLButtonElement>(".mode-switch button"),
+    );
+    const rectButton = buttons.find((btn) => btn.textContent === "Box");
+    const selectButton = buttons.find((btn) => btn.textContent === "Select");
 
     expect(rectButton?.className).toContain("is-active");
     expect(selectButton?.className).not.toContain("is-active");
@@ -153,15 +192,17 @@ describe("ImageMosaicPlugin: 工具切换", () => {
 
   it("点击选择工具后激活态切换过去，矩形按钮不再激活", () => {
     const panel = mount();
-    const buttons = Array.from(panel.querySelectorAll<HTMLButtonElement>(".mode-switch button"));
-    const selectButton = buttons.find((btn) => btn.textContent === "选择");
+    const buttons = Array.from(
+      panel.querySelectorAll<HTMLButtonElement>(".mode-switch button"),
+    );
+    const selectButton = buttons.find((btn) => btn.textContent === "Select");
     if (!selectButton) throw new Error("未找到选择工具按钮");
 
     act(() => selectButton.click());
 
     const rectButton = Array.from(
       panel.querySelectorAll<HTMLButtonElement>(".mode-switch button"),
-    ).find((btn) => btn.textContent === "矩形");
+    ).find((btn) => btn.textContent === "Box");
     expect(selectButton.className).toContain("is-active");
     expect(rectButton?.className).not.toContain("is-active");
   });
@@ -170,16 +211,26 @@ describe("ImageMosaicPlugin: 工具切换", () => {
 describe("ImageMosaicPlugin: 工具切换（笔刷）", () => {
   it("点击笔刷按钮激活笔刷工具，选择/矩形都不再激活", () => {
     const panel = mount();
-    const buttons = Array.from(panel.querySelectorAll<HTMLButtonElement>(".mode-switch button"));
-    const brushButton = buttons.find((btn) => btn.textContent === "笔刷");
+    const buttons = Array.from(
+      panel.querySelectorAll<HTMLButtonElement>(".mode-switch button"),
+    );
+    const brushButton = buttons.find((btn) => btn.textContent === "Brush");
     if (!brushButton) throw new Error("未找到笔刷按钮");
 
     act(() => brushButton.click());
 
-    const after = Array.from(panel.querySelectorAll<HTMLButtonElement>(".mode-switch button"));
-    expect(after.find((btn) => btn.textContent === "笔刷")?.className).toContain("is-active");
-    expect(after.find((btn) => btn.textContent === "矩形")?.className).not.toContain("is-active");
-    expect(after.find((btn) => btn.textContent === "选择")?.className).not.toContain("is-active");
+    const after = Array.from(
+      panel.querySelectorAll<HTMLButtonElement>(".mode-switch button"),
+    );
+    expect(
+      after.find((btn) => btn.textContent === "Brush")?.className,
+    ).toContain("is-active");
+    expect(
+      after.find((btn) => btn.textContent === "Box")?.className,
+    ).not.toContain("is-active");
+    expect(
+      after.find((btn) => btn.textContent === "Select")?.className,
+    ).not.toContain("is-active");
   });
 
   it("只有选中笔刷工具时才显示粗细滑杆，范围 4–120，默认 24", () => {
@@ -188,7 +239,7 @@ describe("ImageMosaicPlugin: 工具切换（笔刷）", () => {
 
     const brushButton = Array.from(
       panel.querySelectorAll<HTMLButtonElement>(".mode-switch button"),
-    ).find((btn) => btn.textContent === "笔刷");
+    ).find((btn) => btn.textContent === "Brush");
     act(() => brushButton?.click());
 
     const range = panel.querySelector<HTMLInputElement>("#mosaic-brush-radius");
@@ -202,11 +253,11 @@ describe("ImageMosaicPlugin: 工具切换（笔刷）", () => {
 describe("ImageMosaicPlugin: 未加载图片时的初始状态", () => {
   it("显示拖入提示，区域列表为空态，导出按钮被禁用", () => {
     const panel = mount();
-    expect(panel.textContent).toContain("拖入一张图片");
-    expect(panel.textContent).toContain("还没有遮盖区域");
+    expect(panel.textContent).toContain("Drop an image here");
+    expect(panel.textContent).toContain("No redacted areas yet");
 
     const exportButton = Array.from(panel.querySelectorAll("button")).find(
-      (btn) => btn.textContent === "导出图片",
+      (btn) => btn.textContent === "Export image",
     );
     expect(exportButton).toBeInstanceOf(HTMLButtonElement);
     expect((exportButton as HTMLButtonElement).disabled).toBe(true);
@@ -225,13 +276,18 @@ describe("ImageMosaicPlugin: 创建区域后的工具与选中状态", () => {
   function selectFile(panel: HTMLElement, file: File): void {
     const input = panel.querySelector<HTMLInputElement>('input[type="file"]');
     if (!input) throw new Error("未找到文件选择输入框");
-    Object.defineProperty(input, "files", { value: [file], configurable: true });
+    Object.defineProperty(input, "files", {
+      value: [file],
+      configurable: true,
+    });
     act(() => void input.dispatchEvent(new Event("change", { bubbles: true })));
   }
 
   async function mountLoaded(): Promise<HTMLElement> {
     const panel = mount();
-    const file = new File([new Uint8Array(10)], "test.png", { type: "image/png" });
+    const file = new File([new Uint8Array(10)], "test.png", {
+      type: "image/png",
+    });
     selectFile(panel, file);
     // 让 FakeWorker 的 queueMicrotask 回复、usePluginWorker 的 promise 解决、
     // addFiles 里的 setLoaded 都跑完——一次 setTimeout(0) 足够排在所有微任务后面。
@@ -244,15 +300,31 @@ describe("ImageMosaicPlugin: 创建区域后的工具与选中状态", () => {
   function stubCanvasBounds(canvas: Element): void {
     Object.defineProperty(canvas, "getBoundingClientRect", {
       value: () => ({
-        x: 0, y: 0, left: 0, top: 0, right: 400, bottom: 400,
-        width: 400, height: 400, toJSON: () => ({}),
+        x: 0,
+        y: 0,
+        left: 0,
+        top: 0,
+        right: 400,
+        bottom: 400,
+        width: 400,
+        height: 400,
+        toJSON: () => ({}),
       }),
       configurable: true,
     });
   }
 
-  function pointer(target: Element, type: string, clientX: number, clientY: number): void {
-    const event = new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1 });
+  function pointer(
+    target: Element,
+    type: string,
+    clientX: number,
+    clientY: number,
+  ): void {
+    const event = new PointerEvent(type, {
+      bubbles: true,
+      cancelable: true,
+      pointerId: 1,
+    });
     Object.defineProperties(event, {
       clientX: { value: clientX },
       clientY: { value: clientY },
@@ -260,16 +332,20 @@ describe("ImageMosaicPlugin: 创建区域后的工具与选中状态", () => {
     act(() => void target.dispatchEvent(event));
   }
 
-  function drag(target: Element, from: [number, number], to: [number, number]): void {
+  function drag(
+    target: Element,
+    from: [number, number],
+    to: [number, number],
+  ): void {
     pointer(target, "pointerdown", from[0], from[1]);
     pointer(target, "pointermove", to[0], to[1]);
     pointer(target, "pointerup", to[0], to[1]);
   }
 
   function activeToolLabel(panel: HTMLElement): string | undefined {
-    return Array.from(panel.querySelectorAll<HTMLButtonElement>(".mode-switch button")).find(
-      (btn) => btn.className.includes("is-active"),
-    )?.textContent;
+    return Array.from(
+      panel.querySelectorAll<HTMLButtonElement>(".mode-switch button"),
+    ).find((btn) => btn.className.includes("is-active"))?.textContent;
   }
 
   it("画完一个矩形后仍停留在矩形工具，新区域被自动选中", async () => {
@@ -282,7 +358,7 @@ describe("ImageMosaicPlugin: 创建区域后的工具与选中状态", () => {
 
     // 主要场景是一张照片里遮住好几张脸：画完一个之后工具必须还是矩形，
     // 不能被悄悄切回选择——否则每画一个都要多点一次工具栏。
-    expect(activeToolLabel(panel)).toBe("矩形");
+    expect(activeToolLabel(panel)).toBe("Box");
 
     const rows = panel.querySelectorAll(".mosaic-region-row");
     expect(rows).toHaveLength(1);
@@ -298,7 +374,7 @@ describe("ImageMosaicPlugin: 创建区域后的工具与选中状态", () => {
     drag(canvas, [50, 50], [100, 100]);
     drag(canvas, [200, 200], [260, 260]);
 
-    expect(activeToolLabel(panel)).toBe("矩形");
+    expect(activeToolLabel(panel)).toBe("Box");
 
     const rows = panel.querySelectorAll(".mosaic-region-row");
     expect(rows).toHaveLength(2);
@@ -307,9 +383,9 @@ describe("ImageMosaicPlugin: 创建区域后的工具与选中状态", () => {
   });
 
   function selectToolButton(panel: HTMLElement): HTMLButtonElement {
-    const button = Array.from(panel.querySelectorAll<HTMLButtonElement>(".mode-switch button")).find(
-      (btn) => btn.textContent === "选择",
-    );
+    const button = Array.from(
+      panel.querySelectorAll<HTMLButtonElement>(".mode-switch button"),
+    ).find((btn) => btn.textContent === "Select");
     if (!button) throw new Error("未找到选择工具按钮");
     return button;
   }
@@ -318,7 +394,8 @@ describe("ImageMosaicPlugin: 创建区域后的工具与选中状态", () => {
     const button = Array.from(panel.querySelectorAll("button")).find(
       (btn) => btn.textContent === label,
     );
-    if (!(button instanceof HTMLButtonElement)) throw new Error(`未找到「${label}」按钮`);
+    if (!(button instanceof HTMLButtonElement))
+      throw new Error(`未找到「${label}」按钮`);
     return button;
   }
 
@@ -373,13 +450,13 @@ describe("ImageMosaicPlugin: 创建区域后的工具与选中状态", () => {
     const afterDragLeft = rectLeftPercent(panel);
     expect(afterDragLeft).not.toBeCloseTo(beforeDragLeft, 5);
 
-    act(() => findButton(panel, "撤销").click());
+    act(() => findButton(panel, "Undo").click());
 
     // 必须回到拖拽开始前的位置，而不是三次 pointermove 里任何一次的中间帧。
     expect(rectLeftPercent(panel)).toBeCloseTo(beforeDragLeft, 5);
 
     // 拖拽只应记为一步：这一次撤销之后，「创建区域」那一步仍然可撤销。
-    expect(findButton(panel, "撤销").disabled).toBe(false);
+    expect(findButton(panel, "Undo").disabled).toBe(false);
   });
 
   it("一次连续拖动强度滑杆产生若干次 onChange 之后，一次撤销回到拖动前的强度——而不是拖动中间的某个值", async () => {
@@ -403,20 +480,22 @@ describe("ImageMosaicPlugin: 创建区域后的工具与选中状态", () => {
     expect(strengthValue(panel)).not.toBe(beforeDragStrength);
 
     // 松手（pointerup）才提交这一步。
-    act(() => void range.dispatchEvent(new Event("pointerup", { bubbles: true })));
+    act(
+      () => void range.dispatchEvent(new Event("pointerup", { bubbles: true })),
+    );
 
-    act(() => findButton(panel, "撤销").click());
+    act(() => findButton(panel, "Undo").click());
 
     // 必须回到拖动开始前的强度，而不是 40 或 70 这类中间值。
     expect(strengthValue(panel)).toBe(beforeDragStrength);
 
     // 拖动只应记为一步：这一次撤销之后，「创建区域」那一步仍然可撤销。
-    expect(findButton(panel, "撤销").disabled).toBe(false);
+    expect(findButton(panel, "Undo").disabled).toBe(false);
   });
 
   it("选中笔刷工具后拖拽画布，生成涂抹区域而不是矩形", async () => {
     const panel = await mountLoaded();
-    act(() => findButton(panel, "笔刷").click());
+    act(() => findButton(panel, "Brush").click());
     const canvas = panel.querySelector(".mosaic-canvas");
     if (!(canvas instanceof HTMLElement)) throw new Error("画布未挂载");
     stubCanvasBounds(canvas);
@@ -427,12 +506,14 @@ describe("ImageMosaicPlugin: 创建区域后的工具与选中状态", () => {
 
     const rows = panel.querySelectorAll(".mosaic-region-row");
     expect(rows).toHaveLength(1);
-    expect(rows[0].querySelector(".mosaic-region-shape")?.textContent).toBe("涂抹区域 1");
+    expect(rows[0].querySelector(".mosaic-region-shape")?.textContent).toBe(
+      "Brushed area 1",
+    );
   });
 
   it("笔刷粗细滑杆的当前值原样传给画出的笔画，不是常量、也不按比例缩放", async () => {
     const panel = await mountLoaded();
-    act(() => findButton(panel, "笔刷").click());
+    act(() => findButton(panel, "Brush").click());
     const range = panel.querySelector<HTMLInputElement>("#mosaic-brush-radius");
     if (!range) throw new Error("未找到笔刷粗细滑杆");
 
@@ -448,12 +529,14 @@ describe("ImageMosaicPlugin: 创建区域后的工具与选中状态", () => {
     pointer(canvas, "pointerup", 100, 80);
 
     const row = panel.querySelector(".mosaic-region-row");
-    expect(row?.querySelector(".mosaic-region-radius")?.textContent).toBe("半径 80px");
+    expect(row?.querySelector(".mosaic-region-radius")?.textContent).toBe(
+      "Radius 80px",
+    );
   });
 
   it("调粗细滑杆不会改动已经画好的笔画，只影响接下来新画的那一条", async () => {
     const panel = await mountLoaded();
-    act(() => findButton(panel, "笔刷").click());
+    act(() => findButton(panel, "Brush").click());
     const canvas = panel.querySelector(".mosaic-canvas");
     if (!(canvas instanceof HTMLElement)) throw new Error("画布未挂载");
     stubCanvasBounds(canvas);
@@ -476,7 +559,30 @@ describe("ImageMosaicPlugin: 创建区域后的工具与选中状态", () => {
     expect(rows).toHaveLength(2);
     // 已经画好的第一条必须还是它诞生那一刻的半径——不能被后来的滑杆调整
     // 追溯性地改掉。
-    expect(rows[0].querySelector(".mosaic-region-radius")?.textContent).toBe("半径 24px");
-    expect(rows[1].querySelector(".mosaic-region-radius")?.textContent).toBe("半径 100px");
+    expect(rows[0].querySelector(".mosaic-region-radius")?.textContent).toBe(
+      "Radius 24px",
+    );
+    expect(rows[1].querySelector(".mosaic-region-radius")?.textContent).toBe(
+      "Radius 100px",
+    );
+  });
+});
+
+describe("ImageMosaicPlugin: 中文界面", () => {
+  it("切换到 zh 后显示中文文案", () => {
+    const panel = mount();
+    act(() => setLocale("zh"));
+
+    expect(panel.textContent).toContain("图片打码");
+    expect(panel.textContent).toContain("拖入一张图片");
+    expect(panel.textContent).toContain("还没有遮盖区域");
+    const link = panel.querySelector<HTMLAnchorElement>(
+      'a[href="/image-privacy"]',
+    );
+    expect(link?.textContent).toBe("图片隐私清理");
+    const exportButton = Array.from(panel.querySelectorAll("button")).find(
+      (btn) => btn.textContent === "导出图片",
+    );
+    expect(exportButton).toBeInstanceOf(HTMLButtonElement);
   });
 });

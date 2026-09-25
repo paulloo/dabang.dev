@@ -27,9 +27,12 @@ export type {
   QualityLevel,
 } from "./src/convert/plan";
 export type { CropRectangle } from "mediabunny";
+export type { PlanFallback } from "./src/messages";
+export { videoCoreMessages } from "./src/messages";
 export {
-  H264_FALLBACK_NOTICE,
+  H264_FALLBACK,
   browserEncodeProbe,
+  describePlanFallback,
   pickOutputPlan,
   sourceContainer,
 } from "./src/convert/plan";

@@ -4,12 +4,15 @@
 // environment 传下来，这里再钉一次。
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { setLocale } from "@repo/i18n";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RegionCanvas, type RegionCanvasProps } from "./RegionCanvas";
 import { createRegion } from "./lib/regions";
 
 // React 的 act() 在非浏览器环境下会先查这个标志；happy-dom 不会自动设置。
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+(
+  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+).IS_REACT_ACT_ENVIRONMENT = true;
 
 let container: HTMLDivElement | null = null;
 let root: Root | null = null;
@@ -20,6 +23,7 @@ let root: Root | null = null;
 let strokeWidths: number[] = [];
 
 beforeEach(() => {
+  setLocale("en");
   // happy-dom 没有实现指针捕获；组件在 pointerdown 里会调它。
   Element.prototype.setPointerCapture = vi.fn();
   Element.prototype.releasePointerCapture = vi.fn();
@@ -72,8 +76,15 @@ const baseProps: RegionCanvasProps = {
 function stubBounds(element: Element): void {
   Object.defineProperty(element, "getBoundingClientRect", {
     value: () => ({
-      x: 0, y: 0, left: 0, top: 0, right: 400, bottom: 400,
-      width: 400, height: 400, toJSON: () => ({}),
+      x: 0,
+      y: 0,
+      left: 0,
+      top: 0,
+      right: 400,
+      bottom: 400,
+      width: 400,
+      height: 400,
+      toJSON: () => ({}),
     }),
   });
 }
@@ -91,8 +102,17 @@ function mount(props: Partial<RegionCanvasProps>): HTMLElement {
   return canvas;
 }
 
-function pointer(target: Element, type: string, clientX: number, clientY: number): void {
-  const event = new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1 });
+function pointer(
+  target: Element,
+  type: string,
+  clientX: number,
+  clientY: number,
+): void {
+  const event = new PointerEvent(type, {
+    bubbles: true,
+    cancelable: true,
+    pointerId: 1,
+  });
   Object.defineProperties(event, {
     clientX: { value: clientX },
     clientY: { value: clientY },
@@ -100,7 +120,11 @@ function pointer(target: Element, type: string, clientX: number, clientY: number
   act(() => void target.dispatchEvent(event));
 }
 
-function drag(target: Element, from: [number, number], to: [number, number]): void {
+function drag(
+  target: Element,
+  from: [number, number],
+  to: [number, number],
+): void {
   pointer(target, "pointerdown", from[0], from[1]);
   pointer(target, "pointermove", to[0], to[1]);
   pointer(target, "pointerup", to[0], to[1]);
@@ -175,7 +199,10 @@ describe("RegionCanvas: 选择与编辑", () => {
     const onChangeShape = vi.fn();
     const onCreate = vi.fn();
     const canvas = mount({
-      regions: [rectRegion], selectedId: "r1", onChangeShape, onCreate,
+      regions: [rectRegion],
+      selectedId: "r1",
+      onChangeShape,
+      onCreate,
     });
 
     drag(canvas, [200, 200], [240, 200]);
@@ -184,7 +211,9 @@ describe("RegionCanvas: 选择与编辑", () => {
     expect(onChangeShape).toHaveBeenCalled();
     const [id, shape] = onChangeShape.mock.calls.at(-1)!;
     expect(id).toBe("r1");
-    expect(shape.rect.x).toBeGreaterThan(rectRegion.shape.kind === "rect" ? rectRegion.shape.rect.x : 0);
+    expect(shape.rect.x).toBeGreaterThan(
+      rectRegion.shape.kind === "rect" ? rectRegion.shape.rect.x : 0,
+    );
   });
 
   it("拖手柄改尺寸而不是改位置", () => {
@@ -207,9 +236,12 @@ describe("RegionCanvas: 选择与编辑", () => {
     mount({ regions: [rectRegion], selectedId: "r1", onDelete });
     const box = container?.querySelector(".mosaic-rect");
 
-    act(() => void box?.dispatchEvent(
-      new KeyboardEvent("keydown", { key: "Delete", bubbles: true }),
-    ));
+    act(
+      () =>
+        void box?.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Delete", bubbles: true }),
+        ),
+    );
 
     expect(onDelete).toHaveBeenCalledWith("r1");
   });
@@ -219,9 +251,12 @@ describe("RegionCanvas: 选择与编辑", () => {
     mount({ regions: [rectRegion], selectedId: "r1", onChangeShape });
     const box = container?.querySelector(".mosaic-rect");
 
-    act(() => void box?.dispatchEvent(
-      new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }),
-    ));
+    act(
+      () =>
+        void box?.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }),
+        ),
+    );
 
     const shape = onChangeShape.mock.calls.at(-1)![1];
     expect(shape.rect.x).toBeGreaterThan(0.25);
@@ -234,7 +269,9 @@ describe("RegionCanvas: 空态", () => {
     document.body.appendChild(container);
     root = createRoot(container);
     act(() => {
-      root?.render(<RegionCanvas {...baseProps} source={null} regions={[rectRegion]} />);
+      root?.render(
+        <RegionCanvas {...baseProps} source={null} regions={[rectRegion]} />,
+      );
     });
     expect(container.querySelectorAll(".mosaic-rect")).toHaveLength(0);
   });
@@ -253,7 +290,12 @@ describe("RegionCanvas: 笔画预览的单位", () => {
   }
 
   it("brushRadius 是全分辨率像素，描边宽度必须按 ratio 换算到代理图空间", () => {
-    const canvas = mount({ tool: "brush", source: PROXY, brushRadius: 24, ratio: 0.4 });
+    const canvas = mount({
+      tool: "brush",
+      source: PROXY,
+      brushRadius: 24,
+      ratio: 0.4,
+    });
 
     paintStroke(canvas);
 

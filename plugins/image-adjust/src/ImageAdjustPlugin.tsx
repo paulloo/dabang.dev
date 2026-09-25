@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useMessages } from "@repo/i18n";
 import {
   BoltIcon,
   DownloadIcon,
@@ -19,7 +20,7 @@ import {
   BLUR_RADIUS,
   DEFAULT_SETTINGS,
   DEFAULT_SHARPEN,
-  MODE_LABELS,
+  MODES,
   PREVIEW_MAX_SIDE,
   SHARPEN_AMOUNT,
   SHARPEN_RADIUS,
@@ -38,6 +39,8 @@ import type {
   PreviewPayload,
   PreviewResult,
 } from "./protocol";
+import { describeWorkerError } from "./lib/worker-errors";
+import { imageAdjustMessages, type ImageAdjustMessages } from "./messages";
 
 const ACCEPT = "image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp";
 const PREVIEW_DEBOUNCE_MS = 80;
@@ -53,8 +56,10 @@ type Loaded = {
   clamped: boolean;
 };
 
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : "处理失败，请重试。";
+function errorMessage(error: unknown, m: ImageAdjustMessages): string {
+  return error instanceof Error
+    ? describeWorkerError(error.message, m)
+    : m.errors.retry;
 }
 
 function toImageData(
@@ -76,6 +81,7 @@ function toImageData(
 }
 
 export function ImageAdjustPlugin() {
+  const m = useMessages(imageAdjustMessages);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [settings, setSettings] = useState<AdjustSettings>(DEFAULT_SETTINGS);
   const [format, setFormat] = useState<ImageFormat>("png");
@@ -91,7 +97,8 @@ export function ImageAdjustPlugin() {
   const previewSeqRef = useRef(0);
 
   const { run } = usePluginWorker(
-    () => new Worker(new URL("./worker.ts", import.meta.url), { type: "module" }),
+    () =>
+      new Worker(new URL("./worker.ts", import.meta.url), { type: "module" }),
   );
 
   const paint = useCallback((image: ImageData) => {
@@ -108,7 +115,7 @@ export function ImageAdjustPlugin() {
 
     const rejection = validateFile(file);
     if (rejection) {
-      setError(`${file.name}：${rejection}`);
+      setError(m.rejected(file.name, rejection));
       return;
     }
 
@@ -130,7 +137,7 @@ export function ImageAdjustPlugin() {
         clamped: result.clamped,
       });
     } catch (caught) {
-      setError(errorMessage(caught));
+      setError(errorMessage(caught, m));
       setLoaded(null);
     } finally {
       setBusy(false);
@@ -174,7 +181,7 @@ export function ImageAdjustPlugin() {
         })
         .catch((caught) => {
           if (seq !== previewSeqRef.current) return;
-          setError(errorMessage(caught));
+          setError(errorMessage(caught, m));
           setRendering(false);
         });
     }, PREVIEW_DEBOUNCE_MS);
@@ -186,7 +193,7 @@ export function ImageAdjustPlugin() {
       clearTimeout(timer);
       setRendering(false);
     };
-  }, [loaded, settings, comparing, run, paint]);
+  }, [loaded, settings, comparing, run, paint, m]);
 
   async function exportImage() {
     if (!loaded) return;
@@ -204,12 +211,12 @@ export function ImageAdjustPlugin() {
       downloadBlob(
         blob,
         buildOutputName(loaded.file.name, {
-          suffix: settings.mode === "blur" ? "-模糊" : "-锐化",
+          suffix: m.fileSuffix[settings.mode],
           extension: IMAGE_FORMATS[format].extension,
         }),
       );
     } catch (caught) {
-      setError(errorMessage(caught));
+      setError(errorMessage(caught, m));
     } finally {
       setBusy(false);
     }
@@ -240,47 +247,44 @@ export function ImageAdjustPlugin() {
           <div className="hero-copy-group">
             <p className="eyebrow">LOCAL-FIRST IMAGE TOOL</p>
             <h1>
-              模糊与锐化，
+              {m.hero.titleLine1}
               <br />
-              所见即所得。
+              {m.hero.titleLine2}
             </h1>
-            <p className="hero-copy">
-              拖动滑杆即时预览高斯模糊与反锐化遮罩效果，确认后按原分辨率导出。
-              图片全程留在浏览器内，不会上传。
-            </p>
+            <p className="hero-copy">{m.hero.copy}</p>
           </div>
-          <div className="hero-facts" aria-label="产品特点">
+          <div className="hero-facts" aria-label={m.hero.factsLabel}>
             <span>
               <BoltIcon />
-              <b>实时预览</b>
-              <small>Worker 内计算</small>
+              <b>{m.hero.facts.live.title}</b>
+              <small>{m.hero.facts.live.detail}</small>
             </span>
             <span>
               <SparkIcon />
-              <b>高斯模糊 / 锐化</b>
-              <small>可分离盒式近似</small>
+              <b>{m.hero.facts.filters.title}</b>
+              <small>{m.hero.facts.filters.detail}</small>
             </span>
             <span>
               <ShieldIcon />
-              <b>无上传请求</b>
-              <small>文件留在设备</small>
+              <b>{m.hero.facts.privacy.title}</b>
+              <small>{m.hero.facts.privacy.detail}</small>
             </span>
           </div>
         </section>
 
-        <section className="workspace" aria-label="图片调整工作区">
+        <section className="workspace" aria-label={m.workspaceLabel}>
           <div className="workspace-main">
             {loaded ? (
               <div className="preview-stage">
                 <canvas
                   ref={canvasRef}
                   className="preview-canvas"
-                  aria-label="调整效果预览"
+                  aria-label={m.previewLabel}
                 />
                 {rendering && (
                   <span className="preview-badge">
                     <SpinnerIcon />
-                    渲染中
+                    {m.rendering}
                   </span>
                 )}
               </div>
@@ -289,8 +293,8 @@ export function ImageAdjustPlugin() {
                 itemCount={0}
                 accept={ACCEPT}
                 multiple={false}
-                title="拖入一张图片"
-                hint="支持 JPG / PNG / WebP，单张最大 100 MB"
+                title={m.dropZone.title}
+                hint={m.dropZone.hint}
                 onFiles={addFiles}
               />
             )}
@@ -308,7 +312,7 @@ export function ImageAdjustPlugin() {
                   <span>
                     {loaded.sourceWidth} × {loaded.sourceHeight} ·{" "}
                     {formatBytes(loaded.file.size)}
-                    {loaded.clamped && " · 超出像素上限，导出将等比缩小"}
+                    {loaded.clamped && m.clampedNote}
                   </span>
                 </div>
                 <div className="stage-actions">
@@ -320,33 +324,37 @@ export function ImageAdjustPlugin() {
                     onPointerLeave={() => setComparing(false)}
                     disabled={isNoOp(settings)}
                   >
-                    按住对比原图
+                    {m.compare}
                   </button>
-                  <button type="button" className="ghost-button" onClick={reset}>
-                    换一张
+                  <button
+                    type="button"
+                    className="ghost-button"
+                    onClick={reset}
+                  >
+                    {m.replace}
                   </button>
                 </div>
               </div>
             )}
           </div>
 
-          <aside className="workspace-aside" aria-label="调整参数">
-            <div className="mode-switch" role="group" aria-label="调整模式">
-              {(Object.keys(MODE_LABELS) as Mode[]).map((mode) => (
+          <aside className="workspace-aside" aria-label={m.asideLabel}>
+            <div className="mode-switch" role="group" aria-label={m.modeLabel}>
+              {MODES.map((mode) => (
                 <button
                   key={mode}
                   type="button"
                   className={settings.mode === mode ? "is-active" : ""}
                   onClick={() => switchMode(mode)}
                 >
-                  {MODE_LABELS[mode]}
+                  {m.modes[mode]}
                 </button>
               ))}
             </div>
 
             {settings.mode === "blur" ? (
               <Slider
-                label="模糊半径"
+                label={m.sliders.blurRadius}
                 unit="px"
                 range={BLUR_RADIUS}
                 value={settings.radius}
@@ -355,23 +363,23 @@ export function ImageAdjustPlugin() {
             ) : (
               <>
                 <Slider
-                  label="锐化半径"
+                  label={m.sliders.sharpenRadius}
                   unit="px"
                   range={SHARPEN_RADIUS}
                   value={settings.radius}
                   onChange={(radius) => setSettings({ ...settings, radius })}
                 />
                 <Slider
-                  label="强度"
+                  label={m.sliders.amount}
                   range={SHARPEN_AMOUNT}
                   value={settings.amount}
                   onChange={(amount) => setSettings({ ...settings, amount })}
                 />
                 <Slider
-                  label="阈值"
+                  label={m.sliders.threshold}
                   range={SHARPEN_THRESHOLD}
                   value={settings.threshold}
-                  hint="提高阈值可避免平坦区域的噪点被放大"
+                  hint={m.sliders.thresholdHint}
                   onChange={(threshold) =>
                     setSettings({ ...settings, threshold })
                   }
@@ -380,7 +388,7 @@ export function ImageAdjustPlugin() {
             )}
 
             <div className="field">
-              <label htmlFor="adjust-format">导出格式</label>
+              <label htmlFor="adjust-format">{m.exportFormat}</label>
               <select
                 id="adjust-format"
                 value={format}
@@ -398,7 +406,7 @@ export function ImageAdjustPlugin() {
 
             {IMAGE_FORMATS[format].supportsQuality && (
               <Slider
-                label="质量"
+                label={m.sliders.quality}
                 range={{ min: 0.1, max: 1, step: 0.05 }}
                 value={quality}
                 onChange={setQuality}
@@ -412,13 +420,10 @@ export function ImageAdjustPlugin() {
               disabled={!loaded || busy}
             >
               {busy ? <SpinnerIcon /> : <DownloadIcon />}
-              {busy ? "处理中…" : "导出图片"}
+              {busy ? m.processing : m.exportImage}
             </button>
 
-            <p className="aside-note">
-              导出按原图分辨率重新计算，预览仅为最长边 {PREVIEW_MAX_SIDE}px
-              的代理图。
-            </p>
+            <p className="aside-note">{m.exportNote(PREVIEW_MAX_SIDE)}</p>
           </aside>
         </section>
       </main>

@@ -4,7 +4,7 @@ import {
   PasswordException,
 } from "pdfjs-dist";
 import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
-import { ENCRYPTED_ERROR, INVALID_ERROR } from "./pdf-load";
+import { pdfError } from "./errors";
 
 /**
  * @file pdf.js 主线程侧的共享设施：worker 地址、错误归一、canvas 编码。
@@ -16,11 +16,11 @@ GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
 export function toRenderError(error: unknown): Error {
   if (error instanceof PasswordException)
-    return new Error(ENCRYPTED_ERROR, { cause: error });
+    return pdfError({ code: "encrypted" }, error);
   if (error instanceof InvalidPDFException)
-    return new Error(INVALID_ERROR, { cause: error });
+    return pdfError({ code: "invalid" }, error);
   if (error instanceof Error) return error;
-  return new Error("PDF 渲染失败，请重试。");
+  return pdfError({ code: "renderFailed" });
 }
 
 export type CanvasEncoding =

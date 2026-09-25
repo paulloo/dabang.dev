@@ -1,3 +1,5 @@
+import { IMAGE_CORE_ERRORS } from "./errors";
+
 export type ImageFormat = "png" | "jpeg" | "webp";
 
 export type FormatSpec = {
@@ -88,7 +90,7 @@ export function clampToPixelBudget(
     width <= 0 ||
     height <= 0
   ) {
-    throw new Error("无法读取图片尺寸，该文件可能已损坏。");
+    throw new Error(IMAGE_CORE_ERRORS.unreadableSize);
   }
 
   const bySide = maxSide / Math.max(width, height);

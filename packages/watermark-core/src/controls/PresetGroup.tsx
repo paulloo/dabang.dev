@@ -5,21 +5,23 @@
  * `ImageWatermarkPlugin.tsx`），不需要用户手动触发。
  */
 
+import { useMessages } from "@repo/i18n";
+import { watermarkMessages } from "../messages";
+
 export type PresetGroupProps = {
   onSave: () => void;
   saved: boolean;
 };
 
 export function PresetGroup({ onSave, saved }: PresetGroupProps) {
+  const m = useMessages(watermarkMessages).preset;
   return (
     <fieldset className="control-group">
-      <legend>预设</legend>
+      <legend>{m.legend}</legend>
       <button type="button" className="ghost-button" onClick={onSave}>
-        保存为默认
+        {m.save}
       </button>
-      {saved && (
-        <p className="field-hint is-success">已保存，下次打开将自动应用。</p>
-      )}
+      {saved && <p className="field-hint is-success">{m.saved}</p>}
     </fieldset>
   );
 }

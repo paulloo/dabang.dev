@@ -1,3 +1,4 @@
+import { useMessages } from "@repo/i18n";
 import { fontString } from "@repo/watermark-core/render";
 import { useCallback } from "react";
 import { StampPreview, type PreviewFrame } from "../components/StampPreview";
@@ -5,22 +6,15 @@ import type {
   PageThumbnails,
   ThumbnailState,
 } from "../hooks/use-page-thumbnails";
+import { errorMessages, formatPdfError } from "../lib/error-messages";
+import type { PdfError } from "../lib/errors";
 import { pageNumberOrigin } from "../lib/page-number-layout";
 import {
   NUMBER_POSITIONS,
   formatPageNumber,
-  type NumberPosition,
   type PageNumberOptions,
 } from "../lib/page-number-options";
-
-const POSITION_LABELS: Record<NumberPosition, string> = {
-  tl: "左上",
-  tc: "上中",
-  tr: "右上",
-  bl: "左下",
-  bc: "下中",
-  br: "右下",
-};
+import { stampMessages } from "./stamp-messages";
 
 /** Helvetica 的大写字母高度约为字号的 0.718；预览用它近似导出时的文本框高度。 */
 const CAP_HEIGHT = 0.718;
@@ -28,7 +22,7 @@ const CAP_HEIGHT = 0.718;
 export interface PageNumberModeProps {
   options: PageNumberOptions;
   onChange: (next: PageNumberOptions) => void;
-  error: string | null;
+  error: PdfError | null;
   /** 预览所用的页（选中范围的第一页，编号即起始编号） */
   previewPage: number;
   /** 选中页数，用于算出 `{total}`（FR-012） */
@@ -54,6 +48,8 @@ export function PageNumberMode({
   thumbnail,
   observe,
 }: PageNumberModeProps) {
+  const m = useMessages(stampMessages).numbers;
+  const errors = useMessages(errorMessages);
   const set = <K extends keyof PageNumberOptions>(
     key: K,
     value: PageNumberOptions[K],
@@ -91,7 +87,7 @@ export function PageNumberMode({
   );
 
   return (
-    <section className="pdf-stamp" aria-label="页码参数">
+    <section className="pdf-stamp" aria-label={m.aria}>
       <StampPreview
         page={previewPage}
         thumbnail={thumbnail}
@@ -100,40 +96,38 @@ export function PageNumberMode({
       />
       <div className="pdf-stamp-controls pdf-number-form">
         <fieldset>
-          <legend>位置</legend>
+          <legend>{m.position}</legend>
           <div
             className="pdf-number-positions"
             role="group"
-            aria-label="页码位置"
+            aria-label={m.positionAria}
           >
             {NUMBER_POSITIONS.map((position) => (
               <button
                 key={position}
                 type="button"
-                aria-label={POSITION_LABELS[position]}
+                aria-label={m.positions[position]}
                 aria-pressed={options.position === position}
                 className={options.position === position ? "active" : ""}
                 onClick={() => set("position", position)}
               >
-                {POSITION_LABELS[position]}
+                {m.positions[position]}
               </button>
             ))}
           </div>
         </fieldset>
         <label htmlFor="pdf-number-template">
-          模板
+          {m.template}
           <input
             id="pdf-number-template"
             value={options.template}
             onChange={(event) => set("template", event.target.value)}
           />
-          <small>
-            {"{n}"} 为页码，{"{total}"} 为最后一个页码。
-          </small>
+          <small>{m.templateHint("{n}", "{total}")}</small>
         </label>
         <div className="pdf-number-row">
           <label htmlFor="pdf-number-start">
-            起始编号
+            {m.startAt}
             <input
               id="pdf-number-start"
               type="number"
@@ -143,7 +137,7 @@ export function PageNumberMode({
             />
           </label>
           <label htmlFor="pdf-number-size">
-            字号（pt）
+            {m.fontSize}
             <input
               id="pdf-number-size"
               type="number"
@@ -154,7 +148,7 @@ export function PageNumberMode({
             />
           </label>
           <label htmlFor="pdf-number-margin">
-            边距（pt）
+            {m.margin}
             <input
               id="pdf-number-margin"
               type="number"
@@ -163,7 +157,7 @@ export function PageNumberMode({
             />
           </label>
           <label htmlFor="pdf-number-color">
-            颜色
+            {m.color}
             <input
               id="pdf-number-color"
               type="color"
@@ -174,12 +168,10 @@ export function PageNumberMode({
         </div>
         {error && (
           <p className="pdf-error" role="alert">
-            {error}
+            {formatPdfError(error, errors)}
           </p>
         )}
-        <p className="pdf-note">
-          页码只由数字与英文组成时写入为可选中的文字；含中文时以高清图片写入。
-        </p>
+        <p className="pdf-note">{m.note}</p>
       </div>
     </section>
   );

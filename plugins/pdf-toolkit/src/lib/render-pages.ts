@@ -1,3 +1,4 @@
+import { pdfError } from "./errors";
 import { getDocument } from "pdfjs-dist";
 import { PDFJS_ASSETS, type PdfjsAssetUrls } from "../config";
 import { encodeCanvas, toRenderError, yieldToEventLoop } from "./pdfjs-shared";
@@ -52,11 +53,12 @@ async function canvasToBytes(
 ): Promise<Uint8Array> {
   const encoded = await encodeCanvas(canvas, mime, quality);
   if (!encoded.ok) {
-    throw new Error(
-      encoded.reason === "failed"
-        ? "图片编码失败，请换一种输出格式重试。"
-        : "当前浏览器不支持该输出格式，请改用 PNG 或 JPEG。",
-    );
+    throw pdfError({
+      code:
+        encoded.reason === "failed"
+          ? "imageEncodeFailed"
+          : "imageFormatUnsupported",
+    });
   }
   return new Uint8Array(await encoded.blob.arrayBuffer());
 }

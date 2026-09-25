@@ -1,4 +1,5 @@
 import type { WatermarkSettings } from "@repo/watermark-core/render";
+import type { PdfError } from "./errors";
 import type { Size } from "./visible-space";
 
 /** 水印层分辨率：每 pt 2 px（144 DPI），最长边封顶（spec 015 PERF-002）。 */
@@ -22,11 +23,12 @@ export function toPdfWatermarkSettings(
 export function validateWatermark(
   settings: WatermarkSettings,
   hasLogo: boolean,
-): string | null {
+): PdfError | null {
   const { source } = settings;
   if (source.kind === "text" && source.text.trim() === "")
-    return "请输入水印文字";
-  if (source.kind === "logo" && !hasLogo) return "请先上传水印 Logo 图片。";
+    return { code: "watermarkTextRequired" };
+  if (source.kind === "logo" && !hasLogo)
+    return { code: "watermarkLogoRequired" };
   return null;
 }
 

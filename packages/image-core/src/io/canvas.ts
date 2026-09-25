@@ -14,8 +14,9 @@ import {
   type FittedSize,
   type ImageFormat,
 } from "./formats";
+import { IMAGE_CORE_ERRORS } from "./errors";
 
-const NO_CANVAS = "当前浏览器不支持图片处理画布";
+const NO_CANVAS = IMAGE_CORE_ERRORS.noCanvas;
 
 export type DecodedImage = {
   data: ImageData;
@@ -150,13 +151,14 @@ export async function encodeImageData(
 
   const blob = await canvas.convertToBlob({
     type: spec.mime,
-    quality: options.quality === undefined
-      ? undefined
-      : resolveQuality(format, options.quality),
+    quality:
+      options.quality === undefined
+        ? undefined
+        : resolveQuality(format, options.quality),
   });
 
   if (blob.type && blob.type !== spec.mime) {
-    throw new Error("当前浏览器不支持该输出格式，请改用 PNG 或 JPEG。");
+    throw new Error(IMAGE_CORE_ERRORS.unsupportedOutput);
   }
   return blob;
 }

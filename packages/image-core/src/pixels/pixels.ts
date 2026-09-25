@@ -1,3 +1,5 @@
+import { IMAGE_CORE_ERRORS } from "../io/errors";
+
 /**
  * Structural stand-in for `ImageData`.
  *
@@ -26,9 +28,9 @@ export function clonePixels(source: Pixels): Pixels {
 export function assertPixels(source: Pixels): void {
   const expected = source.width * source.height * 4;
   if (source.width <= 0 || source.height <= 0) {
-    throw new Error("图片尺寸无效。");
+    throw new Error(IMAGE_CORE_ERRORS.invalidSize);
   }
   if (source.data.length !== expected) {
-    throw new Error("像素数据与图片尺寸不匹配。");
+    throw new Error(IMAGE_CORE_ERRORS.pixelMismatch);
   }
 }

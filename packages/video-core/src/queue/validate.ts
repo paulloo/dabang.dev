@@ -1,3 +1,6 @@
+import { getMessages } from "@repo/i18n";
+import { videoCoreMessages } from "../messages";
+
 // Mediabunny reads the input lazily from the Blob and streams frames through the
 // hardware codecs, so we are not bound by a wasm heap. This cap is a sanity guard.
 const MAX_FILE_BYTES = 2 * 1024 * 1024 * 1024;
@@ -21,10 +24,10 @@ export function validateFile(file: File): string | null {
   const hasSupportedType = SUPPORTED_MIME_TYPES.includes(file.type);
   const hasSupportedExtension = SUPPORTED_EXTENSION_PATTERN.test(file.name);
   if (!hasSupportedType && !hasSupportedExtension) {
-    return "格式不支持";
+    return getMessages(videoCoreMessages).validate.unsupported;
   }
   if (file.size > MAX_FILE_BYTES) {
-    return "超过 2 GB";
+    return getMessages(videoCoreMessages).validate.tooLarge;
   }
   return null;
 }

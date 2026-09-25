@@ -9,6 +9,8 @@ import {
   type Quality,
   type VideoCodec,
 } from "mediabunny";
+import { getMessages } from "@repo/i18n";
+import { videoCoreMessages, type PlanFallback } from "../messages";
 import type { SourceInfo } from "../queue/types";
 import type { Dimensions, FitMode } from "./geometry";
 
@@ -58,6 +60,11 @@ export type ConversionPlan = {
 
 export type PlanOutcome = {
   plan: ConversionPlan;
+  // Locale-independent reason; render it with `describePlanFallback` (or the
+  // catalog) so the notice follows the language toggle.
+  fallback: PlanFallback | null;
+  // The same notice resolved in the locale active when the plan was picked.
+  // Kept for backward compatibility.
   fallbackNotice: string | null;
 };
 
@@ -75,8 +82,11 @@ export const browserEncodeProbe: EncodeProbe = {
   audio: (codec, config) => canEncodeAudio(codec, config),
 };
 
-export const H264_FALLBACK_NOTICE =
-  "此浏览器无法编码 H.264，将改为输出 WebM（VP9/VP8 + Opus）。";
+export const H264_FALLBACK: PlanFallback = "h264-unavailable";
+
+export function describePlanFallback(fallback: PlanFallback): string {
+  return getMessages(videoCoreMessages).plan.fallback[fallback];
+}
 
 const QUALITY_BY_LEVEL: Record<QualityLevel, Quality> = {
   low: QUALITY_LOW,
@@ -102,9 +112,7 @@ async function pickWebmCodec(
 ): Promise<VideoCodec> {
   if (await probe.video("vp9", config)) return "vp9";
   if (await probe.video("vp8", config)) return "vp8";
-  throw new Error(
-    "当前浏览器无法编码任何受支持的视频格式（VP9/VP8），请更换浏览器。",
-  );
+  throw new Error(getMessages(videoCoreMessages).plan.noWebmEncoder);
 }
 
 async function buildWebmPlan(
@@ -162,17 +170,20 @@ export async function pickOutputPlan(
           video: { codec: "avc", bitrate, ...dimensions, ...cropOption },
           audio: { codec: "aac", bitrate },
         },
+        fallback: null,
         fallbackNotice: null,
       };
     }
     return {
       plan: await buildWebmPlan(probe, config, bitrate, dimensions, cropOption),
-      fallbackNotice: H264_FALLBACK_NOTICE,
+      fallback: H264_FALLBACK,
+      fallbackNotice: describePlanFallback(H264_FALLBACK),
     };
   }
 
   return {
     plan: await buildWebmPlan(probe, config, bitrate, dimensions, cropOption),
+    fallback: null,
     fallbackNotice: null,
   };
 }

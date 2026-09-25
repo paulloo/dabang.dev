@@ -3,27 +3,21 @@
  */
 
 import { useRef } from "react";
+import { useMessages } from "@repo/i18n";
 import { SegmentedControl, SliderField } from "./fields";
+import { watermarkMessages } from "../messages";
 import type { Outline, Source } from "../lib/watermark-settings";
 
 type SourceKind = Source["kind"];
 
-const KIND_OPTIONS: readonly { value: SourceKind; label: string }[] = [
-  { value: "text", label: "文字" },
-  { value: "logo", label: "Logo" },
-];
-
-const OUTLINE_OPTIONS: readonly { value: Outline; label: string }[] = [
-  { value: "none", label: "无" },
-  { value: "stroke", label: "描边" },
-  { value: "shadow", label: "阴影" },
-];
+const KINDS: readonly SourceKind[] = ["text", "logo"];
+const OUTLINES: readonly Outline[] = ["none", "stroke", "shadow"];
 
 // 切换类型时的起点值。两种 Source 没有可共享的字段，索性各自用一套顺眼的
 // 默认值，而不是试图从旧值里挑几个字段搬过去。
-const DEFAULT_TEXT_SOURCE: Extract<Source, { kind: "text" }> = {
+// `text` 由调用处按当前语言填入。
+const DEFAULT_TEXT_SOURCE: Omit<Extract<Source, { kind: "text" }>, "text"> = {
   kind: "text",
-  text: "仅供验证使用",
   sizePct: 5,
   color: "#ffffff",
   weight: 600,
@@ -47,17 +41,24 @@ export function ContentGroup({
   logoFileName,
   onLogoFileChange,
 }: ContentGroupProps) {
+  const { content: m, defaultText } = useMessages(watermarkMessages);
+  const kindOptions = KINDS.map((value) => ({ value, label: m.kinds[value] }));
+
   function switchKind(kind: SourceKind) {
     if (kind === source.kind) return;
-    onChange(kind === "text" ? DEFAULT_TEXT_SOURCE : DEFAULT_LOGO_SOURCE);
+    onChange(
+      kind === "text"
+        ? { ...DEFAULT_TEXT_SOURCE, text: defaultText }
+        : DEFAULT_LOGO_SOURCE,
+    );
   }
 
   return (
     <fieldset className="control-group">
-      <legend>水印内容</legend>
+      <legend>{m.legend}</legend>
       <SegmentedControl
-        ariaLabel="水印类型"
-        options={KIND_OPTIONS}
+        ariaLabel={m.kindAria}
+        options={kindOptions}
         value={source.kind}
         onChange={switchKind}
       />
@@ -82,11 +83,12 @@ type TextFieldsProps = {
 };
 
 function TextFields({ source, onChange }: TextFieldsProps) {
+  const m = useMessages(watermarkMessages).content;
   return (
     <>
       <label className="field">
         <span className="field-head">
-          <span>文字内容</span>
+          <span>{m.text}</span>
         </span>
         <input
           type="text"
@@ -99,7 +101,7 @@ function TextFields({ source, onChange }: TextFieldsProps) {
       </label>
       <SliderField
         id="wm-text-size"
-        label="字号"
+        label={m.size}
         unit="%"
         min={0.5}
         max={40}
@@ -109,7 +111,7 @@ function TextFields({ source, onChange }: TextFieldsProps) {
       />
       <label className="field field-inline">
         <span className="field-head">
-          <span>颜色</span>
+          <span>{m.color}</span>
         </span>
         <input
           type="color"
@@ -121,7 +123,7 @@ function TextFields({ source, onChange }: TextFieldsProps) {
       </label>
       <SliderField
         id="wm-text-weight"
-        label="字重"
+        label={m.weight}
         min={100}
         max={900}
         step={100}
@@ -130,7 +132,7 @@ function TextFields({ source, onChange }: TextFieldsProps) {
       />
       <label className="field">
         <span className="field-head">
-          <span>描边方式</span>
+          <span>{m.outline}</span>
         </span>
         <select
           value={source.outline}
@@ -138,9 +140,9 @@ function TextFields({ source, onChange }: TextFieldsProps) {
             onChange({ ...source, outline: event.target.value as Outline })
           }
         >
-          {OUTLINE_OPTIONS.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
+          {OUTLINES.map((outline) => (
+            <option key={outline} value={outline}>
+              {m.outlines[outline]}
             </option>
           ))}
         </select>
@@ -162,6 +164,7 @@ function LogoFields({
   logoFileName,
   onLogoFileChange,
 }: LogoFieldsProps) {
+  const m = useMessages(watermarkMessages).content;
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   function handleClear() {
@@ -175,7 +178,7 @@ function LogoFields({
     <>
       <label className="field">
         <span className="field-head">
-          <span>Logo 图片</span>
+          <span>{m.logo}</span>
         </span>
         <input
           ref={fileInputRef}
@@ -188,15 +191,15 @@ function LogoFields({
       </label>
       {logoFileName && (
         <p className="field-hint">
-          已选择：{logoFileName}
+          {m.logoSelected(logoFileName)}
           <button type="button" className="text-button" onClick={handleClear}>
-            清除
+            {m.clear}
           </button>
         </p>
       )}
       <SliderField
         id="wm-logo-width"
-        label="Logo 宽度"
+        label={m.logoWidth}
         unit="%"
         min={1}
         max={100}

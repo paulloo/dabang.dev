@@ -64,11 +64,13 @@ describe("stampWatermark", () => {
 
   it("rejects empty and out-of-range selections", async () => {
     const source = await makeSizedPdf([A4, A4]);
-    await expect(stampWatermark(source, [], fakeRasterizer())).rejects.toThrow(
-      "请至少选择一页",
-    );
-    await expect(stampWatermark(source, [3], fakeRasterizer())).rejects.toThrow(
-      "第 3 页超出范围（共 2 页）",
-    );
+    await expect(
+      stampWatermark(source, [], fakeRasterizer()),
+    ).rejects.toMatchObject({ detail: { code: "selectOnePage" } });
+    await expect(
+      stampWatermark(source, [3], fakeRasterizer()),
+    ).rejects.toMatchObject({
+      detail: { code: "pageOutOfRange", page: 3, pageCount: 2 },
+    });
   });
 });

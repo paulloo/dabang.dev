@@ -6,7 +6,7 @@ const YUNET_PATH =
 /** 数值均已实测核对：232,589 字节，两个源字节一致。 */
 export const YUNET_ASSET: ModelAsset = parseModelAsset({
   id: "yunet-face-2023mar",
-  label: "YuNet 人脸检测",
+  label: "YuNet Face Detection",
   sizeBytes: 232_589,
   sha256: "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4",
   mirrors: [
