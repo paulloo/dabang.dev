@@ -21,20 +21,25 @@ import {
   useObjectUrls,
   type ImageFormat,
 } from "@repo/image-core";
+import { useMessages } from "@repo/i18n";
 import { usePluginWorker } from "@repo/plugin-sdk";
-import { WatermarkControls } from "./WatermarkControls";
+import {
+  WatermarkControls,
+  getDefaultSettings,
+} from "@repo/watermark-core/controls";
 import { WatermarkPreview } from "./WatermarkPreview";
 import type { WatermarkQueueItem } from "./lib/batch";
 import { SOURCE_FORMAT, type ExportFormatChoice } from "./lib/export-format";
-import { loadPreset, savePreset } from "./lib/presets";
+import { loadPreset, savePreset } from "@repo/watermark-core/render";
 import {
-  DEFAULT_SETTINGS,
   clampSettings,
   type WatermarkSettings,
-} from "./lib/watermark-settings";
+} from "@repo/watermark-core/render";
 import { PREVIEW_MAX_SIDE } from "./protocol";
 import type { PreviewPayload, PreviewResult, SetLogoPayload } from "./protocol";
 import { useBatchExport } from "./useBatchExport";
+import { imageWatermarkMessages, localizeError } from "./messages";
+import { WORKER_ERRORS } from "./worker-errors";
 
 const ACCEPT = "image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp";
 const PREVIEW_DEBOUNCE_MS = 80;
@@ -42,40 +47,37 @@ const PRESET_SAVED_FEEDBACK_MS = 2000;
 
 const validateFile = createFileValidator(WEB_RASTER);
 
+type RejectedFile = { name: string; reason: string };
+
+// 保留原文（多为 worker 回传的英文），显示时再用 `localizeError` 翻译。
 function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : "水印渲染失败，请重试。";
+  return error instanceof Error ? error.message : WORKER_ERRORS.renderFailed;
 }
 
 /** 包一层 ImageData，不复制字节——这块内存是从 worker transfer 过来的，只有
  * 这一个持有者。 */
-function toImageData(bytes: Uint8Array, width: number, height: number): ImageData {
+function toImageData(
+  bytes: Uint8Array,
+  width: number,
+  height: number,
+): ImageData {
   return new ImageData(
-    new Uint8ClampedArray(bytes.buffer as ArrayBuffer, bytes.byteOffset, bytes.length),
+    new Uint8ClampedArray(
+      bytes.buffer as ArrayBuffer,
+      bytes.byteOffset,
+      bytes.length,
+    ),
     width,
     height,
   );
 }
 
-function statusLabel(status: WatermarkQueueItem["status"]): string {
-  switch (status) {
-    case "pending":
-      return "待处理";
-    case "processing":
-      return "渲染中…";
-    case "done":
-      return "已完成";
-    case "error":
-      return "失败";
-    default:
-      return "";
-  }
-}
-
 export function ImageWatermarkPlugin() {
+  const m = useMessages(imageWatermarkMessages);
   const [items, setItems] = useState<WatermarkQueueItem[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [settings, setSettings] = useState<WatermarkSettings>(
-    () => loadPreset() ?? DEFAULT_SETTINGS,
+    () => loadPreset() ?? getDefaultSettings(),
   );
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [logoError, setLogoError] = useState<string | null>(null);
@@ -85,26 +87,40 @@ export function ImageWatermarkPlugin() {
     height: number;
   } | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
-  const [outputFormat, setOutputFormat] = useState<ExportFormatChoice>(SOURCE_FORMAT);
-  const [addError, setAddError] = useState<string | null>(null);
+  const [outputFormat, setOutputFormat] =
+    useState<ExportFormatChoice>(SOURCE_FORMAT);
+  const [rejected, setRejected] = useState<readonly RejectedFile[]>([]);
   const [presetSaved, setPresetSaved] = useState(false);
 
   const objectUrls = useObjectUrls();
   const previewSeqRef = useRef(0);
-  const presetSavedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const presetSavedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
 
   const { run } = usePluginWorker(
-    () => new Worker(new URL("./worker.ts", import.meta.url), { type: "module" }),
+    () =>
+      new Worker(new URL("./worker.ts", import.meta.url), { type: "module" }),
   );
 
   // useCallback 而不是普通函数：这是 useBatchExport 的 exportAll useCallback
   // 的依赖之一，普通函数每次渲染都换新身份会让 exportAll 的引用跟着每次
   // 渲染都变，虽然目前只在点击时调用、不影响正确性，但没理由留这个抖动。
-  const patchItem = useCallback((id: string, patch: Partial<WatermarkQueueItem>) => {
-    setItems((prev) => prev.map((item) => (item.id === id ? { ...item, ...patch } : item)));
-  }, []);
+  const patchItem = useCallback(
+    (id: string, patch: Partial<WatermarkQueueItem>) => {
+      setItems((prev) =>
+        prev.map((item) => (item.id === id ? { ...item, ...patch } : item)),
+      );
+    },
+    [],
+  );
 
-  const { isExporting, progress, error: exportError, exportAll } = useBatchExport({
+  const {
+    isExporting,
+    progress,
+    error: exportError,
+    exportAll,
+  } = useBatchExport({
     items,
     settings,
     hasLogo: logoFile !== null,
@@ -115,7 +131,8 @@ export function ImageWatermarkPlugin() {
     revokeObjectUrl: objectUrls.revoke,
   });
 
-  const selectedItem = items.find((item) => item.id === selectedId) ?? items[0] ?? null;
+  const selectedItem =
+    items.find((item) => item.id === selectedId) ?? items[0] ?? null;
   const selectedItemId = selectedItem?.id ?? null;
   const selectedFile = selectedItem?.file ?? null;
 
@@ -130,7 +147,8 @@ export function ImageWatermarkPlugin() {
 
   useEffect(() => {
     return () => {
-      if (presetSavedTimerRef.current) clearTimeout(presetSavedTimerRef.current);
+      if (presetSavedTimerRef.current)
+        clearTimeout(presetSavedTimerRef.current);
     };
   }, []);
 
@@ -159,7 +177,9 @@ export function ImageWatermarkPlugin() {
       })
         .then((result) => {
           if (seq !== previewSeqRef.current) return;
-          setPreviewBitmap(toImageData(result.bytes, result.width, result.height));
+          setPreviewBitmap(
+            toImageData(result.bytes, result.width, result.height),
+          );
           setPreviewSource({ width: result.width, height: result.height });
           setPreviewError(null);
         })
@@ -182,11 +202,11 @@ export function ImageWatermarkPlugin() {
     if (incoming.length === 0) return;
 
     const accepted: WatermarkQueueItem[] = [];
-    const rejected: string[] = [];
+    const skipped: RejectedFile[] = [];
     for (const file of incoming) {
       const reason = validateFile(file);
       if (reason) {
-        rejected.push(`${file.name}（${reason}）`);
+        skipped.push({ name: file.name, reason });
         continue;
       }
       accepted.push({
@@ -199,7 +219,7 @@ export function ImageWatermarkPlugin() {
       });
     }
 
-    setAddError(rejected.length > 0 ? `已跳过：${rejected.join("、")}` : null);
+    setRejected(skipped);
     if (accepted.length === 0) return;
 
     if (items.length === 0) setSelectedId(accepted[0].id);
@@ -223,7 +243,7 @@ export function ImageWatermarkPlugin() {
     }
     setItems([]);
     setSelectedId(null);
-    setAddError(null);
+    setRejected([]);
   }
 
   async function handleLogoFileChange(file: File | null) {
@@ -251,7 +271,12 @@ export function ImageWatermarkPlugin() {
   }
 
   const summary = buildSummary(items);
-  const combinedError = addError ?? logoError ?? exportError;
+  const addError =
+    rejected.length > 0
+      ? m.skipped(rejected.map((r) => m.rejectedEntry(r.name, r.reason)))
+      : null;
+  const rawError = logoError ?? exportError;
+  const combinedError = addError ?? (rawError ? localizeError(rawError) : null);
 
   return (
     <div className="app-shell tool-page image-tool image-watermark-tool">
@@ -259,21 +284,18 @@ export function ImageWatermarkPlugin() {
         <section className="hero">
           <div className="hero-copy-group">
             <p className="eyebrow">LOCAL-FIRST IMAGE TOOL</p>
-            <h1>批量图片加水印</h1>
-            <p className="hero-copy">
-              为多张图片添加文字或 Logo 水印，一套参数批量应用，打包为 ZIP
-              下载。图片全程留在浏览器内，不会上传。
-            </p>
+            <h1>{m.title}</h1>
+            <p className="hero-copy">{m.intro}</p>
           </div>
         </section>
 
-        <section className="workspace" aria-label="水印工作区">
+        <section className="workspace" aria-label={m.workspaceAria}>
           <div className="workspace-main">
             <ImageDropZone
               itemCount={items.length}
               accept={ACCEPT}
-              title="拖入图片，可一次多张"
-              hint="支持 JPG / PNG / WebP，单张最大 100 MB"
+              title={m.dropTitle}
+              hint={m.dropHint}
               onFiles={addFiles}
             />
 
@@ -287,19 +309,23 @@ export function ImageWatermarkPlugin() {
               <>
                 <div className="watermark-batch-bar">
                   <label className="field field-inline format-select">
-                    <span>输出格式</span>
+                    <span>{m.outputFormat}</span>
                     <select
                       value={outputFormat}
                       onChange={(event) =>
-                        setOutputFormat(event.target.value as ExportFormatChoice)
+                        setOutputFormat(
+                          event.target.value as ExportFormatChoice,
+                        )
                       }
                     >
-                      <option value={SOURCE_FORMAT}>保持原格式</option>
-                      {(Object.keys(IMAGE_FORMATS) as ImageFormat[]).map((key) => (
-                        <option key={key} value={key}>
-                          {IMAGE_FORMATS[key].label}
-                        </option>
-                      ))}
+                      <option value={SOURCE_FORMAT}>{m.keepFormat}</option>
+                      {(Object.keys(IMAGE_FORMATS) as ImageFormat[]).map(
+                        (key) => (
+                          <option key={key} value={key}>
+                            {IMAGE_FORMATS[key].label}
+                          </option>
+                        ),
+                      )}
                     </select>
                   </label>
                   <button
@@ -308,7 +334,7 @@ export function ImageWatermarkPlugin() {
                     onClick={clearAll}
                     disabled={isExporting}
                   >
-                    清空队列
+                    {m.clearQueue}
                   </button>
                   <button
                     type="button"
@@ -319,26 +345,35 @@ export function ImageWatermarkPlugin() {
                     {isExporting ? (
                       <>
                         <SpinnerIcon />
-                        导出中 {progress?.done ?? 0}/{progress?.total ?? items.length}
+                        {m.exporting(
+                          progress?.done ?? 0,
+                          progress?.total ?? items.length,
+                        )}
                       </>
                     ) : (
                       <>
                         <DownloadIcon />
                         {items.length === 1
-                          ? "导出图片"
-                          : `批量导出 ZIP（${items.length}）`}
+                          ? m.exportOne
+                          : m.exportZip(items.length)}
                       </>
                     )}
                   </button>
                 </div>
 
-                <BatchSummaryPanel summary={summary} itemCount={items.length} unit="张" />
+                <BatchSummaryPanel
+                  summary={summary}
+                  itemCount={items.length}
+                  noun="image"
+                />
 
                 <WatermarkPreview
                   bitmap={previewBitmap}
                   source={previewSource}
                   placement={settings.placement}
-                  statusMessage={previewError}
+                  statusMessage={
+                    previewError ? localizeError(previewError) : null
+                  }
                   onFreeMove={handleFreeMove}
                 />
 
@@ -362,7 +397,9 @@ export function ImageWatermarkPlugin() {
                           className={`queue-sub${item.status === "error" ? " is-error" : ""}`}
                         >
                           {item.status === "error"
-                            ? (item.error ?? "渲染失败")
+                            ? item.error
+                              ? localizeError(item.error)
+                              : m.renderFailed
                             : item.result
                               ? formatBytes(item.result.size)
                               : formatBytes(item.file.size)}
@@ -372,15 +409,17 @@ export function ImageWatermarkPlugin() {
                         {item.status === "processing" ? (
                           <span className="status-chip">
                             <SpinnerIcon />
-                            渲染中
+                            {m.rendering}
                           </span>
                         ) : (
-                          <span className="status-chip">{statusLabel(item.status)}</span>
+                          <span className="status-chip">
+                            {m.status[item.status]}
+                          </span>
                         )}
                         <button
                           type="button"
                           className="icon-button ghost"
-                          aria-label={`移除 ${item.file.name}`}
+                          aria-label={m.remove(item.file.name)}
                           disabled={isExporting}
                           onClick={(event) => {
                             event.stopPropagation();
@@ -397,7 +436,10 @@ export function ImageWatermarkPlugin() {
             )}
           </div>
 
-          <aside className="watermark-controls-aside" aria-label="水印参数">
+          <aside
+            className="watermark-controls-aside"
+            aria-label={m.controlsAria}
+          >
             <WatermarkControls
               settings={settings}
               onSettingsChange={setSettings}

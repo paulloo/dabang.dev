@@ -5,13 +5,15 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setLocale } from "@repo/i18n";
 import type { CachedModel, ModelAsset } from "@repo/model-core";
 import { modelRegistry } from "../lib/model-registry";
 
 // React's act() checks this flag before allowing synchronous flushing in a
 // non-browser test environment; happy-dom doesn't set it automatically.
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT =
-  true;
+(
+  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+).IS_REACT_ACT_ENVIRONMENT = true;
 
 const { listCachedModelsMock, clearModelMock } = vi.hoisted(() => ({
   listCachedModelsMock: vi.fn(),
@@ -36,6 +38,7 @@ let container: HTMLDivElement | null = null;
 let root: Root | null = null;
 
 beforeEach(() => {
+  setLocale("en");
   listCachedModelsMock.mockReset();
   clearModelMock.mockReset();
 });
@@ -88,7 +91,17 @@ describe("ModelsPage: loading", () => {
   it("挂载时立即显示读取中的提示", () => {
     listCachedModelsMock.mockReturnValue(new Promise(() => {})); // never resolves
     mount();
+    expect(text()).toContain("Reading the local cache");
+  });
+});
+
+describe("ModelsPage: locale", () => {
+  it("切换到中文后展示中文文案", () => {
+    listCachedModelsMock.mockReturnValue(new Promise(() => {}));
+    mount();
+    act(() => setLocale("zh"));
     expect(text()).toContain("正在读取本机缓存");
+    expect(text()).toContain("已下载的模型");
   });
 });
 
@@ -102,8 +115,8 @@ describe("ModelsPage: unavailable path", () => {
       await Promise.resolve();
     });
 
-    expect(text()).toContain("无法列出已下载的模型");
-    expect(text()).not.toContain("正在读取本机缓存");
+    expect(text()).toContain("downloaded models can't be listed");
+    expect(text()).not.toContain("Reading the local cache");
   });
 });
 
@@ -117,8 +130,8 @@ describe("ModelsPage: empty vs populated", () => {
       await Promise.resolve();
     });
 
-    expect(text()).toContain("本机还没有下载过任何模型");
-    expect(text()).not.toContain("共占用");
+    expect(text()).toContain("No models have been downloaded");
+    expect(text()).not.toContain("in total");
     expect(container?.querySelector("button")).toBeNull();
   });
 
@@ -131,9 +144,9 @@ describe("ModelsPage: empty vs populated", () => {
       await Promise.resolve();
     });
 
-    expect(text()).toContain("共占用");
+    expect(text()).toContain("in total");
     expect(text()).toContain(isnet.label);
-    expect(text()).not.toContain("本机还没有下载过任何模型");
+    expect(text()).not.toContain("No models have been downloaded");
     expect(container?.querySelector("button")).not.toBeNull();
   });
 });
@@ -164,7 +177,7 @@ describe("ModelsPage: clearing a model", () => {
 
     expect(clearModelMock).toHaveBeenCalledWith(isnet);
     expect(listCachedModelsMock).toHaveBeenCalledTimes(2);
-    expect(text()).toContain("本机还没有下载过任何模型");
+    expect(text()).toContain("No models have been downloaded");
   });
 });
 
@@ -192,7 +205,7 @@ describe("ModelsPage: clear failure", () => {
     // swallow the rejection.
     expect(listCachedModelsMock).toHaveBeenCalledTimes(2);
     expect(text()).toContain(isnet.label);
-    expect(text()).toMatch(/清除.*(失败|重试)/);
+    expect(text()).toMatch(/Couldn't clear.*try again/);
   });
 });
 
@@ -210,7 +223,7 @@ describe("ModelsPage: accessible names per row", () => {
 
     const labels = buttons.map((button) => button.getAttribute("aria-label"));
     expect(new Set(labels).size).toBe(2);
-    expect(labels).toContain(`清除 ${isnet.label}`);
-    expect(labels).toContain(`清除 ${yunet.label}`);
+    expect(labels).toContain(`Clear ${isnet.label}`);
+    expect(labels).toContain(`Clear ${yunet.label}`);
   });
 });

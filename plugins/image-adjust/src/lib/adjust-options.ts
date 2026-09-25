@@ -2,10 +2,8 @@ import type { SharpenParams } from "./sharpen";
 
 export type Mode = "blur" | "sharpen";
 
-export const MODE_LABELS: Record<Mode, string> = {
-  blur: "模糊",
-  sharpen: "锐化",
-};
+/** Display order of the mode switch; labels live in the message catalog. */
+export const MODES: readonly Mode[] = ["blur", "sharpen"];
 
 export type Range = {
   min: number;
@@ -48,7 +46,24 @@ export const DEFAULT_SETTINGS: AdjustSettings = {
   radius: DEFAULT_BLUR_RADIUS,
 };
 
-export type Validation = { ok: true } | { ok: false; error: string };
+/**
+ * Which setting is out of range. A code rather than text: validation also runs
+ * in the worker, which can't see the user's locale.
+ */
+export type SettingsField =
+  | "blurRadius"
+  | "sharpenRadius"
+  | "sharpenAmount"
+  | "threshold";
+
+export const FIELD_RANGES: Readonly<Record<SettingsField, Range>> = {
+  blurRadius: BLUR_RADIUS,
+  sharpenRadius: SHARPEN_RADIUS,
+  sharpenAmount: SHARPEN_AMOUNT,
+  threshold: SHARPEN_THRESHOLD,
+};
+
+export type Validation = { ok: true } | { ok: false; field: SettingsField };
 
 function within(value: number, range: Range): boolean {
   return Number.isFinite(value) && value >= range.min && value <= range.max;
@@ -67,31 +82,19 @@ export function clampToRange(value: number, range: Range): number {
 export function validateSettings(settings: AdjustSettings): Validation {
   if (settings.mode === "blur") {
     if (!within(settings.radius, BLUR_RADIUS)) {
-      return {
-        ok: false,
-        error: `模糊半径需在 ${BLUR_RADIUS.min} 到 ${BLUR_RADIUS.max} 之间`,
-      };
+      return { ok: false, field: "blurRadius" };
     }
     return { ok: true };
   }
 
   if (!within(settings.radius, SHARPEN_RADIUS)) {
-    return {
-      ok: false,
-      error: `锐化半径需在 ${SHARPEN_RADIUS.min} 到 ${SHARPEN_RADIUS.max} 之间`,
-    };
+    return { ok: false, field: "sharpenRadius" };
   }
   if (!within(settings.amount, SHARPEN_AMOUNT)) {
-    return {
-      ok: false,
-      error: `锐化强度需在 ${SHARPEN_AMOUNT.min} 到 ${SHARPEN_AMOUNT.max} 之间`,
-    };
+    return { ok: false, field: "sharpenAmount" };
   }
   if (!within(settings.threshold, SHARPEN_THRESHOLD)) {
-    return {
-      ok: false,
-      error: `阈值需在 ${SHARPEN_THRESHOLD.min} 到 ${SHARPEN_THRESHOLD.max} 之间`,
-    };
+    return { ok: false, field: "threshold" };
   }
   return { ok: true };
 }

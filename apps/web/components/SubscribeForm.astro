@@ -1,36 +1,45 @@
 ---
+import { DEFAULT_LOCALE, getDictionary, type Locale } from "@/lib/i18n";
+
 interface Props {
   subscriptionCount?: number;
+  locale?: Locale;
 }
 
-const { subscriptionCount = 0 } = Astro.props;
+const { subscriptionCount = 0, locale = DEFAULT_LOCALE } = Astro.props;
+const t = getDictionary(locale).subscribe;
 // Empty in production (API_ORIGIN unset at build) → the client posts to the
 // same-origin relative path, which the edge worker proxies to the API.
 const apiUrl = import.meta.env.API_ORIGIN || process.env.API_ORIGIN || "";
 const formattedCount =
   subscriptionCount > 0
-    ? new Intl.NumberFormat("en-US").format(subscriptionCount)
+    ? new Intl.NumberFormat(locale === "zh" ? "zh-CN" : "en-US").format(subscriptionCount)
     : null;
 ---
 
 <section id="subscribe" class="subscribe">
   <div class="shell sub-panel">
     <div class="sub-copy">
-      <p class="sub-label">Build notes</p>
-      <h2>The systems behind a one-person studio</h2>
-      <p class="sub-lede">
-        An occasional email on what I'm shipping and what I learned doing it. No
-        noise.
-      </p>
+      <p class="sub-label">{t.label}</p>
+      <h2>{t.title}</h2>
+      <p class="sub-lede">{t.lede}</p>
       {
         formattedCount ? (
-          <p class="sub-count">{formattedCount} people already reading.</p>
+          <p class="sub-count">{t.count(formattedCount)}</p>
         ) : null
       }
     </div>
 
-    <form class="sub-form" data-api-url={apiUrl} id="subscribe-form">
-      <label class="sr-only" for="email">Email address</label>
+    <form
+      class="sub-form"
+      data-api-url={apiUrl}
+      data-msg-submitting={t.submitting}
+      data-msg-exists={t.exists}
+      data-msg-error={t.error}
+      data-msg-success={t.success}
+      id="subscribe-form"
+    >
+      <label class="sr-only" for="email">{t.emailLabel}</label>
       <div class="sub-row">
         <input
           id="email"
@@ -40,7 +49,7 @@ const formattedCount =
           placeholder="you@example.com"
           autocomplete="email"
         />
-        <button type="submit">Subscribe</button>
+        <button type="submit">{t.button}</button>
       </div>
       <p class="sub-status" data-status role="status" aria-live="polite"></p>
     </form>
@@ -162,7 +171,9 @@ const formattedCount =
     if (form && status) {
       form.addEventListener("submit", async (event) => {
         event.preventDefault();
-        status.textContent = "Submitting…";
+        // Copy is rendered into data-msg-* per locale, keeping this script language-agnostic.
+        const msg = form.dataset;
+        status.textContent = msg.msgSubmitting ?? "";
 
         // Empty base is valid: it means "same origin" (production). Passing it
         // straight through makes the fetch relative, which the edge worker
@@ -173,15 +184,15 @@ const formattedCount =
 
         const result = await submitSubscription(apiUrl, email);
         if (result.status === "exists") {
-          status.textContent = "You're already on the list.";
+          status.textContent = msg.msgExists ?? "";
           return;
         }
         if (result.status === "error") {
-          status.textContent = "Couldn't subscribe just now — try again shortly.";
+          status.textContent = msg.msgError ?? "";
           return;
         }
 
-        status.textContent = "You're in. Talk soon.";
+        status.textContent = msg.msgSuccess ?? "";
         form.reset();
       });
     }

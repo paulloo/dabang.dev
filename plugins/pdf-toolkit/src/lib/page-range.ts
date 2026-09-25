@@ -1,15 +1,17 @@
+import type { PdfError } from "./errors";
+
 export type PageRangeToken = { raw: string; start: number; end: number };
 
 export type PageRangeParse =
   | { ok: true; tokens: PageRangeToken[]; pages: number[] }
-  | { ok: false; error: string };
+  | { ok: false; error: PdfError };
 
 export function parsePageRange(
   input: string,
   pageCount: number,
 ): PageRangeParse {
   const compact = input.replace(/\s/g, "");
-  if (!compact) return { ok: false, error: "请输入页码范围" };
+  if (!compact) return { ok: false, error: { code: "rangeRequired" } };
 
   const tokens: PageRangeToken[] = [];
   const pages: number[] = [];
@@ -17,30 +19,30 @@ export function parsePageRange(
     const single = /^-?\d+$/.exec(raw);
     const range = /^(-?\d+)-(\d*)$/.exec(raw);
     if (!single && !range) {
-      return { ok: false, error: `无法识别的页码：${raw}` };
+      return { ok: false, error: { code: "rangeUnrecognized", raw } };
     }
 
     const start = Number(single?.[0] ?? range?.[1]);
     const end = single ? start : range?.[2] ? Number(range[2]) : pageCount;
     if (start < 1 || end < 1) {
-      return { ok: false, error: "页码必须从 1 开始" };
+      return { ok: false, error: { code: "rangeStartsAtOne" } };
     }
     if (start > pageCount) {
       return {
         ok: false,
-        error: `第 ${start} 页超出范围（共 ${pageCount} 页）`,
+        error: { code: "pageOutOfRange", page: start, pageCount },
       };
     }
     if (end > pageCount) {
       return {
         ok: false,
-        error: `第 ${end} 页超出范围（共 ${pageCount} 页）`,
+        error: { code: "pageOutOfRange", page: end, pageCount },
       };
     }
     if (start > end) {
       return {
         ok: false,
-        error: `范围 ${start}-${end} 的起始页大于结束页`,
+        error: { code: "rangeReversed", start, end },
       };
     }
 
@@ -64,11 +66,11 @@ export function toSplitSelection(
 
 export function toReorderSequence(
   parse: Extract<PageRangeParse, { ok: true }>,
-): { ok: true; order: number[] } | { ok: false; error: string } {
+): { ok: true; order: number[] } | { ok: false; error: PdfError } {
   const seen = new Set<number>();
   for (const page of parse.pages) {
     if (seen.has(page)) {
-      return { ok: false, error: `页码 ${page} 重复出现` };
+      return { ok: false, error: { code: "rangeDuplicate", page } };
     }
     seen.add(page);
   }

@@ -12,7 +12,13 @@
  * 能做到的最简单、最不容易错的形状。
  */
 import { useCallback, useState } from "react";
-import { DEFAULT_QUALITY, IMAGE_FORMATS, downloadBlob, downloadZip } from "@repo/image-core";
+import { useMessages } from "@repo/i18n";
+import {
+  DEFAULT_QUALITY,
+  IMAGE_FORMATS,
+  downloadBlob,
+  downloadZip,
+} from "@repo/image-core";
 import type { usePluginWorker } from "@repo/plugin-sdk";
 import {
   buildWatermarkOutputName,
@@ -20,7 +26,12 @@ import {
   type ExportFormatChoice,
 } from "./lib/export-format";
 import type { WatermarkQueueItem, WatermarkResult } from "./lib/batch";
-import { clampSettings, type WatermarkSettings } from "./lib/watermark-settings";
+import {
+  RENDER_ERRORS,
+  clampSettings,
+  type WatermarkSettings,
+} from "@repo/watermark-core/render";
+import { imageWatermarkMessages } from "./messages";
 import type { RenderPayload, RenderResult } from "./protocol";
 
 type RunFn = ReturnType<typeof usePluginWorker>["run"];
@@ -48,8 +59,11 @@ export type UseBatchExportResult = {
   exportAll: () => Promise<void>;
 };
 
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : "导出失败，请重试。";
+type Messages = (typeof imageWatermarkMessages)["en"];
+
+// 原样保留 worker 回传的英文原文，显示时再由 `localizeError` 按当前语言翻译。
+function errorMessage(error: unknown, m: Messages): string {
+  return error instanceof Error ? error.message : m.exportFailed;
 }
 
 type Succeeded = { filename: string; bytes: Uint8Array; mime: string };
@@ -75,6 +89,7 @@ async function renderQueueItem(
   run: RunFn,
   createObjectUrl: (blob: Blob) => string,
   revokeObjectUrl: (url: string | null | undefined) => void,
+  m: Messages,
 ): Promise<RenderOutcome> {
   try {
     const format = resolveExportFormat(outputFormat, item.file.type);
@@ -84,7 +99,11 @@ async function renderQueueItem(
       format,
       quality: DEFAULT_QUALITY,
     });
-    const filename = buildWatermarkOutputName(item.file.name, format, usedNames);
+    const filename = buildWatermarkOutputName(
+      item.file.name,
+      format,
+      usedNames,
+    );
     usedNames.add(filename);
     const mime = IMAGE_FORMATS[format].mime;
     const blob = new Blob([rendered.bytes as BlobPart], { type: mime });
@@ -98,9 +117,13 @@ async function renderQueueItem(
       format,
       clamped: rendered.clamped,
     };
-    return { status: "done", result, succeeded: { filename, bytes: rendered.bytes, mime } };
+    return {
+      status: "done",
+      result,
+      succeeded: { filename, bytes: rendered.bytes, mime },
+    };
   } catch (caught) {
-    return { status: "error", error: errorMessage(caught) };
+    return { status: "error", error: errorMessage(caught, m) };
   }
 }
 
@@ -112,19 +135,26 @@ function downloadResults(
   succeeded: readonly Succeeded[],
   totalCount: number,
   reportError: (message: string) => void,
+  m: Messages,
 ): void {
   if (succeeded.length === 0) {
-    reportError("全部导出失败，请检查错误后重试。");
+    reportError(m.allFailed);
     return;
   }
   if (totalCount === 1) {
     const only = succeeded[0];
-    downloadBlob(new Blob([only.bytes as BlobPart], { type: only.mime }), only.filename);
+    downloadBlob(
+      new Blob([only.bytes as BlobPart], { type: only.mime }),
+      only.filename,
+    );
     return;
   }
   downloadZip(
-    succeeded.map((entry) => ({ filename: entry.filename, bytes: entry.bytes })),
-    `watermark-${succeeded.length}张.zip`,
+    succeeded.map((entry) => ({
+      filename: entry.filename,
+      bytes: entry.bytes,
+    })),
+    m.zipName(succeeded.length),
   );
 }
 
@@ -141,11 +171,12 @@ export function useBatchExport({
   const [isExporting, setIsExporting] = useState(false);
   const [progress, setProgress] = useState<BatchExportProgress | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const m = useMessages(imageWatermarkMessages);
 
   const exportAll = useCallback(async () => {
     if (items.length === 0) return;
     if (settings.source.kind === "logo" && !hasLogo) {
-      setError("请先上传水印 Logo 图片。");
+      setError(RENDER_ERRORS.noLogo);
       return;
     }
 
@@ -168,10 +199,15 @@ export function useBatchExport({
         run,
         createObjectUrl,
         revokeObjectUrl,
+        m,
       );
       if (outcome.status === "done") {
         succeeded.push(outcome.succeeded);
-        patchItem(item.id, { status: "done", result: outcome.result, error: null });
+        patchItem(item.id, {
+          status: "done",
+          result: outcome.result,
+          error: null,
+        });
       } else {
         patchItem(item.id, { status: "error", error: outcome.error });
       }
@@ -180,7 +216,7 @@ export function useBatchExport({
 
     setIsExporting(false);
     setProgress(null);
-    downloadResults(succeeded, items.length, setError);
+    downloadResults(succeeded, items.length, setError, m);
   }, [
     items,
     settings,
@@ -190,6 +226,7 @@ export function useBatchExport({
     patchItem,
     createObjectUrl,
     revokeObjectUrl,
+    m,
   ]);
 
   return { isExporting, progress, error, exportAll };

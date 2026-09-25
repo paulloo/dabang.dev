@@ -29,16 +29,25 @@ describe("validateDpi", () => {
   });
 
   it("拒绝空值、非整数与越界值", () => {
-    expect(validateDpi("")).toEqual({ ok: false, error: "请输入 DPI" });
-    expect(validateDpi("abc")).toEqual({ ok: false, error: "DPI 必须是整数" });
-    expect(validateDpi("150.5")).toEqual({ ok: false, error: "DPI 必须是整数" });
+    expect(validateDpi("")).toEqual({
+      ok: false,
+      error: { code: "dpiRequired" },
+    });
+    expect(validateDpi("abc")).toEqual({
+      ok: false,
+      error: { code: "dpiInteger" },
+    });
+    expect(validateDpi("150.5")).toEqual({
+      ok: false,
+      error: { code: "dpiInteger" },
+    });
     expect(validateDpi("35")).toEqual({
       ok: false,
-      error: "DPI 需在 36 到 600 之间",
+      error: { code: "dpiRange", min: 36, max: 600 },
     });
     expect(validateDpi("601")).toEqual({
       ok: false,
-      error: "DPI 需在 36 到 600 之间",
+      error: { code: "dpiRange", min: 36, max: 600 },
     });
   });
 });

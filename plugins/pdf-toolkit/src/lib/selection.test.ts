@@ -13,13 +13,18 @@ describe("resolveSelection", () => {
   });
   it("reports parse errors", () => {
     const state = resolveSelection("split", "9", 3);
-    expect(state.rangeError).toBe("第 9 页超出范围（共 3 页）");
+    expect(state.rangeError).toEqual({
+      code: "pageOutOfRange",
+      page: 9,
+      pageCount: 3,
+    });
     expect(state.selected).toEqual([]);
   });
   it("reports duplicate pages only in reorder", () => {
-    expect(resolveSelection("reorder", "1,1", 3).rangeError).toBe(
-      "页码 1 重复出现",
-    );
+    expect(resolveSelection("reorder", "1,1", 3).rangeError).toEqual({
+      code: "rangeDuplicate",
+      page: 1,
+    });
     expect(resolveSelection("split", "1,1", 3).rangeError).toBeNull();
   });
 });

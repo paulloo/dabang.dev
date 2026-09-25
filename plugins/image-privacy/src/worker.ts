@@ -1,10 +1,17 @@
-import type { PluginWorkerRequest, PluginWorkerResponse } from "@repo/plugin-sdk";
+import type {
+  PluginWorkerRequest,
+  PluginWorkerResponse,
+} from "@repo/plugin-sdk";
 import { stripMetadata } from "./lib/strip";
-import type { StripRequestPayload, StripResult } from "./protocol";
+import {
+  STRIP_FAILED,
+  type StripRequestPayload,
+  type StripResult,
+} from "./protocol";
 
 function errorMessage(error: unknown): string {
   if (error instanceof Error) return error.message;
-  return typeof error === "string" ? error : "无法清除该文件的元数据，请重试。";
+  return typeof error === "string" ? error : STRIP_FAILED;
 }
 
 self.onmessage = (

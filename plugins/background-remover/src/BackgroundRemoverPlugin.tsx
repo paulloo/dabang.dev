@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
+import { useLocale, useMessages, type Locale } from "@repo/i18n";
 import { downloadZip } from "@repo/image-core";
 import {
+  capabilityText,
   clearModel,
   detectBackend,
   fetchModel,
@@ -10,6 +12,7 @@ import {
 } from "@repo/model-core";
 import { usePluginWorker } from "@repo/plugin-sdk";
 import { ISNET_ASSET } from "./config";
+import { BG_ERRORS } from "./errors";
 import {
   buildOutputName,
   buildSummary,
@@ -17,6 +20,13 @@ import {
   type QueueItem,
 } from "./lib/batch";
 import { composite, normalizeMask, type Background } from "./lib/postprocess";
+import {
+  bgMessages,
+  describeError,
+  describeSkipped,
+  type BgMessages,
+  type SkippedFile,
+} from "./messages";
 import type {
   InitPayload,
   InitResult,
@@ -24,8 +34,25 @@ import type {
   SegmentResult,
 } from "./protocol";
 
+// Errors are stored as raw codes/messages and translated at render time.
+type OpError =
+  | { kind: "skipped"; files: readonly SkippedFile[] }
+  | { kind: "error"; message: string };
+
 function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : "处理失败，请重试。";
+  return error instanceof Error ? error.message : BG_ERRORS.processingFailed;
+}
+
+function capabilityNote(
+  capability: CapabilityReport & { ok: true },
+  gpuFallback: string | null,
+  m: BgMessages,
+  locale: Locale,
+): string | null {
+  if (gpuFallback !== null)
+    return m.gpuFallback(gpuFallback || m.unknownReason);
+  if (capability.noteCode) return capabilityText(capability.noteCode, locale);
+  return capability.note;
 }
 
 function resizeMask(
@@ -39,7 +66,7 @@ function resizeMask(
   const target = new OffscreenCanvas(width, height);
   const targetContext = target.getContext("2d", { willReadFrequently: true });
   if (!sourceContext || !targetContext)
-    throw new Error("当前浏览器不支持图片处理画布");
+    throw new Error(BG_ERRORS.canvasUnsupported);
   const rgba = new Uint8ClampedArray(size * size * 4);
   for (let index = 0; index < mask.length; index += 1) {
     rgba[index * 4] = rgba[index * 4 + 1] = rgba[index * 4 + 2] = mask[index];
@@ -67,7 +94,7 @@ async function decode(
   try {
     const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
     const context = canvas.getContext("2d", { willReadFrequently: true });
-    if (!context) throw new Error("当前浏览器不支持图片处理画布");
+    if (!context) throw new Error(BG_ERRORS.canvasUnsupported);
     context.drawImage(bitmap, 0, 0);
     return {
       rgba: context.getImageData(0, 0, bitmap.width, bitmap.height).data,
@@ -87,7 +114,7 @@ async function encode(
 ): Promise<Blob> {
   const canvas = new OffscreenCanvas(width, height);
   const context = canvas.getContext("2d");
-  if (!context) throw new Error("当前浏览器不支持图片处理画布");
+  if (!context) throw new Error(BG_ERRORS.canvasUnsupported);
   context.putImageData(
     new ImageData(Uint8ClampedArray.from(rgba), width, height),
     0,
@@ -100,7 +127,11 @@ async function encode(
 }
 
 export function BackgroundRemoverPlugin() {
+  const m = useMessages(bgMessages);
+  const locale = useLocale();
   const [capability, setCapability] = useState<CapabilityReport | null>(null);
+  // Raw WebGPU session error when the worker fell back to CPU; "" = no detail.
+  const [gpuFallback, setGpuFallback] = useState<string | null>(null);
   const [cacheStatus, setCacheStatus] = useState<CacheStatus>("checking");
   const [progress, setProgress] = useState<{
     received: number;
@@ -113,7 +144,7 @@ export function BackgroundRemoverPlugin() {
   });
   const [outputFormat, setOutputFormat] = useState<"png" | "jpg">("png");
   const [busy, setBusy] = useState(false);
-  const [opError, setOpError] = useState<string | null>(null);
+  const [opError, setOpError] = useState<OpError | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const itemsRef = useRef(items);
@@ -153,10 +184,10 @@ export function BackgroundRemoverPlugin() {
 
   function addFiles(files: FileList | null): void {
     const accepted: QueueItem[] = [];
-    const rejected: string[] = [];
+    const rejected: SkippedFile[] = [];
     for (const file of files ? Array.from(files) : []) {
       const error = validateFile(file);
-      if (error) rejected.push(`${file.name}（${error}）`);
+      if (error) rejected.push({ name: file.name, reason: error });
       else
         accepted.push({
           id: crypto.randomUUID(),
@@ -168,12 +199,12 @@ export function BackgroundRemoverPlugin() {
         });
     }
     setItems((current) => [...current, ...accepted]);
-    setOpError(rejected.length ? `已跳过：${rejected.join("、")}` : null);
+    setOpError(rejected.length ? { kind: "skipped", files: rejected } : null);
   }
 
   async function loadModel(): Promise<void> {
     if (!capability?.ok)
-      throw new Error(capability?.reason ?? "正在检测设备能力");
+      throw new Error(capability?.reason ?? BG_ERRORS.capabilityPending);
     if (sessionReady) return;
     const controller = new AbortController();
     abortRef.current = controller;
@@ -192,18 +223,16 @@ export function BackgroundRemoverPlugin() {
         undefined,
         [modelBytes],
       );
-      setCapability({
-        ok: true,
-        backend: result.backend,
-        note:
-          result.backend === "wasm" && capability.backend === "webgpu"
-            ? `WebGPU 无法运行该模型，已回退到 CPU 模式，处理会明显变慢。原因：${result.fallbackReason ?? "未知"}`
-            : capability.note,
-      });
+      setCapability({ ...capability, backend: result.backend });
+      setGpuFallback(
+        result.backend === "wasm" && capability.backend === "webgpu"
+          ? (result.fallbackReason ?? "")
+          : null,
+      );
       setSessionReady(true);
     } catch (error) {
       if (!(error instanceof DOMException && error.name === "AbortError"))
-        setOpError(errorMessage(error));
+        setOpError({ kind: "error", message: errorMessage(error) });
       throw error;
     } finally {
       abortRef.current = null;
@@ -265,7 +294,7 @@ export function BackgroundRemoverPlugin() {
             url: URL.createObjectURL(blob),
             size: blob.size,
             bytes,
-            name: buildOutputName(item.file.name, ext),
+            name: buildOutputName(item.file.name, ext, m.outputSuffix),
           },
         });
       } catch (error) {
@@ -292,7 +321,7 @@ export function BackgroundRemoverPlugin() {
           filename: item.result!.name,
           bytes: item.result!.bytes,
         })),
-      "抠图结果.zip",
+      m.zipName,
     );
   }
 
@@ -301,37 +330,43 @@ export function BackgroundRemoverPlugin() {
     ? Math.round((progress.received / progress.total) * 100)
     : null;
   const modelSize = Math.round(ISNET_ASSET.sizeBytes / 1024 / 1024);
+  const note = capability?.ok
+    ? capabilityNote(capability, gpuFallback, m, locale)
+    : null;
+  const opErrorText = !opError
+    ? null
+    : opError.kind === "skipped"
+      ? describeSkipped(opError.files, m, locale)
+      : describeError(opError.message, m, locale);
 
   return (
     <div className="app-shell tool-page bg-tool">
       <header className="bg-hero">
         <p>LOCAL WEBGPU IMAGE TOOL</p>
-        <h1>本地抠图，图片不上传</h1>
-        <span>
-          仅首次下载约 {modelSize} MB 模型；之后可离线处理透明图与电商白底图。
-        </span>
+        <h1>{m.heroTitle}</h1>
+        <span>{m.heroBody(modelSize)}</span>
       </header>
       <main className="bg-workspace">
         <section className="model-panel" aria-live="polite">
           <div>
-            <small>分割模型</small>
+            <small>{m.segmentationModel}</small>
             <b>{ISNET_ASSET.label}</b>
             <span>
               {cacheStatus === "cached"
-                ? "已缓存"
+                ? m.cache.cached
                 : cacheStatus === "missing"
-                  ? "未下载"
-                  : "检查中"}
+                  ? m.cache.missing
+                  : m.cache.checking}
             </span>
           </div>
           {capability?.ok && (
-            <p className={capability.note ? "warning" : "ok"}>
-              {capability.note ?? "WebGPU 可用，推理在显卡中运行。"}
-            </p>
+            <p className={note ? "warning" : "ok"}>{note ?? m.webGpuOk}</p>
           )}
           {capability && !capability.ok && (
             <p className="error" role="alert">
-              {capability.reason}
+              {capability.reasonCode
+                ? capabilityText(capability.reasonCode, locale)
+                : capability.reason}
             </p>
           )}
           {progress && busy && (
@@ -355,12 +390,12 @@ export function BackgroundRemoverPlugin() {
                 disabled={busy || !capability?.ok}
                 onClick={() => void loadModel().catch(() => undefined)}
               >
-                {cacheStatus === "cached" ? "加载本地模型" : "下载并加载模型"}
+                {cacheStatus === "cached" ? m.loadCached : m.downloadAndLoad}
               </button>
             )}
             {busy && abortRef.current && (
               <button type="button" onClick={() => abortRef.current?.abort()}>
-                取消下载
+                {m.cancelDownload}
               </button>
             )}
             {cacheStatus === "cached" && (
@@ -374,7 +409,7 @@ export function BackgroundRemoverPlugin() {
                   })
                 }
               >
-                清除已下载模型
+                {m.clearModel}
               </button>
             )}
           </div>
@@ -391,8 +426,8 @@ export function BackgroundRemoverPlugin() {
             addFiles(event.dataTransfer.files);
           }}
         >
-          <b>拖入或选择图片</b>
-          <span>JPEG · PNG · WebP，支持批量</span>
+          <b>{m.dropTitle}</b>
+          <span>{m.dropHint}</span>
         </button>
         <input
           ref={inputRef}
@@ -411,34 +446,34 @@ export function BackgroundRemoverPlugin() {
             {items.map((item) => (
               <li key={item.id}>
                 <div className="preview-pair">
-                  <img src={item.sourceUrl} alt="原图" />
+                  <img src={item.sourceUrl} alt={m.original} />
                   {item.result ? (
-                    <img src={item.result.url} alt="抠图结果" />
+                    <img src={item.result.url} alt={m.result} />
                   ) : (
                     <span>
-                      {item.status === "processing" ? "处理中…" : "等待处理"}
+                      {item.status === "processing" ? m.processing : m.waiting}
                     </span>
                   )}
                 </div>
                 <div>
                   <b>{item.file.name}</b>
                   <small>
-                    {item.error ??
+                    {(item.error && describeError(item.error, m, locale)) ??
                       (item.result
                         ? `${(item.result.size / 1024).toFixed(0)} KB`
                         : item.status === "ready"
-                          ? "待处理"
+                          ? m.pending
                           : item.status)}
                   </small>
                 </div>
                 {item.result && (
                   <a href={item.result.url} download={item.result.name}>
-                    下载
+                    {m.download}
                   </a>
                 )}
                 <button
                   type="button"
-                  aria-label={`移除 ${item.file.name}`}
+                  aria-label={m.remove(item.file.name)}
                   disabled={item.status === "processing"}
                   onClick={() => remove(item.id)}
                 >
@@ -451,7 +486,7 @@ export function BackgroundRemoverPlugin() {
 
         <section className="output-panel">
           <fieldset>
-            <legend>背景</legend>
+            <legend>{m.background}</legend>
             <label>
               <input
                 type="radio"
@@ -461,7 +496,7 @@ export function BackgroundRemoverPlugin() {
                   setOutputFormat("png");
                 }}
               />{" "}
-              透明
+              {m.transparent}
             </label>
             <label>
               <input
@@ -471,12 +506,12 @@ export function BackgroundRemoverPlugin() {
                   setBackground({ kind: "color", hex: "#ffffff" })
                 }
               />{" "}
-              纯色
+              {m.solid}
             </label>
             {background.kind === "color" && (
               <input
                 type="color"
-                aria-label="背景颜色"
+                aria-label={m.backgroundColor}
                 value={background.hex}
                 onChange={(event) =>
                   setBackground({ kind: "color", hex: event.target.value })
@@ -486,7 +521,7 @@ export function BackgroundRemoverPlugin() {
           </fieldset>
           {background.kind === "color" && (
             <fieldset>
-              <legend>格式</legend>
+              <legend>{m.format}</legend>
               <label>
                 <input
                   type="radio"
@@ -513,14 +548,14 @@ export function BackgroundRemoverPlugin() {
             disabled={busy || items.length === 0 || !capability?.ok}
             onClick={() => void processAll()}
           >
-            {busy ? "处理中…" : `开始抠图 (${items.length})`}
+            {busy ? m.processing : m.start(items.length)}
           </button>
           {summary.doneCount > 1 && (
             <button type="button" disabled={busy} onClick={downloadAll}>
-              下载 ZIP ({summary.doneCount})
+              {m.downloadZip(summary.doneCount)}
             </button>
           )}
-          {opError && <p role="alert">{opError}</p>}
+          {opErrorText && <p role="alert">{opErrorText}</p>}
         </div>
       </main>
     </div>

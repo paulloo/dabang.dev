@@ -1,3 +1,4 @@
+import { DEFAULT_LOCALE, getMessages, type Locale } from "@repo/i18n";
 import { parsePluginManifest, type PluginManifest } from "@repo/plugin-sdk";
 import aiChatManifestRaw from "@repo/plugin-ai-chat/manifest.json";
 import backgroundRemoverManifestRaw from "@repo/plugin-background-remover/manifest.json";
@@ -9,6 +10,7 @@ import imageWatermarkManifestRaw from "@repo/plugin-image-watermark/manifest.jso
 import pdfToolkitManifestRaw from "@repo/plugin-pdf-toolkit/manifest.json";
 import videoCompressManifestRaw from "@repo/plugin-video-compress/manifest.json";
 import videoResizeManifestRaw from "@repo/plugin-video-resize/manifest.json";
+import { catalogMessages, networkKey } from "./messages";
 
 export function buildRegistry(rawManifests: unknown[]): PluginManifest[] {
   const manifests = rawManifests.map((entry) => parsePluginManifest(entry));
@@ -48,12 +50,9 @@ export const pluginRoutes: Record<string, string> = {
   "dev.dabang.ai.chat": "/ai-chat",
 };
 
-export function describeNetwork(network: PluginManifest["network"]): string {
-  if (network === false)
-    return "No network access — files never leave this device.";
-  if (network === "model-download-only")
-    return "One-time model download, then fully on-device.";
-  if (network === "optional-model-download")
-    return "Local-first — optional one-time model download only if you use it.";
-  return "Requires network access.";
+export function describeNetwork(
+  network: PluginManifest["network"],
+  locale: Locale = DEFAULT_LOCALE,
+): string {
+  return getMessages(catalogMessages, locale).network[networkKey(network)];
 }

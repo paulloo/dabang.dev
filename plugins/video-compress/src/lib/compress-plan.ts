@@ -1,9 +1,11 @@
+import { getMessages } from "@repo/i18n";
 import {
   fitWithin,
   type ConversionRequest,
   type QualityLevel,
   type SourceInfo,
 } from "@repo/video-core";
+import { compressMessages } from "../messages";
 
 export type CompressSettings = {
   // Subjective target quality, mapped downstream to mediabunny's QUALITY_*.
@@ -14,7 +16,7 @@ export type CompressSettings = {
 
 export function settingsError(settings: CompressSettings): string | null {
   if (!Number.isInteger(settings.maxWidth) || settings.maxWidth < 0) {
-    return "分辨率设置无效。";
+    return getMessages(compressMessages).invalidResolution;
   }
   return null;
 }

@@ -7,8 +7,17 @@ import {
   encodeImageDataToBytes,
   resolveBackground,
 } from "@repo/image-core/io";
-import type { PluginWorkerRequest, PluginWorkerResponse } from "@repo/plugin-sdk";
-import { canvasFromImageData, drawWatermark, hasLogoBitmap, setLogoBitmap } from "./lib/render";
+import type {
+  PluginWorkerRequest,
+  PluginWorkerResponse,
+} from "@repo/plugin-sdk";
+import {
+  RENDER_ERRORS,
+  canvasFromImageData,
+  drawWatermark,
+  hasLogoBitmap,
+  setLogoBitmap,
+} from "@repo/watermark-core/render";
 import type {
   PreviewPayload,
   PreviewResult,
@@ -16,6 +25,7 @@ import type {
   RenderResult,
   SetLogoPayload,
 } from "./protocol";
+import { WORKER_ERRORS, unsupportedRequest } from "./worker-errors";
 
 /**
  * @file 水印批量渲染，运行在主线程之外。
@@ -24,10 +34,8 @@ import type {
  * `render` 是无状态的单张调用：每次都重新解码，互不缓存彼此的结果——那会让
  * 内存占用随批量大小线性增长。真正值得缓存的只有两样：预览图的解码结果
  * （反复调参数不用重新解码同一张图）和 Logo 位图（批量里的每一张图都要用
- * 同一个 Logo，理由与缓存实现见 `lib/render.ts`）。
+ * 同一个 Logo，理由与缓存实现见 `@repo/watermark-core` 的 `src/lib/render.ts`）。
  */
-
-const NO_CANVAS = "当前浏览器不支持离屏画布，无法添加水印。";
 
 type PreviewCache = { file: Blob; maxSide: number; data: ImageData };
 
@@ -35,18 +43,25 @@ let previewCache: PreviewCache | null = null;
 
 function errorMessage(error: unknown): string {
   if (error instanceof Error) return error.message;
-  return typeof error === "string" ? error : "水印渲染失败，请重试。";
+  return typeof error === "string" ? error : WORKER_ERRORS.renderFailed;
 }
 
 function readImageData(canvas: OffscreenCanvas): ImageData {
   const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error(NO_CANVAS);
+  if (!ctx) throw new Error(RENDER_ERRORS.noCanvas);
   return ctx.getImageData(0, 0, canvas.width, canvas.height);
 }
 
 /** 引用相等判断"是不是同一份文件"：连续预览同一张图时调用方会传同一个 Blob。 */
-async function decodeForPreview(file: Blob, maxSide: number): Promise<ImageData> {
-  if (previewCache && previewCache.file === file && previewCache.maxSide === maxSide) {
+async function decodeForPreview(
+  file: Blob,
+  maxSide: number,
+): Promise<ImageData> {
+  if (
+    previewCache &&
+    previewCache.file === file &&
+    previewCache.maxSide === maxSide
+  ) {
     return previewCache.data;
   }
   const decoded = await decodeToImageData(file, { maxSide });
@@ -61,7 +76,11 @@ async function handlePreview(payload: PreviewPayload): Promise<PreviewResult> {
 
   const merged = readImageData(canvas);
   return {
-    bytes: new Uint8Array(merged.data.buffer, merged.data.byteOffset, merged.data.byteLength),
+    bytes: new Uint8Array(
+      merged.data.buffer,
+      merged.data.byteOffset,
+      merged.data.byteLength,
+    ),
     width: canvas.width,
     height: canvas.height,
   };
@@ -69,7 +88,7 @@ async function handlePreview(payload: PreviewPayload): Promise<PreviewResult> {
 
 async function handleRender(payload: RenderPayload): Promise<RenderResult> {
   if (payload.settings.source.kind === "logo" && !hasLogoBitmap()) {
-    throw new Error("请先上传水印 Logo 图片。");
+    throw new Error(RENDER_ERRORS.noLogo);
   }
 
   // 全分辨率单独解码，不经过预览缓存：批量导出时留住每一张的全尺寸位图会让
@@ -92,7 +111,12 @@ async function handleRender(payload: RenderPayload): Promise<RenderResult> {
     },
   );
 
-  return { bytes, width: canvas.width, height: canvas.height, clamped: decoded.clamped };
+  return {
+    bytes,
+    width: canvas.width,
+    height: canvas.height,
+    clamped: decoded.clamped,
+  };
 }
 
 async function handleSetLogo(payload: SetLogoPayload): Promise<null> {
@@ -131,7 +155,7 @@ self.onmessage = async (event: MessageEvent<PluginWorkerRequest<unknown>>) => {
     }
     // Never fall through silently: usePluginWorker only resolves on a reply, so
     // an unhandled type would leave the caller's promise pending forever.
-    throw new Error(`不支持的请求类型：${type}`);
+    throw new Error(unsupportedRequest(type));
   } catch (error) {
     const response: PluginWorkerResponse<never> = {
       requestId,

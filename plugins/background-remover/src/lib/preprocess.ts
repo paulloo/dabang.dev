@@ -1,3 +1,5 @@
+import { BG_ERRORS } from "../errors";
+
 export type PreprocessConfig = {
   size: number;
   mean: readonly [number, number, number];
@@ -11,11 +13,11 @@ export function toTensor(
   config: PreprocessConfig,
 ): Float32Array {
   if (width < 1 || height < 1 || rgba.length !== width * height * 4) {
-    throw new Error("图片像素尺寸无效");
+    throw new Error(BG_ERRORS.invalidPixels);
   }
   const { size, mean, std } = config;
   if (!Number.isInteger(size) || size < 1 || std.some((value) => value === 0)) {
-    throw new Error("模型预处理配置无效");
+    throw new Error(BG_ERRORS.invalidPreprocess);
   }
   const plane = size * size;
   const output = new Float32Array(plane * 3);

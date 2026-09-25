@@ -2,16 +2,18 @@
 //
 // Explicit per-file override: the repo-root vitest.workspace.ts doesn't reliably
 // propagate each project's own environment setting, so pin it here too.
+import { setLocale } from "@repo/i18n";
 import { act, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { VideoQueueList } from "./VideoQueueList";
 import type { QueueItem } from "../queue/types";
 
 // React's act() checks this flag before allowing synchronous flushing in a
 // non-browser test environment; happy-dom doesn't set it automatically.
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT =
-  true;
+(
+  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+).IS_REACT_ACT_ENVIRONMENT = true;
 
 let container: HTMLDivElement | null = null;
 let root: Root | null = null;
@@ -47,6 +49,8 @@ function mount(ui: ReactElement): HTMLDivElement {
 
 const noop = () => {};
 
+beforeEach(() => setLocale("en"));
+
 describe("VideoQueueList: video-compress regression guard (no selectedId/onSelect)", () => {
   // This is the branch's biggest regression risk for a plugin it never meant
   // to touch — video-compress passes neither prop and must render exactly as
@@ -57,7 +61,7 @@ describe("VideoQueueList: video-compress regression guard (no selectedId/onSelec
       <VideoQueueList
         items={[fakeItem("a")]}
         isProcessing={false}
-        downloadTitle="下载结果"
+        downloadTitle="Download result"
         renderSubline={() => "1.0 MB"}
         onRetry={noop}
         onRemove={noop}
@@ -79,7 +83,7 @@ describe("VideoQueueList: selectable row (video-resize passes onSelect)", () => 
       <VideoQueueList
         items={[fakeItem("a")]}
         isProcessing={false}
-        downloadTitle="下载结果"
+        downloadTitle="Download result"
         renderSubline={() => "1.0 MB"}
         onRetry={noop}
         onRemove={noop}
@@ -100,5 +104,40 @@ describe("VideoQueueList: selectable row (video-resize passes onSelect)", () => 
     // The download/retry/remove controls must stay real, separately
     // operable elements — not swallowed into one giant toggle.
     expect(row?.querySelector("button.icon-button.ghost")).not.toBeNull();
+  });
+});
+
+describe("VideoQueueList: localized controls", () => {
+  it("labels the remove button in English by default", () => {
+    const el = mount(
+      <VideoQueueList
+        items={[fakeItem("a")]}
+        isProcessing={false}
+        downloadTitle="Download result"
+        renderSubline={() => "1.0 MB"}
+        onRetry={noop}
+        onRemove={noop}
+      />,
+    );
+    expect(
+      el.querySelector("button.icon-button.ghost")?.getAttribute("aria-label"),
+    ).toBe("Remove");
+  });
+
+  it("labels the remove button in Chinese when the locale is zh", () => {
+    act(() => setLocale("zh"));
+    const el = mount(
+      <VideoQueueList
+        items={[fakeItem("a")]}
+        isProcessing={false}
+        downloadTitle="下载结果"
+        renderSubline={() => "1.0 MB"}
+        onRetry={noop}
+        onRemove={noop}
+      />,
+    );
+    expect(
+      el.querySelector("button.icon-button.ghost")?.getAttribute("aria-label"),
+    ).toBe("移除");
   });
 });

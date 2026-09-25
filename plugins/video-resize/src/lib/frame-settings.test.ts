@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { setLocale } from "@repo/i18n";
+import { beforeEach, describe, expect, it } from "vitest";
 import type { SourceInfo } from "@repo/video-core";
 import {
   frameSettingsError,
@@ -75,6 +76,15 @@ describe("resolveFrame: scale mode", () => {
 });
 
 describe("frameSettingsError", () => {
+  beforeEach(() => setLocale("en"));
+
+  it("returns the Chinese message when the locale is zh", () => {
+    setLocale("zh");
+    expect(frameSettingsError({ mode: "scale", percent: 10 })).toBe(
+      "缩放比例需在 25% 到 200% 之间。",
+    );
+  });
+
   it("accepts valid settings in all three modes", () => {
     expect(
       frameSettingsError({
@@ -102,7 +112,7 @@ describe("frameSettingsError", () => {
         height: 600,
         lockAspect: false,
       }),
-    ).toBe("宽高必须是 2 到 7680 之间的偶数。");
+    ).toBe("Width and height must be even numbers from 2 to 7680.");
   });
 
   it("rejects out-of-range dimensions in exact mode", () => {
@@ -113,7 +123,7 @@ describe("frameSettingsError", () => {
         height: 600,
         lockAspect: false,
       }),
-    ).toBe("宽高必须是 2 到 7680 之间的偶数。");
+    ).toBe("Width and height must be even numbers from 2 to 7680.");
   });
 
   it("ignores the height field in exact mode while aspect is locked", () => {
@@ -129,10 +139,10 @@ describe("frameSettingsError", () => {
 
   it("rejects an out-of-range percent in scale mode", () => {
     expect(frameSettingsError({ mode: "scale", percent: 10 })).toBe(
-      "缩放比例需在 25% 到 200% 之间。",
+      "Scale must be between 25% and 200%.",
     );
     expect(frameSettingsError({ mode: "scale", percent: 300 })).toBe(
-      "缩放比例需在 25% 到 200% 之间。",
+      "Scale must be between 25% and 200%.",
     );
   });
 
@@ -151,7 +161,7 @@ describe("frameSettingsError", () => {
         portraitSource,
       ),
     ).toBe(
-      "锁定宽高比时，按当前源视频比例换算出的高度为 8888px，超出了 2 到 7680 的范围，请调整宽度。",
+      "With the aspect ratio locked, this source works out to a height of 8888px, outside the 2–7680 range. Adjust the width.",
     );
   });
 

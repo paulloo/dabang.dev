@@ -1,9 +1,12 @@
+import { useMessages } from "@repo/i18n";
 import { memo } from "react";
 import type {
   PageThumbnails,
   ThumbnailState,
 } from "../hooks/use-page-thumbnails";
-import { pageLabel, type EditAction, type EditedPage } from "../lib/page-edits";
+import { pageLabel } from "../lib/edit-announcements";
+import type { EditAction, EditedPage } from "../lib/page-edits";
+import { organizeMessages } from "../modes/organize-messages";
 import { PageThumb } from "./PageThumb";
 
 export interface OrganizeCardProps {
@@ -22,7 +25,9 @@ export const OrganizeCard = memo(function OrganizeCard(
   props: OrganizeCardProps,
 ) {
   const { page, index, total, thumbnail, observe, onAction, onBlankId } = props;
-  const label = pageLabel(page, index);
+  const messages = useMessages(organizeMessages);
+  const m = messages.card;
+  const label = pageLabel(page, index, messages);
   const isSource = page.kind === "source";
 
   return (
@@ -58,36 +63,36 @@ export const OrganizeCard = memo(function OrganizeCard(
       </span>
       <span className="organize-meta">
         <b>{index + 1}</b>
-        <small>{isSource ? `原 ${page.sourcePage}` : "空白"}</small>
+        <small>{isSource ? m.original(page.sourcePage) : m.blank}</small>
       </span>
       <div className="organize-actions">
         <button
           type="button"
-          aria-label={`将${label}左转 90 度`}
+          aria-label={m.rotateLeft(label)}
           onClick={() => onAction({ type: "rotate", id: page.id, delta: -90 })}
         >
           ↺
         </button>
         <button
           type="button"
-          aria-label={`将${label}右转 90 度`}
+          aria-label={m.rotateRight(label)}
           onClick={() => onAction({ type: "rotate", id: page.id, delta: 90 })}
         >
           ↻
         </button>
         <button
           type="button"
-          aria-label={`删除${label}`}
+          aria-label={m.remove(label)}
           onClick={() => onAction({ type: "remove", id: page.id })}
         >
           ✕
         </button>
         <details>
-          <summary aria-label={`${label}的更多操作`}>⋯</summary>
+          <summary aria-label={m.more(label)}>⋯</summary>
           <div className="organize-more">
             <button
               type="button"
-              aria-label={`在${label}后插入空白页`}
+              aria-label={m.insertAfter(label)}
               onClick={() =>
                 onAction({
                   type: "insertBlankAfter",
@@ -96,27 +101,27 @@ export const OrganizeCard = memo(function OrganizeCard(
                 })
               }
             >
-              插入空白页
+              {m.insertBlank}
             </button>
             <button
               type="button"
-              aria-label={`将${label}前移`}
+              aria-label={m.moveEarlierAria(label)}
               disabled={index === 0}
               onClick={() =>
                 onAction({ type: "move", id: page.id, toIndex: index - 1 })
               }
             >
-              前移
+              {m.moveEarlier}
             </button>
             <button
               type="button"
-              aria-label={`将${label}后移`}
+              aria-label={m.moveLaterAria(label)}
               disabled={index === total - 1}
               onClick={() =>
                 onAction({ type: "move", id: page.id, toIndex: index + 1 })
               }
             >
-              后移
+              {m.moveLater}
             </button>
           </div>
         </details>

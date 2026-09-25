@@ -17,7 +17,11 @@ describe("reorderPdf", () => {
   });
   it("rejects empty and out-of-range orders", async () => {
     const bytes = await makePdf([101]);
-    await expect(reorderPdf(bytes, [])).rejects.toThrow("至少要保留一页");
-    await expect(reorderPdf(bytes, [2])).rejects.toThrow("第 2 页超出范围");
+    await expect(reorderPdf(bytes, [])).rejects.toMatchObject({
+      detail: { code: "reorderKeepOnePage" },
+    });
+    await expect(reorderPdf(bytes, [2])).rejects.toMatchObject({
+      detail: { code: "pageOutOfRange", page: 2 },
+    });
   });
 });

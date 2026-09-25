@@ -8,5 +8,11 @@
   "network": false,
   "inputs": ["image/jpeg", "image/png", "image/webp"],
   "outputs": ["image/jpeg", "image/png", "image/webp", "application/zip"],
-  "capabilities": ["batch", "offline"]
+  "capabilities": ["batch", "offline"],
+  "translations": {
+    "zh": {
+      "name": "图片隐私清理",
+      "description": "在浏览器内查看并无损清除 JPEG/PNG/WebP 图片中的 EXIF/GPS/XMP 元数据，支持单张或批量处理，可打包 ZIP 导出。"
+    }
+  }
 }

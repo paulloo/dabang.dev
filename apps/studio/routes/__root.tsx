@@ -1,44 +1,47 @@
+import { useMessages } from "@repo/i18n";
 import { createRootRoute, Link, Outlet } from "@tanstack/react-router";
+import { LocaleSwitcher } from "@/components/LocaleSwitcher";
+import { shellMessages } from "@/lib/messages";
 
 export const Route = createRootRoute({
   component: RootLayout,
 });
 
 function RootLayout() {
+  const m = useMessages(shellMessages);
   return (
     <div className="studio-app">
       <a className="studio-skip-link" href="#studio-content">
-        跳到主要内容
+        {m.skipLink}
       </a>
       <header className="studio-topbar">
         <div className="studio-topbar-inner">
-          <Link
-            className="studio-wordmark"
-            to="/"
-            aria-label="Dabang Local Studio 首页"
-          >
+          <Link className="studio-wordmark" to="/" aria-label={m.homeLabel}>
             <span>dabang</span>
             <b>.local</b>
           </Link>
 
-          <nav className="studio-tool-nav" aria-label="本地工具">
+          <nav className="studio-tool-nav" aria-label={m.toolNav}>
             <Link to="/image-optimize" activeProps={{ "aria-current": "page" }}>
               <ToolIcon type="image" />
-              <span>Image</span>
+              <span>{m.image}</span>
             </Link>
             <Link to="/video-compress" activeProps={{ "aria-current": "page" }}>
               <ToolIcon type="video" />
-              <span>Video</span>
+              <span>{m.video}</span>
             </Link>
             <Link to="/ai-chat" activeProps={{ "aria-current": "page" }}>
               <ToolIcon type="ai" />
-              <span>Local AI</span>
+              <span>{m.ai}</span>
             </Link>
           </nav>
 
-          <div className="studio-trust">
-            <span className="studio-trust-dot" aria-hidden="true" />
-            Local processing
+          <div className="studio-topbar-end">
+            <div className="studio-trust">
+              <span className="studio-trust-dot" aria-hidden="true" />
+              {m.trust}
+            </div>
+            <LocaleSwitcher />
           </div>
         </div>
       </header>

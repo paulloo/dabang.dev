@@ -1,3 +1,4 @@
+import { modelCoreMessages } from "./messages";
 import type { ModelAsset } from "./registry";
 
 export type ProgressFn = (received: number, total: number | null) => void;
@@ -60,7 +61,9 @@ function toError(value: unknown): Error {
 
 /** 把逐镜像失败记录拼成一条可读摘要，附在最终抛出的错误信息里。 */
 function summarizeFailures(failures: readonly MirrorFailure[]): string {
-  return failures.map((failure) => `${failure.url} → ${failure.error.message}`).join("; ");
+  return failures
+    .map((failure) => `${failure.url} → ${failure.error.message}`)
+    .join("; ");
 }
 
 /**
@@ -98,21 +101,24 @@ export async function downloadModel(
       const buffer = await readBody(response, onProgress);
       if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
       if ((await sha256Hex(buffer)) !== expected) {
-        failures.push({ url, error: new Error("校验失败") });
+        failures.push({ url, error: new Error("checksum mismatch") });
         continue;
       }
 
       return buffer;
     } catch (error) {
       // 用户主动取消不是「这个镜像不行」，不能吞掉去试下一个。
-      if (error instanceof DOMException && error.name === "AbortError") throw error;
+      if (error instanceof DOMException && error.name === "AbortError")
+        throw error;
       failures.push({ url, error: toError(error) });
       continue;
     }
   }
 
+  // Always English: this can run inside a worker, which can't see the locale.
+  // The main thread translates it with `localizeModelError`.
   throw new Error(
-    `模型下载失败：所有下载源均不可用，请检查网络后重试。（${summarizeFailures(failures)}）`,
+    `${modelCoreMessages.en.downloadFailed} (${summarizeFailures(failures)})`,
     { cause: failures.map((failure) => failure.error) },
   );
 }

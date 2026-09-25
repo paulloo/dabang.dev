@@ -7,6 +7,8 @@ const env = loadEnv(process.env.NODE_ENV || "development", "../..", "");
 Object.assign(process.env, env);
 
 export default defineConfig({
+  // Absolute base for canonical/hreflang URLs.
+  site: "https://dabang.dev",
   srcDir: ".",
   publicDir: "./public",
   outDir: "./dist",

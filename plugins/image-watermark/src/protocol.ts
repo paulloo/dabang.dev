@@ -1,5 +1,5 @@
 import type { ImageFormat } from "@repo/image-core/io";
-import type { WatermarkSettings } from "./lib/watermark-settings";
+import type { WatermarkSettings } from "@repo/watermark-core/render";
 
 /**
  * 预览位图的最长边像素数。
@@ -33,7 +33,11 @@ export type PreviewPayload = {
 };
 
 /** 预览位图的原始 RGBA 像素，交给调用方直接 `new ImageData(...)` 展示，不经编码。 */
-export type PreviewResult = { bytes: Uint8Array; width: number; height: number };
+export type PreviewResult = {
+  bytes: Uint8Array;
+  width: number;
+  height: number;
+};
 
 /**
  * 按原始分辨率渲染并编码导出一张图。

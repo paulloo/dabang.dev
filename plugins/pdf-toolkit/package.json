@@ -14,7 +14,9 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@repo/i18n": "workspace:*",
     "@repo/plugin-sdk": "workspace:*",
+    "@repo/watermark-core": "workspace:*",
     "fflate": "^0.8.2",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^6.2.108",

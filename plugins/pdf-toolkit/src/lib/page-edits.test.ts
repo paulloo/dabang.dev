@@ -5,7 +5,6 @@ import {
   editReducer,
   isDirty,
   normalizeQuarter,
-  pageLabel,
   summarizeEdits,
   toOrganizeOps,
   type EditAction,
@@ -190,7 +189,7 @@ describe("editReducer", () => {
   });
 });
 
-describe("isDirty / summarizeEdits / toOrganizeOps / pageLabel", () => {
+describe("isDirty / summarizeEdits / toOrganizeOps", () => {
   it("detects rotation and order changes", () => {
     expect(
       isDirty(
@@ -240,15 +239,5 @@ describe("isDirty / summarizeEdits / toOrganizeOps / pageLabel", () => {
       { kind: "blank", sizeFrom: 1, rotationDelta: 0 },
       { kind: "source", sourcePage: 2, rotationDelta: 0 },
     ]);
-  });
-
-  it("labels source and blank pages", () => {
-    const state = apply(createEditState(2), {
-      type: "insertBlankAfter",
-      id: "p1",
-      newId: "b1",
-    });
-    expect(pageLabel(state.pages[0], 0)).toBe("第 1 页");
-    expect(pageLabel(state.pages[1], 1)).toBe("第 2 位的空白页");
   });
 });

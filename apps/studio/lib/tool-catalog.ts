@@ -1,4 +1,6 @@
+import { DEFAULT_LOCALE, LOCALES, getMessages, type Locale } from "@repo/i18n";
 import type { PluginManifest } from "@repo/plugin-sdk";
+import { catalogMessages, networkKey } from "./messages";
 
 /**
  * The tool catalog is derived entirely from plugin manifests — no per-tool
@@ -13,13 +15,21 @@ export type ToolCategory =
   | "AI"
   | "Other";
 
+/** Stable tag keys; display text comes from `catalogMessages`. */
+export type ToolTag =
+  | "Batch"
+  | "Local-only"
+  | "One-time download"
+  | "Optional model"
+  | "Offline";
+
 export interface CatalogEntry {
   manifest: PluginManifest;
   route: string;
   category: ToolCategory;
-  /** Short human tags shown on the card, e.g. "Batch", "Local-only". */
-  tags: string[];
-  /** Lowercased haystack for client-side search. */
+  /** Short tag keys shown on the card, e.g. "Batch", "Local-only". */
+  tags: ToolTag[];
+  /** Lowercased haystack for client-side search, covering every locale. */
   searchText: string;
 }
 
@@ -72,8 +82,8 @@ export function deriveCategory(manifest: PluginManifest): ToolCategory {
 }
 
 /** Human-facing capability/privacy tags for a tool card. */
-export function deriveTags(manifest: PluginManifest): string[] {
-  const tags: string[] = [];
+export function deriveTags(manifest: PluginManifest): ToolTag[] {
+  const tags: ToolTag[] = [];
   const caps = manifest.capabilities ?? [];
   if (caps.includes("batch")) tags.push("Batch");
   if (manifest.network === false) tags.push("Local-only");
@@ -86,11 +96,43 @@ export function deriveTags(manifest: PluginManifest): string[] {
 }
 
 /** Short badge label for the tool card's top-line status indicator. */
-export function getNetworkBadgeLabel(network: PluginManifest["network"]): string {
-  if (network === false) return "Local only";
-  if (network === "model-download-only") return "One-time download";
-  if (network === "optional-model-download") return "Local first";
-  return "Network opt-in";
+export function getNetworkBadgeLabel(
+  network: PluginManifest["network"],
+  locale: Locale = DEFAULT_LOCALE,
+): string {
+  return getMessages(catalogMessages, locale).badges[networkKey(network)];
+}
+
+/** Manifest name/description in the given locale, falling back to English. */
+export function localizeManifest(
+  manifest: PluginManifest,
+  locale: Locale,
+): Pick<PluginManifest, "name" | "description"> {
+  const translated =
+    locale === "en" ? undefined : manifest.translations?.[locale];
+  return (
+    translated ?? { name: manifest.name, description: manifest.description }
+  );
+}
+
+// Search must work in whichever language the visitor types, not just the UI locale.
+function buildSearchText(
+  manifest: PluginManifest,
+  category: ToolCategory,
+  tags: readonly ToolTag[],
+): string {
+  return LOCALES.flatMap((locale) => {
+    const { name, description } = localizeManifest(manifest, locale);
+    const labels = getMessages(catalogMessages, locale);
+    return [
+      name,
+      description,
+      labels.categories[category],
+      ...tags.map((tag) => labels.tags[tag]),
+    ];
+  })
+    .join(" ")
+    .toLowerCase();
 }
 
 export function toCatalogEntry(
@@ -99,9 +141,7 @@ export function toCatalogEntry(
 ): CatalogEntry {
   const category = deriveCategory(manifest);
   const tags = deriveTags(manifest);
-  const searchText = [manifest.name, manifest.description, category, ...tags]
-    .join(" ")
-    .toLowerCase();
+  const searchText = buildSearchText(manifest, category, tags);
   return { manifest, route, category, tags, searchText };
 }
 

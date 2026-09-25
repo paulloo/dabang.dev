@@ -1,3 +1,6 @@
+import { getMessages } from "@repo/i18n";
+import { videoCoreMessages } from "../messages";
+
 export type FitMode = "cover" | "contain" | "fill";
 
 export type Dimensions = {
@@ -47,7 +50,9 @@ export function scaleDimensions(
 export function ratioDimensions(ratio: string, shortSide: number): Dimensions {
   const [rawW, rawH] = ratio.split(":").map(Number);
   if (!rawW || !rawH) {
-    throw new Error(`比例格式无效：${ratio}`);
+    throw new Error(
+      getMessages(videoCoreMessages).geometry.invalidRatio(ratio),
+    );
   }
   const scale = shortSide / Math.min(rawW, rawH);
   return {

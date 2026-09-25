@@ -6,7 +6,16 @@ import {
 import type { OpenedPdf, ThumbnailResult } from "../lib/thumbnail-renderer";
 
 export type ThumbnailState =
-  | { status: "ready"; url: string; width: number; height: number }
+  | {
+      status: "ready";
+      url: string;
+      /** 位图像素 */
+      width: number;
+      height: number;
+      /** 页面可见尺寸（pt） */
+      pageWidth: number;
+      pageHeight: number;
+    }
   | { status: "error" };
 
 export type PageThumbnails = {
@@ -94,6 +103,8 @@ export function usePageThumbnails(file: File | null): PageThumbnails {
                 url,
                 width: result.width,
                 height: result.height,
+                pageWidth: result.pageWidth,
+                pageHeight: result.pageHeight,
               }),
             }));
           },

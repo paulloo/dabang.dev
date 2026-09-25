@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { setLocale } from "@repo/i18n";
+import { beforeEach, describe, expect, it } from "vitest";
 import {
   buildOutputName,
   buildSummary,
@@ -13,18 +14,29 @@ function fakeFile(name: string, type: string, size: number): File {
 }
 
 describe("validateFile", () => {
+  beforeEach(() => setLocale("en"));
+
   it("accepts a supported JPEG", () => {
     expect(validateFile(fakeFile("a.jpg", "image/jpeg", 1024))).toBeNull();
   });
 
   it("rejects an unsupported type and extension", () => {
-    expect(validateFile(fakeFile("a.txt", "text/plain", 1024))).toBe("格式不支持");
+    expect(validateFile(fakeFile("a.txt", "text/plain", 1024))).toBe(
+      "Unsupported format",
+    );
   });
 
   it("rejects a file over 100 MB", () => {
     expect(
       validateFile(fakeFile("a.png", "image/png", 100 * 1024 * 1024 + 1)),
-    ).toBe("超过 100 MB");
+    ).toBe("Over 100 MB");
+  });
+
+  it("reports the reason in Chinese when the locale is zh", () => {
+    setLocale("zh");
+    expect(validateFile(fakeFile("a.txt", "text/plain", 1024))).toBe(
+      "格式不支持",
+    );
   });
 });
 

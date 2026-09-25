@@ -1,5 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
+import { useLocale, useMessages, type Locale } from "@repo/i18n";
+import { catalogMessages, homeMessages } from "@/lib/messages";
 import {
   describeNetwork,
   pluginRegistry,
@@ -10,6 +12,7 @@ import {
   filterCatalog,
   getNetworkBadgeLabel,
   groupByCategory,
+  localizeManifest,
   presentCategories,
   type CatalogEntry,
   type ToolCategory,
@@ -19,22 +22,10 @@ export const Route = createFileRoute("/")({
   component: StudioHome,
 });
 
-// Real-scenario templates the platform will ship (strategy §6, layer 3). Shown
-// now as a scaffold so the workspace vision is legible before the engine exists.
-const TEMPLATE_SCENARIOS = [
-  "TikTok Shop product images",
-  "Amazon listing images",
-  "Shopify product photos",
-  "小红书 post images",
-  "YouTube thumbnails",
-  "PDF knowledge base",
-];
-
 function StudioHome() {
-  const catalog = useMemo(
-    () => buildCatalog(pluginRegistry, pluginRoutes),
-    [],
-  );
+  const m = useMessages(homeMessages);
+  const labels = useMessages(catalogMessages);
+  const catalog = useMemo(() => buildCatalog(pluginRegistry, pluginRoutes), []);
   const categories = useMemo(() => presentCategories(catalog), [catalog]);
 
   const [query, setQuery] = useState("");
@@ -57,42 +48,34 @@ function StudioHome() {
         <div className="studio-launch-copy">
           <p className="studio-kicker">
             <span aria-hidden="true" />
-            Local workspace
+            {m.kicker}
           </p>
           <h1>
-            Your files.
-            <br />
-            Your tools.
-            <br />
-            On your device.
+            {m.titleLines.map((line, index) => (
+              <span key={line}>
+                {index > 0 && <br />}
+                {line}
+              </span>
+            ))}
           </h1>
-          <p className="studio-lede">
-            A private, composable workspace that runs where your files are.
-            图片、视频、AI 都在浏览器里完成 — 无需上传，无需账号，打开即用。
-          </p>
+          <p className="studio-lede">{m.lede}</p>
         </div>
 
-        <aside className="studio-runtime" aria-label="Local runtime">
+        <aside className="studio-runtime" aria-label={m.runtimeLabel}>
           <div className="studio-runtime-head">
             <span>
               <i aria-hidden="true" />
-              Workspace ready
+              {m.runtimeReady}
             </span>
-            <small>ON DEVICE</small>
+            <small>{m.runtimeBadge}</small>
           </div>
           <dl>
-            <div>
-              <dt>Files</dt>
-              <dd>Stay here</dd>
-            </div>
-            <div>
-              <dt>Account</dt>
-              <dd>Not needed</dd>
-            </div>
-            <div>
-              <dt>Runtime</dt>
-              <dd>Browser native</dd>
-            </div>
+            {m.runtimeFacts.map(([term, value]) => (
+              <div key={term}>
+                <dt>{term}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
           </dl>
         </aside>
       </section>
@@ -100,11 +83,11 @@ function StudioHome() {
       <section className="studio-tools" aria-labelledby="studio-tools-title">
         <div className="studio-tools-head">
           <div>
-            <p className="studio-kicker">Tools</p>
-            <h2 id="studio-tools-title">Pick a capability</h2>
+            <p className="studio-kicker">{m.toolsKicker}</p>
+            <h2 id="studio-tools-title">{m.toolsTitle}</h2>
           </div>
           <span className="studio-tools-count">
-            {catalog.length} tool{catalog.length === 1 ? "" : "s"} · ready now
+            {m.toolsCount(catalog.length)}
           </span>
         </div>
 
@@ -115,18 +98,18 @@ function StudioHome() {
               type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search tools — try “webp”, “video”, “exif”"
-              aria-label="Search tools"
+              placeholder={m.searchPlaceholder}
+              aria-label={m.searchLabel}
             />
           </div>
-          <div className="studio-chips" role="group" aria-label="Filter by category">
+          <div className="studio-chips" role="group" aria-label={m.filterLabel}>
             <button
               type="button"
               className={`studio-chip${activeCategory === "All" ? " is-active" : ""}`}
               aria-pressed={activeCategory === "All"}
               onClick={() => setActiveCategory("All")}
             >
-              All
+              {m.all}
             </button>
             {categories.map((category) => (
               <button
@@ -136,7 +119,7 @@ function StudioHome() {
                 aria-pressed={activeCategory === category}
                 onClick={() => setActiveCategory(category)}
               >
-                {category}
+                {labels.categories[category]}
               </button>
             ))}
           </div>
@@ -144,7 +127,7 @@ function StudioHome() {
 
         {groups.length === 0 ? (
           <div className="studio-empty">
-            <p>No tools match “{query}”.</p>
+            <p>{m.noMatch(query)}</p>
             <button
               type="button"
               className="studio-textbtn"
@@ -153,14 +136,14 @@ function StudioHome() {
                 setActiveCategory("All");
               }}
             >
-              Clear search
+              {m.clearSearch}
             </button>
           </div>
         ) : (
           groups.map((group) => (
             <div className="studio-group" key={group.category}>
               <div className="studio-group-head">
-                <h3>{group.category}</h3>
+                <h3>{labels.categories[group.category]}</h3>
                 <span>{group.entries.length}</span>
               </div>
               <ul className="studio-tool-grid">
@@ -175,89 +158,78 @@ function StudioHome() {
         )}
       </section>
 
-      <section className="studio-next" aria-label="Coming to the workspace">
+      <section className="studio-next" aria-label={m.nextLabel}>
         <article className="studio-scaffold">
           <header>
-            <span className="studio-tag-soon">Coming</span>
-            <h3>Workflows</h3>
+            <span className="studio-tag-soon">{m.coming}</span>
+            <h3>{m.workflowsTitle}</h3>
           </header>
-          <p>
-            Chain tools into one repeatable flow — import → resize → convert →
-            clean → export — and run it in a single pass.
-          </p>
+          <p>{m.workflowsBody}</p>
           <div className="studio-flow" aria-hidden="true">
-            <span>Import</span>
-            <i>→</i>
-            <span>Resize</span>
-            <i>→</i>
-            <span>WebP</span>
-            <i>→</i>
-            <span>Clean EXIF</span>
-            <i>→</i>
-            <span>ZIP</span>
+            {m.flowSteps.map((step, index) => (
+              <Fragment key={step}>
+                {index > 0 && <i>→</i>}
+                <span>{step}</span>
+              </Fragment>
+            ))}
           </div>
         </article>
 
         <article className="studio-scaffold">
           <header>
-            <span className="studio-tag-soon">Coming</span>
-            <h3>Templates</h3>
+            <span className="studio-tag-soon">{m.coming}</span>
+            <h3>{m.templatesTitle}</h3>
           </header>
-          <p>
-            One-click presets tuned for real scenarios, so the right settings are
-            already chosen for you.
-          </p>
+          <p>{m.templatesBody}</p>
+          {/* Real-scenario templates the platform will ship (strategy §6, layer 3),
+              shown as a scaffold so the vision is legible before the engine exists. */}
           <ul className="studio-template-list">
-            {TEMPLATE_SCENARIOS.map((scenario) => (
+            {m.templates.map((scenario) => (
               <li key={scenario}>{scenario}</li>
             ))}
           </ul>
         </article>
       </section>
 
-      <section className="studio-local-strip" aria-label="Why local-first">
-        <article>
-          <span>01</span>
-          <div>
-            <h2>No upload</h2>
-            <p>Files are processed on this device.</p>
-          </div>
-        </article>
-        <article>
-          <span>02</span>
-          <div>
-            <h2>Transparent</h2>
-            <p>Progress, settings and output stay visible.</p>
-          </div>
-        </article>
-        <article>
-          <span>03</span>
-          <div>
-            <h2>Instant</h2>
-            <p>No account, no cloud project to create.</p>
-          </div>
-        </article>
+      <section className="studio-local-strip" aria-label={m.stripLabel}>
+        {m.strip.map(([title, body], index) => (
+          <article key={title}>
+            <span>{String(index + 1).padStart(2, "0")}</span>
+            <div>
+              <h2>{title}</h2>
+              <p>{body}</p>
+            </div>
+          </article>
+        ))}
       </section>
 
       <footer className="studio-home-footer">
-        <span>DABANG LOCAL · WORKSPACE</span>
-        <Link to="/models">已下载的模型</Link>
+        <span>{m.footerBrand}</span>
+        <Link to="/models">{m.models}</Link>
         <a href="https://dabang.dev">
-          Build a plugin <span aria-hidden="true">↗</span>
+          {m.buildPlugin} <span aria-hidden="true">↗</span>
         </a>
       </footer>
     </main>
   );
 }
 
-function ToolCard({ entry }: { entry: CatalogEntry }) {
+interface ToolCardProps {
+  entry: CatalogEntry;
+}
+
+function ToolCard({ entry }: ToolCardProps) {
   const { manifest, route, category, tags } = entry;
+  const locale: Locale = useLocale();
+  const m = useMessages(homeMessages);
+  const labels = useMessages(catalogMessages);
+  const { name, description } = localizeManifest(manifest, locale);
   return (
     <Link to={route} className="studio-task-card">
       <div className="studio-card-topline">
         <span className="studio-card-status">
           <i aria-hidden="true" />
-          {getNetworkBadgeLabel(manifest.network)}
+          {getNetworkBadgeLabel(manifest.network, locale)}
         </span>
       </div>
 
@@ -266,25 +238,25 @@ function ToolCard({ entry }: { entry: CatalogEntry }) {
           <CategoryGlyph category={category} />
         </span>
         <div>
-          <p>{category}</p>
-          <h4>{manifest.name}</h4>
+          <p>{labels.categories[category]}</p>
+          <h4>{name}</h4>
         </div>
       </div>
 
-      <p className="studio-card-description">{manifest.description}</p>
+      <p className="studio-card-description">{description}</p>
 
       {tags.length > 0 && (
         <ul className="studio-card-tags">
           {tags.map((tag) => (
-            <li key={tag}>{tag}</li>
+            <li key={tag}>{labels.tags[tag]}</li>
           ))}
         </ul>
       )}
 
       <div className="studio-card-action">
-        <span>{describeNetwork(manifest.network)}</span>
+        <span>{describeNetwork(manifest.network, locale)}</span>
         <b>
-          Open <i aria-hidden="true">→</i>
+          {m.open} <i aria-hidden="true">→</i>
         </b>
       </div>
     </Link>

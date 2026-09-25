@@ -1,7 +1,11 @@
+import { useMessages } from "@repo/i18n";
 import { PageGrid } from "../components/PageGrid";
 import type { PageThumbnails } from "../hooks/use-page-thumbnails";
+import { errorMessages, formatPdfError } from "../lib/error-messages";
+import type { PdfError } from "../lib/errors";
 import type { SelectionMode } from "../lib/selection";
 import type { SplitGrouping } from "../protocol";
+import { selectionMessages } from "./selection-messages";
 
 export interface RangeSelectionProps {
   mode: SelectionMode;
@@ -10,7 +14,7 @@ export interface RangeSelectionProps {
   onRangeInput: (value: string) => void;
   grouping: SplitGrouping;
   onGrouping: (value: SplitGrouping) => void;
-  rangeError: string | null;
+  rangeError: PdfError | null;
   selected: readonly number[];
   onToggle: (page: number) => void;
   thumbnails: PageThumbnails;
@@ -29,26 +33,28 @@ export function RangeSelection(props: RangeSelectionProps) {
     onToggle,
     thumbnails,
   } = props;
+  const m = useMessages(selectionMessages).range;
+  const errors = useMessages(errorMessages);
   return (
     <section className="pdf-selection">
       <label>
-        页码范围
+        {m.label}
         <input
           value={rangeInput}
           onChange={(event) => onRangeInput(event.target.value)}
-          placeholder="例如：1,5-12,30-"
+          placeholder={m.placeholder}
         />
       </label>
       {mode === "split" && (
         <fieldset>
-          <legend>导出方式</legend>
+          <legend>{m.groupingLegend}</legend>
           <label>
             <input
               type="radio"
               checked={grouping === "single"}
               onChange={() => onGrouping("single")}
             />{" "}
-            合并为一份
+            {m.single}
           </label>
           <label>
             <input
@@ -56,17 +62,17 @@ export function RangeSelection(props: RangeSelectionProps) {
               checked={grouping === "per-range"}
               onChange={() => onGrouping("per-range")}
             />{" "}
-            每个范围一份
+            {m.perRange}
           </label>
         </fieldset>
       )}
       {rangeError && (
         <p className="pdf-error" role="alert">
-          {rangeError}
+          {formatPdfError(rangeError, errors)}
         </p>
       )}
       {thumbnails.unavailable && (
-        <p className="pdf-note">无法生成预览，仍可按页码操作。</p>
+        <p className="pdf-note">{m.previewUnavailable}</p>
       )}
       <PageGrid
         pageCount={pageCount}
@@ -77,8 +83,10 @@ export function RangeSelection(props: RangeSelectionProps) {
       />
       <p className="pdf-note">
         {mode === "image"
-          ? "导出为图片会丢失文字层，结果无法再检索或复制文本。"
-          : "复制页面时，书签、大纲等文档级结构可能不会保留。"}
+          ? m.notes.image
+          : mode === "stamp"
+            ? m.notes.stamp
+            : m.notes.copy}
       </p>
     </section>
   );

@@ -5,7 +5,7 @@ export type {
   QueueStatus,
   SizedResult,
 } from "./src/queue/types";
-export type { FileConstraints } from "./src/queue/validate";
+export type { FileConstraints, FileMessage } from "./src/queue/validate";
 export {
   MAX_IMAGE_BYTES,
   WEB_RASTER,
@@ -65,3 +65,8 @@ export type { ImageDropZoneProps } from "./src/ui/ImageDropZone";
 export { ImageDropZone } from "./src/ui/ImageDropZone";
 export type { BatchSummaryPanelProps } from "./src/ui/BatchSummaryPanel";
 export { BatchSummaryPanel } from "./src/ui/BatchSummaryPanel";
+
+export type { ImageCoreErrorCode } from "./src/io/errors";
+export { IMAGE_CORE_ERRORS } from "./src/io/errors";
+export type { BatchNoun } from "./src/messages";
+export { imageCoreMessages, localizeImageCoreError } from "./src/messages";

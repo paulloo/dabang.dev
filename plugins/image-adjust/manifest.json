@@ -1,12 +1,18 @@
 {
   "id": "dev.dabang.image.adjust",
-  "name": "图片模糊与锐化",
+  "name": "Image Blur & Sharpen",
   "version": "0.1.0",
-  "description": "在浏览器内对图片做高斯模糊或反锐化遮罩锐化，拖动滑杆即时预览，确认后按原分辨率导出 PNG / JPEG / WebP，文件不出设备。",
+  "description": "Apply Gaussian blur or unsharp-mask sharpening in the browser with a live slider preview, then export PNG/JPEG/WebP at full resolution. Files never leave your device.",
   "entry": "./src/ImageAdjustPlugin.tsx",
   "permissions": ["file:read"],
   "network": false,
   "inputs": ["image/jpeg", "image/png", "image/webp"],
   "outputs": ["image/png", "image/jpeg", "image/webp"],
-  "capabilities": ["offline"]
+  "capabilities": ["offline"],
+  "translations": {
+    "zh": {
+      "name": "图片模糊与锐化",
+      "description": "在浏览器内对图片做高斯模糊或反锐化遮罩锐化，拖动滑杆即时预览，确认后按原分辨率导出 PNG / JPEG / WebP，文件不出设备。"
+    }
+  }
 }

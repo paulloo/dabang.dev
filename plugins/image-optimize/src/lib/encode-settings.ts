@@ -35,22 +35,31 @@ function isIntegerInRange(
   return Number.isInteger(value) && value >= range.min && value <= range.max;
 }
 
-export function validateTargetWidth(targetWidth: number): string | null {
-  if (!isIntegerInRange(targetWidth, TARGET_WIDTH_RANGE)) {
-    return `目标宽度必须是 ${TARGET_WIDTH_RANGE.min} 到 ${TARGET_WIDTH_RANGE.max} 之间的整数。`;
-  }
-  return null;
+/**
+ * Which setting is out of range. Returned as a code rather than text because
+ * the worker validates too, and workers can't see the user's locale.
+ */
+export type SettingsIssue = "targetWidth" | "quality" | "method";
+
+export const SETTINGS_RANGES: Readonly<
+  Record<SettingsIssue, { min: number; max: number }>
+> = {
+  targetWidth: TARGET_WIDTH_RANGE,
+  quality: QUALITY_RANGE,
+  method: METHOD_RANGE,
+};
+
+export function validateTargetWidth(targetWidth: number): SettingsIssue | null {
+  return isIntegerInRange(targetWidth, TARGET_WIDTH_RANGE)
+    ? null
+    : "targetWidth";
 }
 
 export function validateEncodeSettings(
   settings: WebpEncodeSettings,
-): string | null {
-  if (!isIntegerInRange(settings.quality, QUALITY_RANGE)) {
-    return `图片质量必须是 ${QUALITY_RANGE.min} 到 ${QUALITY_RANGE.max} 之间的整数。`;
-  }
-  if (!isIntegerInRange(settings.method, METHOD_RANGE)) {
-    return `压缩强度必须是 ${METHOD_RANGE.min} 到 ${METHOD_RANGE.max} 之间的整数。`;
-  }
+): SettingsIssue | null {
+  if (!isIntegerInRange(settings.quality, QUALITY_RANGE)) return "quality";
+  if (!isIntegerInRange(settings.method, METHOD_RANGE)) return "method";
   return null;
 }
 
@@ -61,22 +70,10 @@ export type WebpEncodeOptions = {
   use_sharp_yuv: number;
 };
 
-export function toWebpOptions(
-  settings: WebpEncodeSettings,
-): WebpEncodeOptions {
+export function toWebpOptions(settings: WebpEncodeSettings): WebpEncodeOptions {
   return {
     quality: settings.quality,
     method: settings.method,
     use_sharp_yuv: settings.useSharpYuv ? 1 : 0,
   };
 }
-
-export const METHOD_LABELS: Record<number, string> = {
-  0: "最快",
-  1: "很快",
-  2: "较快",
-  3: "偏快",
-  4: "均衡",
-  5: "偏小",
-  6: "最小",
-};

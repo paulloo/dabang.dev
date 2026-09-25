@@ -4,10 +4,16 @@
 // environment 传下来，这里再钉一次。
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { setLocale } from "@repo/i18n";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { WatermarkPreview, type WatermarkPreviewProps } from "./WatermarkPreview";
+import {
+  WatermarkPreview,
+  type WatermarkPreviewProps,
+} from "./WatermarkPreview";
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+(
+  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+).IS_REACT_ACT_ENVIRONMENT = true;
 
 let container: HTMLDivElement | null = null;
 let root: Root | null = null;
@@ -19,6 +25,7 @@ let putImageDataCalls: unknown[][] = [];
 let clearRectCalls: unknown[][] = [];
 
 beforeEach(() => {
+  setLocale("en");
   // happy-dom 没有实现指针捕获；组件在 pointerdown 里会调它。
   Element.prototype.setPointerCapture = vi.fn();
   Element.prototype.releasePointerCapture = vi.fn();
@@ -58,19 +65,39 @@ function mount(props: Partial<WatermarkPreviewProps>): HTMLElement {
   // 画布固定成 400×400 且原点在 (0,0)，clientX 因此等于像素坐标。
   Object.defineProperty(canvas, "getBoundingClientRect", {
     value: () => ({
-      x: 0, y: 0, left: 0, top: 0, right: 400, bottom: 400,
-      width: 400, height: 400, toJSON: () => ({}),
+      x: 0,
+      y: 0,
+      left: 0,
+      top: 0,
+      right: 400,
+      bottom: 400,
+      width: 400,
+      height: 400,
+      toJSON: () => ({}),
     }),
   });
   return canvas;
 }
 
-function drag(target: Element, from: [number, number], to: [number, number]): void {
+function drag(
+  target: Element,
+  from: [number, number],
+  to: [number, number],
+): void {
   for (const [type, [x, y]] of [
-    ["pointerdown", from], ["pointermove", to], ["pointerup", to],
+    ["pointerdown", from],
+    ["pointermove", to],
+    ["pointerup", to],
   ] as const) {
-    const event = new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1 });
-    Object.defineProperties(event, { clientX: { value: x }, clientY: { value: y } });
+    const event = new PointerEvent(type, {
+      bubbles: true,
+      cancelable: true,
+      pointerId: 1,
+    });
+    Object.defineProperties(event, {
+      clientX: { value: x },
+      clientY: { value: y },
+    });
     act(() => void target.dispatchEvent(event));
   }
 }
@@ -104,7 +131,13 @@ describe("WatermarkPreview", () => {
     const onFreeMove = vi.fn();
     const canvas = mount({
       onFreeMove,
-      placement: { mode: "tile", angle: 30, gapX: 10, gapY: 10, stagger: false },
+      placement: {
+        mode: "tile",
+        angle: 30,
+        gapX: 10,
+        gapY: 10,
+        stagger: false,
+      },
     });
 
     drag(canvas, [200, 200], [300, 100]);
@@ -132,7 +165,18 @@ describe("WatermarkPreview", () => {
     act(() => {
       root?.render(<WatermarkPreview {...baseProps} source={null} />);
     });
-    expect(container.textContent).toContain("选择");
+    expect(container.textContent).toContain("Pick an image");
+  });
+
+  it("zh 语言下空态显示中文", () => {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    act(() => {
+      root?.render(<WatermarkPreview {...baseProps} source={null} />);
+    });
+    act(() => setLocale("zh"));
+    expect(container.textContent).toContain("选择一张图片开始预览水印效果");
   });
 
   it("statusMessage 非空时把它显示出来", () => {
@@ -205,7 +249,13 @@ describe("WatermarkPreview", () => {
     const onFreeMove = vi.fn();
     const canvas = mount({
       onFreeMove,
-      placement: { mode: "tile", angle: 30, gapX: 10, gapY: 10, stagger: false },
+      placement: {
+        mode: "tile",
+        angle: 30,
+        gapX: 10,
+        gapY: 10,
+        stagger: false,
+      },
     });
 
     act(() => {

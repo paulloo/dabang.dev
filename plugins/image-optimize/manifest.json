@@ -17,5 +17,11 @@
     "image/x-icon"
   ],
   "outputs": ["image/webp", "application/zip"],
-  "capabilities": ["batch", "offline"]
+  "capabilities": ["batch", "offline"],
+  "translations": {
+    "zh": {
+      "name": "图片优化",
+      "description": "在浏览器内将 JPG/PNG/BMP/WebP/GIF/TIFF/ICO 图片缩放并重新编码为 WebP，支持单张或批量处理，可打包 ZIP 导出。"
+    }
+  }
 }

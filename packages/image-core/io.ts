@@ -28,3 +28,5 @@ export {
   encodeImageData,
   encodeImageDataToBytes,
 } from "./src/io/canvas";
+export type { ImageCoreErrorCode } from "./src/io/errors";
+export { IMAGE_CORE_ERRORS } from "./src/io/errors";

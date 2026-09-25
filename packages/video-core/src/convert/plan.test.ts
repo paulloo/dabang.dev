@@ -4,9 +4,11 @@ import {
   QUALITY_MEDIUM,
   type Quality,
 } from "mediabunny";
-import { describe, expect, it } from "vitest";
+import { setLocale } from "@repo/i18n";
+import { beforeEach, describe, expect, it } from "vitest";
 import {
-  H264_FALLBACK_NOTICE,
+  H264_FALLBACK,
+  describePlanFallback,
   pickOutputPlan,
   sourceContainer,
   type ConversionRequest,
@@ -64,6 +66,8 @@ describe("sourceContainer", () => {
 });
 
 describe("pickOutputPlan", () => {
+  beforeEach(() => setLocale("en"));
+
   it("keeps the source container and picks avc + aac for mp4", async () => {
     const { plan, fallbackNotice } = await pickOutputPlan(
       request(),
@@ -98,7 +102,31 @@ describe("pickOutputPlan", () => {
     );
     expect(plan.container).toBe("webm");
     expect(plan.video.codec).toBe("vp9");
-    expect(fallbackNotice).toBe(H264_FALLBACK_NOTICE);
+    expect(fallbackNotice).toBe(describePlanFallback(H264_FALLBACK));
+  });
+
+  it("reports the H.264 fallback as a locale-independent code", async () => {
+    const { fallback } = await pickOutputPlan(
+      request(),
+      source,
+      "clip.mp4",
+      noH264,
+    );
+    expect(fallback).toBe("h264-unavailable");
+  });
+
+  it("resolves the fallback notice in Chinese when the locale is zh", async () => {
+    setLocale("zh");
+    const { fallbackNotice } = await pickOutputPlan(
+      request(),
+      source,
+      "clip.mp4",
+      noH264,
+    );
+    expect(fallbackNotice).toBe(
+      "此浏览器无法编码 H.264，将改为输出 WebM（VP9/VP8 + Opus）。",
+    );
+    expect(describePlanFallback(H264_FALLBACK)).toContain("WebM");
   });
 
   it("falls back from vp9 to vp8 without a notice", async () => {
@@ -153,7 +181,7 @@ describe("pickOutputPlan", () => {
     };
     await expect(
       pickOutputPlan(request(), source, "clip.mp4", nothing),
-    ).rejects.toThrow("当前浏览器无法编码任何受支持的视频格式");
+    ).rejects.toThrow("can't encode any supported video format");
   });
 
   // Regression guard for the mapping table itself: without this, transposing
@@ -166,7 +194,9 @@ describe("pickOutputPlan", () => {
       high: QUALITY_HIGH,
     };
 
-    it.each(Object.entries(EXPECTED_QUALITY_BY_LEVEL) as [QualityLevel, Quality][])(
+    it.each(
+      Object.entries(EXPECTED_QUALITY_BY_LEVEL) as [QualityLevel, Quality][],
+    )(
       "maps quality %s to the matching mediabunny QUALITY_* constant for both video and audio",
       async (quality, expectedBitrate) => {
         const { plan } = await pickOutputPlan(

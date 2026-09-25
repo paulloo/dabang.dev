@@ -1,4 +1,6 @@
+import { useMessages } from "@repo/i18n";
 import { useRef, useState } from "react";
+import { videoCoreMessages } from "../messages";
 import { UploadIcon } from "./icons";
 
 export type VideoDropZoneProps = {
@@ -14,6 +16,7 @@ export function VideoDropZone({
   hint,
   onFiles,
 }: VideoDropZoneProps) {
+  const m = useMessages(videoCoreMessages).dropZone;
   const [isDragging, setIsDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -46,14 +49,14 @@ export function VideoDropZone({
         </span>
         {itemCount > 0 ? (
           <>
-            <strong>继续添加视频</strong>
-            <span>已选 {itemCount} 个 · 支持一次多选</span>
+            <strong>{m.addMore}</strong>
+            <span>{m.selected(itemCount)}</span>
           </>
         ) : (
           <>
-            <strong>拖入视频，可一次多个</strong>
+            <strong>{m.dropHere}</strong>
             <span>{hint}</span>
-            <span className="choose-button">选择视频</span>
+            <span className="choose-button">{m.choose}</span>
           </>
         )}
       </button>

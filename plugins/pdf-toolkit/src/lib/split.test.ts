@@ -9,7 +9,7 @@ describe("splitPdf", () => {
       [[3, 1, 3]],
       "single",
     );
-    expect(result.label).toBe("页面");
+    expect(result.label).toBe("1,3");
     expect(await widths(result.bytes)).toEqual([101, 103]);
   });
   it("creates one result per range", async () => {
@@ -32,6 +32,8 @@ describe("splitPdf", () => {
   it("rejects out-of-range pages", async () => {
     await expect(
       splitPdf(await makePdf([101]), [[2]], "single"),
-    ).rejects.toThrow("第 2 页超出范围");
+    ).rejects.toMatchObject({
+      detail: { code: "pageOutOfRange", page: 2, pageCount: 1 },
+    });
   });
 });

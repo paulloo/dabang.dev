@@ -37,6 +37,23 @@ describe("parsePluginManifest", () => {
     expect(() => parsePluginManifest(withoutId)).toThrow();
   });
 
+  it("accepts optional zh translations of name and description", () => {
+    const manifest = parsePluginManifest({
+      ...validManifest,
+      translations: { zh: { name: "测试插件", description: "仅用于测试。" } },
+    });
+    expect(manifest.translations?.zh?.name).toBe("测试插件");
+  });
+
+  it("rejects a translation missing its description", () => {
+    expect(() =>
+      parsePluginManifest({
+        ...validManifest,
+        translations: { zh: { name: "测试插件" } },
+      }),
+    ).toThrow();
+  });
+
   it("rejects an unknown permission value", () => {
     expect(() =>
       parsePluginManifest({ ...validManifest, permissions: ["file:delete"] }),

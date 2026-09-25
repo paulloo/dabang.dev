@@ -1,3 +1,4 @@
+import type { PdfError } from "./errors";
 import {
   formatPageRange,
   parsePageRange,
@@ -6,13 +7,14 @@ import {
   type PageRangeParse,
 } from "./page-range";
 
-export type SelectionMode = "split" | "reorder" | "image";
+/** `stamp`：水印 / 页码，选择语义与拆分相同（升序去重）。 */
+export type SelectionMode = "split" | "reorder" | "image" | "stamp";
 
 export type SelectionState = {
   parsed: PageRangeParse;
   /** split / image 为升序去重；reorder 为书写顺序。出错时为空数组。 */
   selected: number[];
-  rangeError: string | null;
+  rangeError: PdfError | null;
 };
 
 export function resolveSelection(

@@ -1,3 +1,4 @@
+import { useMessages } from "@repo/i18n";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { OrganizeCard } from "../components/OrganizeCard";
 import type { PageThumbnails } from "../hooks/use-page-thumbnails";
@@ -7,6 +8,7 @@ import {
   type EditAction,
   type EditState,
 } from "../lib/page-edits";
+import { organizeMessages } from "./organize-messages";
 
 export interface OrganizeModeProps {
   state: EditState;
@@ -28,6 +30,7 @@ export function OrganizeMode({
   dispatch,
   thumbnails,
 }: OrganizeModeProps) {
+  const m = useMessages(organizeMessages);
   const [announcement, setAnnouncement] = useState("");
   const pagesRef = useRef(state.pages);
   pagesRef.current = state.pages;
@@ -35,10 +38,10 @@ export function OrganizeMode({
   // 稳定引用：卡片是 memo 组件，键盘监听也只注册一次。
   const perform = useCallback(
     (action: EditAction) => {
-      setAnnouncement(describeEdit(pagesRef.current, action));
+      setAnnouncement(describeEdit(pagesRef.current, action, m));
       dispatch(action);
     },
-    [dispatch],
+    [dispatch, m],
   );
   const blankId = useCallback(() => `blank-${crypto.randomUUID()}`, []);
 
@@ -64,32 +67,29 @@ export function OrganizeMode({
           disabled={state.past.length === 0}
           onClick={() => perform({ type: "undo" })}
         >
-          撤销
+          {m.toolbar.undo}
         </button>
         <button
           type="button"
           disabled={state.future.length === 0}
           onClick={() => perform({ type: "redo" })}
         >
-          重做
+          {m.toolbar.redo}
         </button>
         <button
           type="button"
           disabled={state.pages.length === 0}
           onClick={() => perform({ type: "rotateAll", delta: 90 })}
         >
-          全部右转 90°
+          {m.toolbar.rotateAll}
         </button>
         <button type="button" onClick={() => perform({ type: "reset" })}>
-          重置
+          {m.toolbar.reset}
         </button>
       </div>
-      <p className="pdf-note">
-        共 {summary.total} 页（原 {summary.original} 页）· 已旋转{" "}
-        {summary.rotated} 页 · 已删除 {summary.deleted} 页
-      </p>
+      <p className="pdf-note">{m.summary(summary)}</p>
       {thumbnails.unavailable && (
-        <p className="pdf-note">无法生成预览，仍可按页码操作。</p>
+        <p className="pdf-note">{m.previewUnavailable}</p>
       )}
       <p className="sr-only" aria-live="polite">
         {announcement}
@@ -112,9 +112,7 @@ export function OrganizeMode({
           />
         ))}
       </ol>
-      <p className="pdf-note">
-        复制页面时，书签、大纲等文档级结构可能不会保留。
-      </p>
+      <p className="pdf-note">{m.structureNote}</p>
     </section>
   );
 }

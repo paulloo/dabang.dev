@@ -25,35 +25,41 @@ const SHA256_PATTERN = /^[0-9a-f]{64}$/;
 
 function requireString(value: unknown, field: string): string {
   if (typeof value !== "string" || value.length === 0) {
-    throw new Error(`模型资产字段 ${field} 必须是非空字符串。`);
+    throw new Error(`Model asset field ${field} must be a non-empty string.`);
   }
   return value;
 }
 
 export function parseModelAsset(data: unknown): ModelAsset {
   if (typeof data !== "object" || data === null) {
-    throw new Error("模型资产必须是对象。");
+    throw new Error("Model asset must be an object.");
   }
   const raw = data as Record<string, unknown>;
 
   const id = requireString(raw.id, "id");
   if (id.includes("/")) {
-    throw new Error("模型资产 id 不得包含斜杠——它是缓存键的一个路径段。");
+    throw new Error(
+      "Model asset id must not contain a slash — it is a path segment of the cache key.",
+    );
   }
 
   const sha256 = requireString(raw.sha256, "sha256");
   if (!SHA256_PATTERN.test(sha256)) {
-    throw new Error("模型资产 sha256 必须是 64 位小写十六进制。");
+    throw new Error("Model asset sha256 must be 64 lowercase hex characters.");
   }
 
   const sizeBytes = raw.sizeBytes;
-  if (typeof sizeBytes !== "number" || !Number.isInteger(sizeBytes) || sizeBytes <= 0) {
-    throw new Error("模型资产 sizeBytes 必须是正整数。");
+  if (
+    typeof sizeBytes !== "number" ||
+    !Number.isInteger(sizeBytes) ||
+    sizeBytes <= 0
+  ) {
+    throw new Error("Model asset sizeBytes must be a positive integer.");
   }
 
   const mirrors = raw.mirrors;
   if (!Array.isArray(mirrors) || mirrors.length === 0) {
-    throw new Error("模型资产至少需要一个镜像。");
+    throw new Error("Model asset needs at least one mirror.");
   }
   const parsedMirrors = mirrors.map((entry, index) =>
     requireString(entry, `mirrors[${index}]`),

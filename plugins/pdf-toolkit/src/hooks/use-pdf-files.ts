@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { errorMessage } from "../download";
 import type { RunWorker } from "../exports";
+import type { PdfError } from "../lib/errors";
 import { validateFile } from "../lib/pdf-batch";
 import type { ProbePayload, ProbeResult } from "../protocol";
 
@@ -9,8 +9,11 @@ export type PdfItem = {
   file: File;
   pageCount: number | null;
   status: "probing" | "ready" | "error";
-  error: string | null;
+  /** 原始错误，渲染时再按当前语言翻译。 */
+  error: unknown;
 };
+
+export type RejectedFile = { name: string; reason: PdfError };
 
 export type ReadyPdfItem = PdfItem & { status: "ready"; pageCount: number };
 
@@ -51,18 +54,20 @@ export function usePdfFiles(
       setActiveId((id) => id ?? item.id);
       onReady(result.pageCount);
     } catch (error) {
-      patch(item.id, { status: "error", error: errorMessage(error) });
+      patch(item.id, { status: "error", error });
     }
   }
 
-  /** 同步返回被跳过文件的提示（无则 null），探测在后台串行进行。 */
-  function addFiles(files: FileList | readonly File[] | null): string | null {
+  /** 同步返回被跳过的文件（无则空数组），探测在后台串行进行。 */
+  function addFiles(
+    files: FileList | readonly File[] | null,
+  ): readonly RejectedFile[] {
     const incoming = files ? Array.from(files) : [];
-    const rejected: string[] = [];
+    const rejected: RejectedFile[] = [];
     const accepted: PdfItem[] = [];
     for (const file of incoming) {
       const error = validateFile(file);
-      if (error) rejected.push(`${file.name}（${error}）`);
+      if (error) rejected.push({ name: file.name, reason: error });
       else
         accepted.push({
           id: crypto.randomUUID(),
@@ -76,7 +81,7 @@ export function usePdfFiles(
     void (async () => {
       for (const item of accepted) await probe(item);
     })();
-    return rejected.length ? `已跳过：${rejected.join("、")}` : null;
+    return rejected;
   }
 
   /** 选中一份就绪文件；返回是否真的发生了选择。 */

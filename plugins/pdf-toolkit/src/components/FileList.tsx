@@ -1,4 +1,11 @@
+import { useMessages } from "@repo/i18n";
 import type { PdfItem } from "../hooks/use-pdf-files";
+import {
+  describeError,
+  errorMessages,
+  type ErrorMessages,
+} from "../lib/error-messages";
+import { shellMessages, type ShellMessages } from "../messages";
 
 export interface FileListProps {
   items: readonly PdfItem[];
@@ -9,10 +16,14 @@ export interface FileListProps {
   onRemove: (id: string) => void;
 }
 
-function describe(item: PdfItem): string {
-  if (item.status === "probing") return "读取中…";
-  if (item.status === "error") return item.error ?? "";
-  return `${item.pageCount} 页 · ${(item.file.size / 1024 / 1024).toFixed(1)} MB`;
+function describe(
+  item: PdfItem,
+  m: ShellMessages["fileList"],
+  errors: ErrorMessages,
+): string {
+  if (item.status === "probing") return m.reading;
+  if (item.status === "error") return describeError(item.error, errors);
+  return m.info(item.pageCount ?? 0, (item.file.size / 1024 / 1024).toFixed(1));
 }
 
 export function FileList({
@@ -23,6 +34,8 @@ export function FileList({
   onMove,
   onRemove,
 }: FileListProps) {
+  const m = useMessages(shellMessages).fileList;
+  const errors = useMessages(errorMessages);
   if (items.length === 0) return null;
   return (
     <ul className="pdf-list">
@@ -40,7 +53,7 @@ export function FileList({
           {selectable && (
             <input
               type="radio"
-              aria-label={`选择 ${item.file.name}`}
+              aria-label={m.choose(item.file.name)}
               checked={activeId === item.id}
               disabled={item.status !== "ready"}
               onChange={() => onChoose(item)}
@@ -48,13 +61,13 @@ export function FileList({
           )}
           <div>
             <b>{item.file.name}</b>
-            <span>{describe(item)}</span>
+            <span>{describe(item, m, errors)}</span>
           </div>
           {!selectable && (
             <>
               <button
                 type="button"
-                aria-label="上移"
+                aria-label={m.moveUp}
                 disabled={index === 0}
                 onClick={() => onMove(index, -1)}
               >
@@ -62,7 +75,7 @@ export function FileList({
               </button>
               <button
                 type="button"
-                aria-label="下移"
+                aria-label={m.moveDown}
                 disabled={index === items.length - 1}
                 onClick={() => onMove(index, 1)}
               >
@@ -72,7 +85,7 @@ export function FileList({
           )}
           <button
             type="button"
-            aria-label={`移除 ${item.file.name}`}
+            aria-label={m.remove(item.file.name)}
             onClick={() => onRemove(item.id)}
           >
             ×

@@ -1,3 +1,5 @@
+import { useMessages } from "@repo/i18n";
+import { imageCoreMessages } from "../messages";
 import { UploadIcon } from "./icons";
 import { useFileDrop, type FileSink } from "./use-file-drop";
 
@@ -7,7 +9,7 @@ export type ImageDropZoneProps = {
   accept: string;
   /** Format/size line shown under the headline in the empty state. */
   hint: string;
-  /** Empty-state headline. */
+  /** Empty-state headline. Defaults to localized copy. */
   title?: string;
   /** Label on the pill button in the empty state. */
   chooseLabel?: string;
@@ -26,12 +28,13 @@ export function ImageDropZone({
   itemCount,
   accept,
   hint,
-  title = "拖入图片，可一次多张",
-  chooseLabel = "选择图片",
-  moreTitle = "继续添加图片",
+  title,
+  chooseLabel,
+  moreTitle,
   multiple = true,
   onFiles,
 }: ImageDropZoneProps) {
+  const m = useMessages(imageCoreMessages).dropZone;
   const { isDragging, dropZoneProps, inputRef, openPicker, onInputChange } =
     useFileDrop(onFiles);
 
@@ -50,16 +53,14 @@ export function ImageDropZone({
         </span>
         {itemCount > 0 ? (
           <>
-            <strong>{moreTitle}</strong>
-            <span>
-              已选 {itemCount} 张{multiple ? " · 支持一次多选" : ""}
-            </span>
+            <strong>{moreTitle ?? m.moreTitle}</strong>
+            <span>{m.selected(itemCount, multiple)}</span>
           </>
         ) : (
           <>
-            <strong>{title}</strong>
+            <strong>{title ?? m.title}</strong>
             <span>{hint}</span>
-            <span className="choose-button">{chooseLabel}</span>
+            <span className="choose-button">{chooseLabel ?? m.choose}</span>
           </>
         )}
       </button>

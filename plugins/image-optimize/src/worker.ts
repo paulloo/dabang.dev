@@ -1,8 +1,18 @@
 import encodeWebp from "@jsquash/webp/encode";
-import initWasm, { decode_and_resize } from "./wasm/pkg/dabang_local_image_wasm.js";
-import type { PluginWorkerRequest, PluginWorkerResponse } from "@repo/plugin-sdk";
+import initWasm, {
+  decode_and_resize,
+} from "./wasm/pkg/dabang_local_image_wasm.js";
+import type {
+  PluginWorkerRequest,
+  PluginWorkerResponse,
+} from "@repo/plugin-sdk";
 import { toWebpOptions, validateEncodeSettings } from "./lib/encode-settings";
-import type { ResizeRequestPayload, ResizeResult } from "./protocol";
+import {
+  WORKER_FAILED,
+  settingsErrorCode,
+  type ResizeRequestPayload,
+  type ResizeResult,
+} from "./protocol";
 
 let wasmReady: Promise<unknown> | null = null;
 
@@ -13,8 +23,9 @@ function loadWasm(): Promise<unknown> {
 
 function errorMessage(error: unknown): string {
   if (error instanceof Error) return error.message;
-  // The Wasm core rejects with a plain string carrying a user-facing message.
-  return typeof error === "string" ? error : "图片处理失败，请换一张图片重试。";
+  // The Wasm core rejects with a plain string carrying a user-facing message;
+  // the main thread translates it (lib/worker-errors.ts).
+  return typeof error === "string" ? error : WORKER_FAILED;
 }
 
 /** Exported for tests; the message handler below is the only production caller. */
@@ -22,7 +33,7 @@ export async function resize(
   payload: ResizeRequestPayload,
 ): Promise<ResizeResult> {
   const invalid = validateEncodeSettings(payload.encode);
-  if (invalid) throw new Error(invalid);
+  if (invalid) throw new Error(settingsErrorCode(invalid));
 
   await loadWasm();
   const decoded = decode_and_resize(

@@ -1,3 +1,4 @@
+import { pdfError } from "./errors";
 import { PDFDocument, degrees, type PDFPage } from "pdf-lib";
 import type { OrganizeOp } from "../protocol";
 import { normalizeQuarter } from "./page-edits";
@@ -5,7 +6,7 @@ import { loadPdf } from "./pdf-load";
 
 function assertInRange(page: number, pageCount: number): void {
   if (!Number.isInteger(page) || page < 1 || page > pageCount) {
-    throw new Error(`第 ${page} 页超出范围（共 ${pageCount} 页）`);
+    throw pdfError({ code: "pageOutOfRange", page, pageCount });
   }
 }
 
@@ -21,7 +22,7 @@ export async function organizePdf(
   bytes: Uint8Array,
   ops: readonly OrganizeOp[],
 ): Promise<Uint8Array> {
-  if (ops.length === 0) throw new Error("至少要保留一页");
+  if (ops.length === 0) throw pdfError({ code: "keepOnePage" });
   const source = await loadPdf(bytes);
   const pageCount = source.getPageCount();
   for (const op of ops)

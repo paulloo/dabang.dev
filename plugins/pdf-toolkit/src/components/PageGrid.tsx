@@ -1,8 +1,10 @@
+import { useMessages } from "@repo/i18n";
 import { memo, useCallback, useMemo, useRef } from "react";
 import type {
   PageThumbnails,
   ThumbnailState,
 } from "../hooks/use-page-thumbnails";
+import { selectionMessages } from "../modes/selection-messages";
 import { PageThumb } from "./PageThumb";
 
 export interface PageGridProps {
@@ -31,6 +33,7 @@ const PageCell = memo(function PageCell({
   observe,
   onToggle,
 }: PageCellProps) {
+  const m = useMessages(selectionMessages).range;
   const selected = position !== undefined;
   return (
     <button
@@ -38,7 +41,7 @@ const PageCell = memo(function PageCell({
       data-page={page}
       ref={observe}
       className={selected ? "active" : ""}
-      aria-label={`第 ${page} 页`}
+      aria-label={m.pageAria(page)}
       aria-pressed={selected}
       onClick={() => onToggle(page)}
     >
@@ -56,6 +59,7 @@ export function PageGrid({
   onToggle,
   thumbnails,
 }: PageGridProps) {
+  const m = useMessages(selectionMessages).range;
   const positions = useMemo(
     () => new Map(selected.map((page, index) => [page, index])),
     [selected],
@@ -69,7 +73,7 @@ export function PageGrid({
   );
 
   return (
-    <div className="page-grid" aria-label="页码选择">
+    <div className="page-grid" aria-label={m.gridAria}>
       {Array.from({ length: pageCount }, (_, index) => index + 1).map(
         (page) => (
           <PageCell

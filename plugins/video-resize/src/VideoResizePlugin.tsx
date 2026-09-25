@@ -1,3 +1,4 @@
+import { useMessages } from "@repo/i18n";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   BatchSummaryPanel,
@@ -17,24 +18,22 @@ import {
   probeVideo,
   toEven,
   useVideoQueue,
+  videoCoreMessages,
   type ConversionOutput,
   type ConvertCallbacks,
+  type PlanFallback,
   type QualityLevel,
   type QueueItem,
 } from "@repo/video-core";
 import { CropCanvas } from "./CropCanvas";
-import {
-  DEFAULT_CROP_VIEW,
-  viewToCrop,
-  type CropView,
-} from "./lib/crop-view";
+import { DEFAULT_CROP_VIEW, viewToCrop, type CropView } from "./lib/crop-view";
 import {
   MAX_DIMENSION,
   MAX_PERCENT,
   MIN_DIMENSION,
   MIN_PERCENT,
-  RATIO_OPTIONS,
-  SHORT_SIDE_OPTIONS,
+  RATIOS,
+  SHORT_SIDES,
   frameSettingsError,
   resolveFrame,
   toConversionRequest,
@@ -42,37 +41,30 @@ import {
   type OutputChoice,
   type Ratio,
 } from "./lib/frame-settings";
+import { resizeMessages, type ResizeMessages } from "./messages";
 
 const ACCEPT =
   "video/mp4,video/quicktime,video/webm,video/x-msvideo,video/x-matroska,video/mpeg,.mp4,.m4v,.mov,.webm,.avi,.mkv,.mpg,.mpeg";
-
-const DROP_HINT =
-  "支持 MP4 / MOV / MKV / WebM / AVI 等，单个最大 2 GB · 由浏览器解码能力决定";
 
 // Stable module-level identity — CropCanvas's `frame` prop must not be a
 // fresh object literal every render (see the `frame` useMemo below).
 const PLACEHOLDER_FRAME = { width: 1, height: 1 };
 
-const MODE_OPTIONS: ReadonlyArray<{
-  label: string;
-  value: FrameSettings["mode"];
-}> = [
-  { label: "按比例", value: "ratio" },
-  { label: "精确尺寸", value: "exact" },
-  { label: "百分比", value: "scale" },
-];
+// Values only; labels come from the catalog so they follow the locale toggle.
+const MODES: readonly FrameSettings["mode"][] = ["ratio", "exact", "scale"];
+const OUTPUTS: readonly OutputChoice[] = ["source", "mp4", "webm"];
+const QUALITIES: readonly QualityLevel[] = ["low", "medium", "high"];
 
-const OUTPUT_OPTIONS: ReadonlyArray<{ label: string; value: OutputChoice }> = [
-  { label: "保持原格式", value: "source" },
-  { label: "MP4 (H.264)", value: "mp4" },
-  { label: "WebM (VP9)", value: "webm" },
-];
+function labeled<T extends string | number>(
+  values: readonly T[],
+  label: (value: T) => string,
+): ReadonlyArray<{ label: string; value: T }> {
+  return values.map((value) => ({ label: label(value), value }));
+}
 
-const QUALITY_OPTIONS: ReadonlyArray<{ label: string; value: QualityLevel }> = [
-  { label: "更小体积", value: "low" },
-  { label: "均衡", value: "medium" },
-  { label: "更高画质", value: "high" },
-];
+function shortSideLabel(value: number, m: ResizeMessages): string {
+  return value === 2160 ? m.shortSide4k : String(value);
+}
 
 type LabeledSelectProps<T extends string | number> = {
   id: string;
@@ -125,6 +117,8 @@ function LabeledSelect<T extends string | number>({
 }
 
 export function VideoResizePlugin() {
+  const m = useMessages(resizeMessages);
+  const coreMessages = useMessages(videoCoreMessages);
   const [mode, setMode] = useState<FrameSettings["mode"]>("ratio");
   const [ratio, setRatio] = useState<Ratio>("9:16");
   const [shortSide, setShortSide] = useState(1080);
@@ -134,12 +128,16 @@ export function VideoResizePlugin() {
   const [percent, setPercent] = useState(100);
   const [output, setOutput] = useState<OutputChoice>("source");
   const [quality, setQuality] = useState<QualityLevel>("medium");
-  const [fallbackNotice, setFallbackNotice] = useState<string | null>(null);
+  // A code, not a string, so the notice re-renders in the current locale.
+  const [fallback, setFallback] = useState<PlanFallback | null>(null);
+  const [planError, setPlanError] = useState<string | null>(null);
+  const fallbackNotice = fallback
+    ? coreMessages.plan.fallback[fallback]
+    : planError;
 
   const settings = useMemo<FrameSettings>(() => {
     if (mode === "scale") return { mode: "scale", percent };
-    if (mode === "exact")
-      return { mode: "exact", width, height, lockAspect };
+    if (mode === "exact") return { mode: "exact", width, height, lockAspect };
     return { mode: "ratio", ratio, shortSide };
   }, [height, lockAspect, mode, percent, ratio, shortSide, width]);
 
@@ -178,23 +176,40 @@ export function VideoResizePlugin() {
         const request = toConversionRequest(settings, output, quality, source);
         const { plan } = await pickOutputPlan(request, source, file.name);
         callbacks.onLog?.(
-          `${file.name}：${source.width}×${source.height} → 输出 ${frameSize.width}×${frameSize.height}`,
+          m.log.scaled(
+            file.name,
+            `${source.width}×${source.height}`,
+            `${frameSize.width}×${frameSize.height}`,
+          ),
         );
         return convertVideo(file, plan, callbacks);
       }
 
       const item = queueRef.current.find((entry) => entry.file === file);
-      const view = item ? (views[item.id] ?? DEFAULT_CROP_VIEW) : DEFAULT_CROP_VIEW;
+      const view = item
+        ? (views[item.id] ?? DEFAULT_CROP_VIEW)
+        : DEFAULT_CROP_VIEW;
       const crop = viewToCrop(view, frameSize, source);
 
-      const request = toConversionRequest(settings, output, quality, source, crop);
+      const request = toConversionRequest(
+        settings,
+        output,
+        quality,
+        source,
+        crop,
+      );
       const { plan } = await pickOutputPlan(request, source, file.name);
       callbacks.onLog?.(
-        `${file.name}：${source.width}×${source.height} → 裁切 ${crop.width}×${crop.height} → 输出 ${frameSize.width}×${frameSize.height}`,
+        m.log.cropped(
+          file.name,
+          `${source.width}×${source.height}`,
+          `${crop.width}×${crop.height}`,
+          `${frameSize.width}×${frameSize.height}`,
+        ),
       );
       return convertVideo(file, plan, callbacks);
     },
-    [output, quality, settings, views],
+    [m, output, quality, settings, views],
   );
 
   const queue = useVideoQueue({ convert, probe: probeVideo });
@@ -266,15 +281,13 @@ export function VideoResizePlugin() {
   // the canvas a null statusMessage against the {1,1} placeholder frame.
   const canvasStatusMessage =
     selected?.status === "probing"
-      ? "读取视频信息…"
+      ? m.canvas.probing
       : selected?.status === "error"
         ? selected.error
         : settingsIssue;
 
   const canvasDisabled = settings.mode === "scale";
-  const canvasDisabledReason = canvasDisabled
-    ? "百分比模式按源比例整幅输出，无需取景"
-    : null;
+  const canvasDisabledReason = canvasDisabled ? m.canvas.scaleDisabled : null;
 
   // `views` is otherwise only ever added to, never pruned — without this it
   // grows unbounded across a long session as items are removed and replaced.
@@ -303,27 +316,28 @@ export function VideoResizePlugin() {
   useEffect(() => {
     let cancelled = false;
     if (!firstSource || frameSettingsError(settings, firstSource)) {
-      setFallbackNotice(null);
+      setFallback(null);
+      setPlanError(null);
       return;
     }
     const request = toConversionRequest(settings, output, quality, firstSource);
     void pickOutputPlan(request, firstSource, firstName)
       .then((outcome) => {
-        if (!cancelled) setFallbackNotice(outcome.fallbackNotice);
+        if (cancelled) return;
+        setFallback(outcome.fallback);
+        setPlanError(null);
       })
       .catch((caught: unknown) => {
-        if (!cancelled) {
-          setFallbackNotice(
-            caught instanceof Error
-              ? caught.message
-              : "无法确定可用的编码格式，请更换浏览器后重试。",
-          );
-        }
+        if (cancelled) return;
+        setFallback(null);
+        setPlanError(
+          caught instanceof Error ? caught.message : m.errors.noEncoder,
+        );
       });
     return () => {
       cancelled = true;
     };
-  }, [firstName, firstSource, output, quality, settings]);
+  }, [firstName, firstSource, m, output, quality, settings]);
 
   // The height shown while the aspect ratio is locked: derived from whatever
   // video is queued, using the same formula resolveFrame() uses at
@@ -362,10 +376,11 @@ export function VideoResizePlugin() {
 
   const renderSubline = useCallback(
     (item: QueueItem) => {
-      if (item.status === "error") return item.error ?? "处理失败";
-      if (item.status === "probing") return "读取视频信息…";
+      const s = m.subline;
+      if (item.status === "error") return item.error ?? s.failed;
+      if (item.status === "probing") return s.probing;
       if (item.status === "processing") {
-        return item.progress > 0 ? "编码中…" : "准备编码器…";
+        return item.progress > 0 ? s.encoding : s.preparing;
       }
       if (item.status === "done" && item.result) {
         return `${formatBytes(item.file.size)} → ${formatBytes(item.result.size)}`;
@@ -379,7 +394,7 @@ export function VideoResizePlugin() {
       }
       return formatBytes(item.file.size);
     },
-    [settings],
+    [m, settings],
   );
 
   const processedCount = queue.items.filter(
@@ -394,40 +409,37 @@ export function VideoResizePlugin() {
           <div className="hero-copy-group">
             <p className="eyebrow">LOCAL-FIRST VIDEO TOOL</p>
             <h1>
-              框好画面，
+              {m.hero.titleLine1}
               <br />
-              不改格式。
+              {m.hero.titleLine2}
             </h1>
-            <p className="hero-copy">
-              直接在预览画布里拖动、缩放取景，浏览器原生 WebCodecs
-              硬件加速按你选好的画面裁切输出，容器格式保持不变。无需上传，也不依赖后端服务。
-            </p>
+            <p className="hero-copy">{m.hero.copy}</p>
           </div>
-          <div className="hero-facts" aria-label="产品特点">
+          <div className="hero-facts" aria-label={m.factsLabel}>
             <span>
               <BoltIcon />
-              <b>硬件加速</b>
+              <b>{m.facts.hardware}</b>
               <small>WebCodecs</small>
             </span>
             <span>
               <FilmIcon />
-              <b>保持原格式</b>
-              <small>容器不变</small>
+              <b>{m.facts.keepFormat}</b>
+              <small>{m.facts.sameContainer}</small>
             </span>
             <span>
               <ShieldIcon />
-              <b>无上传请求</b>
-              <small>文件留在设备</small>
+              <b>{m.facts.noUpload}</b>
+              <small>{m.facts.staysOnDevice}</small>
             </span>
           </div>
         </section>
 
-        <section className="workspace" aria-label="视频处理工作区">
+        <section className="workspace" aria-label={m.workspaceLabel}>
           <div className="workspace-main">
             <VideoDropZone
               itemCount={queue.items.length}
               accept={ACCEPT}
-              hint={DROP_HINT}
+              hint={m.dropHint}
               onFiles={queue.addFiles}
             />
 
@@ -456,7 +468,7 @@ export function VideoResizePlugin() {
             <VideoQueueList
               items={queue.items}
               isProcessing={queue.isProcessing}
-              downloadTitle="下载结果"
+              downloadTitle={m.downloadTitle}
               renderSubline={renderSubline}
               onRetry={handleRetry}
               onRemove={handleRemoveItem}
@@ -472,19 +484,23 @@ export function VideoResizePlugin() {
 
           <aside className="settings-panel">
             <div className="panel-heading">
-              <p className="section-label">画幅设置</p>
+              <p className="section-label">{m.settings.heading}</p>
               <span className="format-badge">{formatBadge}</span>
             </div>
 
-            <div className="mode-switch" role="group" aria-label="调整方式">
-              {MODE_OPTIONS.map((option) => (
+            <div
+              className="mode-switch"
+              role="group"
+              aria-label={m.settings.modeGroup}
+            >
+              {MODES.map((value) => (
                 <button
-                  key={option.value}
+                  key={value}
                   type="button"
-                  aria-pressed={mode === option.value}
-                  onClick={() => setMode(option.value)}
+                  aria-pressed={mode === value}
+                  onClick={() => setMode(value)}
                 >
-                  {option.label}
+                  {m.mode[value]}
                 </button>
               ))}
             </div>
@@ -493,17 +509,19 @@ export function VideoResizePlugin() {
               <>
                 <LabeledSelect
                   id="ratio"
-                  label="比例"
+                  label={m.settings.ratio}
                   value={ratio}
-                  options={RATIO_OPTIONS}
+                  options={labeled(RATIOS, (value) => m.ratio[value])}
                   onChange={setRatio}
                 />
                 <LabeledSelect
                   id="short-side"
-                  label="短边"
+                  label={m.settings.shortSide}
                   value={shortSide}
-                  options={SHORT_SIDE_OPTIONS}
-                  help="数字为短边，长边按比例自动计算。"
+                  options={labeled(SHORT_SIDES, (value) =>
+                    shortSideLabel(value, m),
+                  )}
+                  help={m.settings.shortSideHelp}
                   onChange={setShortSide}
                   parse={Number}
                 />
@@ -513,7 +531,7 @@ export function VideoResizePlugin() {
             {mode === "exact" && (
               <>
                 <label className="field-label" htmlFor="width">
-                  宽 × 高（像素）
+                  {m.settings.dimensions}
                 </label>
                 <div className="dimension-pair">
                   <input
@@ -546,7 +564,7 @@ export function VideoResizePlugin() {
                     checked={lockAspect}
                     onChange={(event) => setLockAspect(event.target.checked)}
                   />
-                  锁定宽高比（高度由源视频自动推算）
+                  {m.settings.lockAspect}
                 </label>
               </>
             )}
@@ -555,7 +573,7 @@ export function VideoResizePlugin() {
               <>
                 <div className="slider-heading">
                   <label className="field-label" htmlFor="percent">
-                    缩放比例
+                    {m.settings.percent}
                   </label>
                   <output htmlFor="percent">{percent}%</output>
                 </div>
@@ -573,24 +591,24 @@ export function VideoResizePlugin() {
                   <span>{MIN_PERCENT}%</span>
                   <span>{MAX_PERCENT}%</span>
                 </div>
-                <p className="field-help">按同一比例缩放宽高，画面不会变形。</p>
+                <p className="field-help">{m.settings.percentHelp}</p>
               </>
             )}
 
             <LabeledSelect
               id="output"
-              label="输出格式"
+              label={m.settings.output}
               value={output}
-              options={OUTPUT_OPTIONS}
+              options={labeled(OUTPUTS, (value) => m.output[value])}
               onChange={setOutput}
             />
 
             <LabeledSelect
               id="quality"
-              label="画质"
+              label={m.settings.quality}
               value={quality}
-              options={QUALITY_OPTIONS}
-              help="画质越高，输出体积越大。音频统一转为 Opus。"
+              options={labeled(QUALITIES, (value) => m.quality[value])}
+              help={m.settings.qualityHelp}
               onChange={setQuality}
             />
 
@@ -603,8 +621,8 @@ export function VideoResizePlugin() {
             <div className="local-note">
               <LockIcon />
               <div>
-                <strong>文件不会离开设备</strong>
-                <span>视频直接交给浏览器原生编解码器处理。</span>
+                <strong>{m.settings.localTitle}</strong>
+                <span>{m.settings.localBody}</span>
               </div>
             </div>
 
@@ -617,13 +635,15 @@ export function VideoResizePlugin() {
               {queue.isProcessing ? (
                 <>
                   <SpinnerIcon />
-                  正在处理 {processedCount}/{queue.items.length}
+                  {m.settings.processing(processedCount, queue.items.length)}
                 </>
               ) : (
                 <>
                   <SparkIcon />
-                  开始调整画幅
-                  {queue.items.length > 0 ? `（${queue.items.length}）` : ""}
+                  {m.settings.start}
+                  {queue.items.length > 0
+                    ? m.settings.startCount(queue.items.length)
+                    : ""}
                 </>
               )}
             </button>
@@ -634,7 +654,7 @@ export function VideoResizePlugin() {
                 onClick={handleClearAll}
                 disabled={queue.isProcessing}
               >
-                清空队列
+                {m.settings.clear}
               </button>
             )}
           </aside>
@@ -642,25 +662,17 @@ export function VideoResizePlugin() {
 
         <section className="process-explainer" aria-labelledby="how-it-works">
           <div>
-            <p className="section-label">工作方式</p>
-            <h2 id="how-it-works">只有三步，画面由你取景。</h2>
+            <p className="section-label">{m.explainer.label}</p>
+            <h2 id="how-it-works">{m.explainer.title}</h2>
           </div>
           <ol>
-            <li>
-              <span>01</span>
-              <strong>读取</strong>
-              <p>浏览器读取本地视频为二进制数据。</p>
-            </li>
-            <li>
-              <span>02</span>
-              <strong>取景</strong>
-              <p>在画布上拖动、缩放，选好要保留的画面。</p>
-            </li>
-            <li>
-              <span>03</span>
-              <strong>导出</strong>
-              <p>WebCodecs 硬件加速按取景裁切，浏览器生成临时链接下载。</p>
-            </li>
+            {m.explainer.steps.map((step, index) => (
+              <li key={step.title}>
+                <span>{String(index + 1).padStart(2, "0")}</span>
+                <strong>{step.title}</strong>
+                <p>{step.body}</p>
+              </li>
+            ))}
           </ol>
         </section>
       </main>

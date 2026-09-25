@@ -1,3 +1,4 @@
+import { getMessages } from "@repo/i18n";
 import {
   ratioDimensions,
   scaleDimensions,
@@ -7,6 +8,7 @@ import {
   type QualityLevel,
   type SourceInfo,
 } from "@repo/video-core";
+import { resizeMessages } from "../messages";
 
 export type Ratio = "9:16" | "1:1" | "16:9" | "4:3" | "3:4";
 export type OutputChoice = "source" | "mp4" | "webm";
@@ -24,34 +26,29 @@ export type FrameSettings =
     }
   | { mode: "scale"; percent: number };
 
-export const RATIO_OPTIONS: ReadonlyArray<{ label: string; value: Ratio }> = [
-  { label: "9:16 竖屏", value: "9:16" },
-  { label: "1:1 方形", value: "1:1" },
-  { label: "16:9 横屏", value: "16:9" },
-  { label: "4:3 横屏", value: "4:3" },
-  { label: "3:4 竖屏", value: "3:4" },
-];
+// Labels live in the plugin's message catalog, keyed by value.
+export const RATIOS: readonly Ratio[] = ["9:16", "1:1", "16:9", "4:3", "3:4"];
 
 // The number is the SHORT side, so one option means the same visual class in
 // both portrait and landscape.
-export const SHORT_SIDE_OPTIONS: ReadonlyArray<{
-  label: string;
-  value: number;
-}> = [
-  { label: "2160（4K 级）", value: 2160 },
-  { label: "1440", value: 1440 },
-  { label: "1080", value: 1080 },
-  { label: "720", value: 720 },
-  { label: "480", value: 480 },
-];
+export const SHORT_SIDES: readonly number[] = [2160, 1440, 1080, 720, 480];
 
 export const MIN_DIMENSION = 2;
 export const MAX_DIMENSION = 7680;
 export const MIN_PERCENT = 25;
 export const MAX_PERCENT = 200;
 
-const DIMENSION_ERROR = `宽高必须是 ${MIN_DIMENSION} 到 ${MAX_DIMENSION} 之间的偶数。`;
-const PERCENT_ERROR = `缩放比例需在 ${MIN_PERCENT}% 到 ${MAX_PERCENT}% 之间。`;
+// Resolved at call time (never at module load) so they follow the locale toggle.
+function dimensionError(): string {
+  return getMessages(resizeMessages).errors.dimension(
+    MIN_DIMENSION,
+    MAX_DIMENSION,
+  );
+}
+
+function percentError(): string {
+  return getMessages(resizeMessages).errors.percent(MIN_PERCENT, MAX_PERCENT);
+}
 
 function isValidDimension(value: number): boolean {
   return (
@@ -69,12 +66,16 @@ function deriveLockedHeight(width: number, source: SourceInfo): number {
   return toEven(Math.round((width * source.height) / source.width));
 }
 
-function lockedAspectHeightError(width: number, source: SourceInfo): string | null {
+function lockedAspectHeightError(
+  width: number,
+  source: SourceInfo,
+): string | null {
   const derivedHeight = deriveLockedHeight(width, source);
   if (isValidDimension(derivedHeight)) return null;
-  return (
-    `锁定宽高比时，按当前源视频比例换算出的高度为 ${derivedHeight}px，` +
-    `超出了 ${MIN_DIMENSION} 到 ${MAX_DIMENSION} 的范围，请调整宽度。`
+  return getMessages(resizeMessages).errors.lockedHeight(
+    derivedHeight,
+    MIN_DIMENSION,
+    MAX_DIMENSION,
   );
 }
 
@@ -93,22 +94,22 @@ export function frameSettingsError(
       settings.percent < MIN_PERCENT ||
       settings.percent > MAX_PERCENT
     ) {
-      return PERCENT_ERROR;
+      return percentError();
     }
     return null;
   }
   if (settings.mode === "exact") {
-    if (!isValidDimension(settings.width)) return DIMENSION_ERROR;
+    if (!isValidDimension(settings.width)) return dimensionError();
     // While the aspect is locked the height field is derived, not entered —
     // but the derived value still needs to be validated, against the source
     // it's derived from.
     if (settings.lockAspect) {
       return source ? lockedAspectHeightError(settings.width, source) : null;
     }
-    if (!isValidDimension(settings.height)) return DIMENSION_ERROR;
+    if (!isValidDimension(settings.height)) return dimensionError();
     return null;
   }
-  if (!isValidDimension(settings.shortSide)) return DIMENSION_ERROR;
+  if (!isValidDimension(settings.shortSide)) return dimensionError();
   return null;
 }
 

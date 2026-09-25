@@ -1,3 +1,4 @@
+import { pdfError, type PdfError } from "./errors";
 export type ImageFormat = "png" | "jpeg" | "webp";
 
 /** PDF 用户空间固定 72pt/inch，pdf.js 的 scale=1 即 72 DPI。 */
@@ -56,16 +57,20 @@ export function dpiToScale(dpi: number): number {
 
 export type DpiParse =
   | { ok: true; dpi: number }
-  | { ok: false; error: string };
+  | { ok: false; error: PdfError };
 
 export function validateDpi(input: string): DpiParse {
   const compact = input.trim();
-  if (!compact) return { ok: false, error: "请输入 DPI" };
-  if (!/^\d+$/.test(compact)) return { ok: false, error: "DPI 必须是整数" };
+  if (!compact) return { ok: false, error: { code: "dpiRequired" } };
+  if (!/^\d+$/.test(compact))
+    return { ok: false, error: { code: "dpiInteger" } };
 
   const dpi = Number(compact);
   if (dpi < MIN_DPI || dpi > MAX_DPI) {
-    return { ok: false, error: `DPI 需在 ${MIN_DPI} 到 ${MAX_DPI} 之间` };
+    return {
+      ok: false,
+      error: { code: "dpiRange", min: MIN_DPI, max: MAX_DPI },
+    };
   }
   return { ok: true, dpi };
 }
@@ -95,7 +100,7 @@ export function clampRenderScale(
     widthPt <= 0 ||
     heightPt <= 0
   ) {
-    throw new Error("无法读取页面尺寸，该 PDF 可能已损坏。");
+    throw pdfError({ code: "pageSizeUnreadable" });
   }
 
   const bySide = MAX_PAGE_SIDE / Math.max(widthPt, heightPt);

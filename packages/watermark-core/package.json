@@ -1,0 +1,36 @@
+{
+  "name": "@repo/watermark-core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": [
+    "*.css"
+  ],
+  "exports": {
+    "./render": "./render.ts",
+    "./controls": "./controls.ts",
+    "./controls.css": "./src/controls/controls.css",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "test": "vitest",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@repo/i18n": "workspace:*",
+    "@repo/image-core": "workspace:*"
+  },
+  "peerDependencies": {
+    "react": ">=19.2.3"
+  },
+  "devDependencies": {
+    "@repo/typescript-config": "workspace:*",
+    "@types/react": "^19.2.7",
+    "@types/react-dom": "^19.2.3",
+    "happy-dom": "^20.0.11",
+    "react": "^19.2.3",
+    "react-dom": "^19.2.3",
+    "typescript": "~6.0.2",
+    "vitest": "~4.0.16"
+  }
+}

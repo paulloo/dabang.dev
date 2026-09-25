@@ -8,14 +8,16 @@ describe("loadPdf", () => {
     expect((await loadPdf(await makePdf([100]))).getPageCount()).toBe(1);
   });
   it("normalizes invalid bytes", async () => {
-    await expect(loadPdf(new Uint8Array([1, 2, 3]))).rejects.toThrow(
-      "无法解析该 PDF",
-    );
+    await expect(loadPdf(new Uint8Array([1, 2, 3]))).rejects.toMatchObject({
+      detail: { code: "invalid" },
+    });
   });
   it("rejects zero-page documents", async () => {
     const empty = await (
       await PDFDocument.create()
     ).save({ addDefaultPage: false });
-    await expect(loadPdf(empty)).rejects.toThrow("不含任何页面");
+    await expect(loadPdf(empty)).rejects.toMatchObject({
+      detail: { code: "empty" },
+    });
   });
 });

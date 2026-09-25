@@ -65,14 +65,20 @@ describe("organizePdf", () => {
 
   it("rejects empty output and out-of-range pages", async () => {
     const source = await makePdf([101, 102, 103, 104, 105]);
-    await expect(organizePdf(source, [])).rejects.toThrow("至少要保留一页");
+    await expect(organizePdf(source, [])).rejects.toMatchObject({
+      detail: { code: "keepOnePage" },
+    });
     await expect(
       organizePdf(source, [
         { kind: "source", sourcePage: 9, rotationDelta: 0 },
       ]),
-    ).rejects.toThrow("第 9 页超出范围（共 5 页）");
+    ).rejects.toMatchObject({
+      detail: { code: "pageOutOfRange", page: 9, pageCount: 5 },
+    });
     await expect(
       organizePdf(source, [{ kind: "blank", sizeFrom: 0, rotationDelta: 0 }]),
-    ).rejects.toThrow("第 0 页超出范围（共 5 页）");
+    ).rejects.toMatchObject({
+      detail: { code: "pageOutOfRange", page: 0, pageCount: 5 },
+    });
   });
 });

@@ -13,8 +13,10 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@repo/i18n": "workspace:*",
     "@repo/image-core": "workspace:*",
     "@repo/plugin-sdk": "workspace:*",
+    "@repo/watermark-core": "workspace:*",
     "react": "^19.2.3",
     "react-dom": "^19.2.3"
   },

@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
+import { setLocale } from "@repo/i18n";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
   PageThumbnails,
   ThumbnailState,
@@ -14,6 +15,8 @@ import { PageGrid } from "./PageGrid";
 
 let container: HTMLDivElement | null = null;
 let root: Root | null = null;
+
+beforeEach(() => setLocale("en"));
 
 afterEach(() => {
   if (root) act(() => root?.unmount());
@@ -51,20 +54,30 @@ describe("PageGrid", () => {
   it("shows an image, an error label and a skeleton per state", () => {
     const host = mount(
       thumbs([
-        [1, { status: "ready", url: "blob:one", width: 100, height: 141 }],
+        [
+          1,
+          {
+            status: "ready",
+            url: "blob:one",
+            width: 100,
+            height: 141,
+            pageWidth: 595,
+            pageHeight: 842,
+          },
+        ],
         [2, { status: "error" }],
       ]),
     );
     const cells = host.querySelectorAll(".page-grid button");
     expect(cells[0].querySelector("img")?.getAttribute("src")).toBe("blob:one");
-    expect(cells[1].textContent).toContain("预览失败");
+    expect(cells[1].textContent).toContain("Preview failed");
     expect(cells[2].querySelector(".page-thumb-skeleton")).not.toBeNull();
   });
 
   it("labels pages, marks selection and order", () => {
     const host = mount(thumbs([]));
     const cells = host.querySelectorAll<HTMLButtonElement>(".page-grid button");
-    expect(cells[1].getAttribute("aria-label")).toBe("第 2 页");
+    expect(cells[1].getAttribute("aria-label")).toBe("Page 2");
     expect(cells[1].getAttribute("aria-pressed")).toBe("true");
     expect(cells[1].querySelector("small")?.textContent).toBe("1");
     expect(cells[0].getAttribute("aria-pressed")).toBe("false");

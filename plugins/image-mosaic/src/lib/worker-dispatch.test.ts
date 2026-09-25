@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { assertKnownRequestType, errorMessage } from "./worker-dispatch";
+import {
+  WORKER_ERRORS,
+  assertKnownRequestType,
+  errorMessage,
+} from "./worker-dispatch";
 
 describe("errorMessage", () => {
   it("returns an Error's own message", () => {
@@ -10,10 +14,10 @@ describe("errorMessage", () => {
     expect(errorMessage("坏消息")).toBe("坏消息");
   });
 
-  it("falls back to a generic Chinese message for non-Error, non-string values", () => {
-    expect(errorMessage(undefined)).toBe("图片处理失败，请换一张图片重试。");
-    expect(errorMessage({ code: 500 })).toBe("图片处理失败，请换一张图片重试。");
-    expect(errorMessage(42)).toBe("图片处理失败，请换一张图片重试。");
+  it("falls back to the English generic message for non-Error, non-string values", () => {
+    expect(errorMessage(undefined)).toBe(WORKER_ERRORS.processFailed);
+    expect(errorMessage({ code: 500 })).toBe(WORKER_ERRORS.processFailed);
+    expect(errorMessage(42)).toBe(WORKER_ERRORS.processFailed);
   });
 });
 
@@ -27,7 +31,7 @@ describe("assertKnownRequestType", () => {
 
   it("throws for an unrecognized type, naming it in the message", () => {
     expect(() => assertKnownRequestType("detect-faces")).toThrow(
-      "不支持的请求类型：detect-faces",
+      "Unsupported request type: detect-faces",
     );
   });
 

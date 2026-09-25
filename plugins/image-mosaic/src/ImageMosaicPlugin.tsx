@@ -27,15 +27,13 @@ import {
   WEB_RASTER,
   type ImageFormat,
 } from "@repo/image-core";
+import { useMessages } from "@repo/i18n";
 import { usePluginWorker } from "@repo/plugin-sdk";
 import { RegionCanvas, type MosaicTool } from "./RegionCanvas";
 import { RegionList } from "./RegionList";
 import { buildMosaicOutputName } from "./lib/export-settings";
-import {
-  FACE_DETECTION_CONFIRM_MESSAGE,
-  NO_FACES_MESSAGE,
-  facesToRegions,
-} from "./lib/face-regions";
+import { facesToRegions } from "./lib/face-regions";
+import { GENERIC_ERROR, imageMosaicMessages, localizeError } from "./messages";
 import {
   canRedo,
   canUndo,
@@ -86,14 +84,37 @@ type Loaded = {
   original: ImageData;
 };
 
+// 保留原文（多为 worker 回传的英文），显示时再用 `localizeError` 翻译。
 function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : "处理失败，请重试。";
+  return error instanceof Error ? error.message : GENERIC_ERROR;
+}
+
+/** 下载进度：`progress` 为 0 时（总大小未知）用 worker 回传的「N KB」兜底。 */
+type DetectProgress = { progress: number; amount: string | null };
+
+type Messages = (typeof imageMosaicMessages)["en"];
+
+function detectLabel(progress: DetectProgress | null, m: Messages): string {
+  if (!progress) return m.detecting;
+  if (progress.progress > 0)
+    return m.downloadingPct(Math.round(progress.progress * 100));
+  return progress.amount
+    ? m.downloadedAmount(progress.amount)
+    : m.downloadingModel;
 }
 
 /** 包一层 ImageData，不复制字节——这块内存是从 worker transfer 过来的，只有这一个持有者。 */
-function toImageData(bytes: Uint8Array, width: number, height: number): ImageData {
+function toImageData(
+  bytes: Uint8Array,
+  width: number,
+  height: number,
+): ImageData {
   return new ImageData(
-    new Uint8ClampedArray(bytes.buffer as ArrayBuffer, bytes.byteOffset, bytes.length),
+    new Uint8ClampedArray(
+      bytes.buffer as ArrayBuffer,
+      bytes.byteOffset,
+      bytes.length,
+    ),
     width,
     height,
   );
@@ -137,8 +158,11 @@ function commitCoalescedEdit<T>(
 }
 
 export function ImageMosaicPlugin() {
+  const m = useMessages(imageMosaicMessages);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
-  const [history, setHistory] = useState<History<readonly Region[]>>(() => initHistory([]));
+  const [history, setHistory] = useState<History<readonly Region[]>>(() =>
+    initHistory([]),
+  );
   const regions = history.present;
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [tool, setTool] = useState<MosaicTool>("rect");
@@ -152,11 +176,13 @@ export function ImageMosaicPlugin() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [detecting, setDetecting] = useState(false);
-  const [detectProgress, setDetectProgress] = useState<string | null>(null);
+  const [detectProgress, setDetectProgress] = useState<DetectProgress | null>(
+    null,
+  );
   // 「没有识别到人脸」是信息提示，不是故障——跟 `error`（下载/推理真的失败时
   // 用，role="alert"）分开一个状态，渲染成不同的样式与 role="status"，
   // 避免用户把「模型没找到脸」误当成程序出错了。
-  const [detectNotice, setDetectNotice] = useState<string | null>(null);
+  const [noFacesFound, setNoFacesFound] = useState(false);
   // 只在「首次真正创建人脸 worker 的那次点击」弹一次确认，之后同一会话内
   // 不再重复打扰。不用 state：确认与否不影响渲染，只是一次性的守卫。
   //
@@ -201,7 +227,8 @@ export function ImageMosaicPlugin() {
   historyRef.current = history;
 
   const { run } = usePluginWorker(
-    () => new Worker(new URL("./worker.ts", import.meta.url), { type: "module" }),
+    () =>
+      new Worker(new URL("./worker.ts", import.meta.url), { type: "module" }),
   );
 
   // `usePluginWorker` 的 `run()` 才是真正构造 Worker 的地方（见其 `ensureWorker`）
@@ -211,7 +238,10 @@ export function ImageMosaicPlugin() {
   // 的 `onnxruntime-web` import——manifest 的 `optional-model-download` 靠的就是
   // 这一点，改动这段代码前必须再读一遍 `face.worker.ts` 顶部的文件说明。
   const { run: runFaceDetection } = usePluginWorker(
-    () => new Worker(new URL("./face.worker.ts", import.meta.url), { type: "module" }),
+    () =>
+      new Worker(new URL("./face.worker.ts", import.meta.url), {
+        type: "module",
+      }),
   );
 
   useEffect(() => {
@@ -243,7 +273,9 @@ export function ImageMosaicPlugin() {
       run<PreviewPayload, PreviewResult>("preview", { regions })
         .then((result) => {
           if (seq !== previewSeqRef.current) return; // 已经被后来的变更取代
-          setPreviewBitmap(toImageData(result.bytes, result.width, result.height));
+          setPreviewBitmap(
+            toImageData(result.bytes, result.width, result.height),
+          );
           setPreviewError(null);
         })
         .catch((caught: unknown) => {
@@ -259,9 +291,13 @@ export function ImageMosaicPlugin() {
   // 控件上的按键——颜色选择器、强度滑杆等自己的编辑历史不该被这里劫持。
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key.toLowerCase() !== "z" || !(event.ctrlKey || event.metaKey)) return;
+      if (event.key.toLowerCase() !== "z" || !(event.ctrlKey || event.metaKey))
+        return;
       const target = event.target;
-      if (target instanceof HTMLElement && ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)) {
+      if (
+        target instanceof HTMLElement &&
+        ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)
+      ) {
         return;
       }
       event.preventDefault();
@@ -277,7 +313,7 @@ export function ImageMosaicPlugin() {
 
     const rejection = validateFile(file);
     if (rejection) {
-      setError(`${file.name}：${rejection}`);
+      setError(m.rejected(file.name, rejection));
       return;
     }
 
@@ -327,7 +363,9 @@ export function ImageMosaicPlugin() {
     const region = createRegion(shape);
     // 新建区域是一次性的完整动作（onCreate 每次手势只触发一次），直接 push
     // 一步，不需要像拖拽那样合并中间帧。
-    setHistory((current) => pushHistory(current, addRegion(current.present, region)));
+    setHistory((current) =>
+      pushHistory(current, addRegion(current.present, region)),
+    );
     setSelectedId(region.id);
     // 工具刻意保持在 rect：主要场景是一张照片里遮住好几张脸，每画完一个都要
     // 切回「选择」再切回「矩形」才能画下一个，会打断连续框选的节奏。新区域
@@ -346,7 +384,10 @@ export function ImageMosaicPlugin() {
   // present"合并成一步，不管中途 onChangeShape 被调了多少次。
   const handleChangeShape = useCallback((id: string, shape: Shape) => {
     beginCoalescedEdit(draggingRef, dragBaselineRef, historyRef.current);
-    setHistory((current) => ({ ...current, present: updateRegion(current.present, id, { shape }) }));
+    setHistory((current) => ({
+      ...current,
+      present: updateRegion(current.present, id, { shape }),
+    }));
   }, []);
 
   // RegionCanvas 在一次移动/缩放拖拽的 pointerup/cancel,或一次键盘微调之后
@@ -358,14 +399,20 @@ export function ImageMosaicPlugin() {
   // 效果切换、颜色选择是离散的一次性动作（select/color input 各自只在选定
   // 时触发一次 onChange），照常每次都直接 push 一步。
   function handleUpdateRegion(id: string, patch: Partial<Omit<Region, "id">>) {
-    setHistory((current) => pushHistory(current, updateRegion(current.present, id, patch)));
+    setHistory((current) =>
+      pushHistory(current, updateRegion(current.present, id, patch)),
+    );
   }
 
   // 强度滑杆同一次拖动会触发很多次 onChange——跟画布拖拽同一个问题，同一个
   // 解法：拖动过程中只替换 present，松手（或松开键盘按键，见 RegionList 里
   // 的 onPointerUp / onKeyUp）时才合并成一步 push。
   const handleAdjustStrength = useCallback((id: string, strength: number) => {
-    beginCoalescedEdit(strengthDraggingRef, strengthBaselineRef, historyRef.current);
+    beginCoalescedEdit(
+      strengthDraggingRef,
+      strengthBaselineRef,
+      historyRef.current,
+    );
     setHistory((current) => ({
       ...current,
       present: updateRegion(current.present, id, { strength }),
@@ -377,7 +424,9 @@ export function ImageMosaicPlugin() {
   }, []);
 
   function handleDeleteRegion(id: string) {
-    setHistory((current) => pushHistory(current, removeRegion(current.present, id)));
+    setHistory((current) =>
+      pushHistory(current, removeRegion(current.present, id)),
+    );
     setSelectedId((prev) => (prev === id ? null : prev));
   }
 
@@ -396,7 +445,7 @@ export function ImageMosaicPlugin() {
     if (!loaded || detecting) return;
 
     if (!faceConfirmedRef.current) {
-      if (!window.confirm(FACE_DETECTION_CONFIRM_MESSAGE)) return;
+      if (!window.confirm(m.faceConfirm)) return;
       faceConfirmedRef.current = true;
     }
 
@@ -410,7 +459,7 @@ export function ImageMosaicPlugin() {
     setDetecting(true);
     setDetectProgress(null);
     setError(null);
-    setDetectNotice(null);
+    setNoFacesFound(false);
     try {
       // .slice() 拷贝一份新 buffer 再转移：loaded.original 要留着供预览/
       // 「按住对比原图」复用，转移它本体的 buffer 会把它变成 detached view。
@@ -426,8 +475,8 @@ export function ImageMosaicPlugin() {
         (progress, message) => {
           // total 未知时 worker 侧的 progress 永远是 0（见 face.worker.ts
           // 的 respondProgress），百分比会卡在 0% 不动；这时用 worker 已经
-          // 算好的「已下载 N KB」兜底，而不是硬显示一个不会变化的 0%。
-          setDetectProgress(progress > 0 ? `下载模型中…${Math.round(progress * 100)}%` : (message ?? "下载模型中…"));
+          // 算好的「N KB」兜底，而不是硬显示一个不会变化的 0%。
+          setDetectProgress({ progress, amount: message ?? null });
         },
         [rgba],
       );
@@ -435,9 +484,11 @@ export function ImageMosaicPlugin() {
       if (seq !== detectSeqRef.current) return; // 已经换图，结果作废
 
       if (result.faces.length === 0) {
-        setDetectNotice(NO_FACES_MESSAGE);
+        setNoFacesFound(true);
       } else {
-        setHistory((current) => pushHistory(current, facesToRegions(current.present, result.faces)));
+        setHistory((current) =>
+          pushHistory(current, facesToRegions(current.present, result.faces)),
+        );
       }
     } catch (caught) {
       if (seq === detectSeqRef.current) setError(errorMessage(caught));
@@ -457,7 +508,9 @@ export function ImageMosaicPlugin() {
         format,
         quality,
       });
-      const blob = new Blob([result.bytes as BlobPart], { type: IMAGE_FORMATS[format].mime });
+      const blob = new Blob([result.bytes as BlobPart], {
+        type: IMAGE_FORMATS[format].mime,
+      });
       downloadBlob(blob, buildMosaicOutputName(loaded.file.name, format));
     } catch (caught) {
       setError(errorMessage(caught));
@@ -466,7 +519,9 @@ export function ImageMosaicPlugin() {
     }
   }
 
-  const source = loaded ? { width: loaded.original.width, height: loaded.original.height } : null;
+  const source = loaded
+    ? { width: loaded.original.width, height: loaded.original.height }
+    : null;
 
   return (
     <div className="app-shell tool-page image-tool image-mosaic-tool">
@@ -474,15 +529,12 @@ export function ImageMosaicPlugin() {
         <section className="hero">
           <div className="hero-copy-group">
             <p className="eyebrow">LOCAL-FIRST IMAGE TOOL</p>
-            <h1>图片打码</h1>
-            <p className="hero-copy">
-              框选或涂抹要遮住的区域，马赛克、模糊或纯色遮盖任选，处理全程在本机完成，
-              图片不会上传。
-            </p>
+            <h1>{m.title}</h1>
+            <p className="hero-copy">{m.intro}</p>
           </div>
         </section>
 
-        <section className="workspace" aria-label="打码工作区">
+        <section className="workspace" aria-label={m.workspaceAria}>
           <div className="workspace-main">
             {loaded ? (
               <RegionCanvas
@@ -506,25 +558,25 @@ export function ImageMosaicPlugin() {
                 itemCount={0}
                 accept={ACCEPT}
                 multiple={false}
-                title="拖入一张图片"
-                hint="支持 JPG / PNG / WebP，单张最大 100 MB"
+                title={m.dropTitle}
+                hint={m.dropHint}
                 onFiles={(files) => void addFiles(files)}
               />
             )}
 
             {error && (
               <div className="error-message" role="alert">
-                {error}
+                {localizeError(error)}
               </div>
             )}
             {previewError && (
               <div className="error-message" role="alert">
-                {previewError}
+                {localizeError(previewError)}
               </div>
             )}
-            {detectNotice && (
+            {noFacesFound && (
               <div className="mosaic-notice" role="status">
-                {detectNotice}
+                {m.noFaces}
               </div>
             )}
 
@@ -533,8 +585,9 @@ export function ImageMosaicPlugin() {
                 <div className="stage-meta">
                   <strong title={loaded.file.name}>{loaded.file.name}</strong>
                   <span>
-                    {loaded.sourceWidth} × {loaded.sourceHeight} · {formatBytes(loaded.file.size)}
-                    {loaded.clamped && " · 超出像素上限，导出将等比缩小"}
+                    {loaded.sourceWidth} × {loaded.sourceHeight} ·{" "}
+                    {formatBytes(loaded.file.size)}
+                    {loaded.clamped && m.clampedNote}
                   </span>
                 </div>
                 <div className="stage-actions">
@@ -544,27 +597,27 @@ export function ImageMosaicPlugin() {
                     onClick={() => void handleDetectFaces()}
                     disabled={detecting}
                   >
-                    {detecting ? (detectProgress ?? "识别中…") : "自动识别人脸"}
+                    {detecting ? detectLabel(detectProgress, m) : m.detectFaces}
                   </button>
                   <button
                     type="button"
                     className="ghost-button"
                     onClick={handleUndo}
                     disabled={!canUndo(history)}
-                    aria-label="撤销"
-                    title="撤销（Ctrl+Z）"
+                    aria-label={m.undo}
+                    title={m.undoTitle}
                   >
-                    撤销
+                    {m.undo}
                   </button>
                   <button
                     type="button"
                     className="ghost-button"
                     onClick={handleRedo}
                     disabled={!canRedo(history)}
-                    aria-label="重做"
-                    title="重做（Ctrl+Shift+Z）"
+                    aria-label={m.redo}
+                    title={m.redoTitle}
                   >
-                    重做
+                    {m.redo}
                   </button>
                   <button
                     type="button"
@@ -574,45 +627,49 @@ export function ImageMosaicPlugin() {
                     onPointerLeave={() => setCompareOriginal(false)}
                     disabled={regions.length === 0}
                   >
-                    按住对比原图
+                    {m.compare}
                   </button>
-                  <button type="button" className="ghost-button" onClick={reset}>
-                    换一张
+                  <button
+                    type="button"
+                    className="ghost-button"
+                    onClick={reset}
+                  >
+                    {m.replace}
                   </button>
                 </div>
               </div>
             )}
           </div>
 
-          <aside className="mosaic-controls-aside" aria-label="打码参数">
-            <div className="mode-switch" role="group" aria-label="工具">
+          <aside className="mosaic-controls-aside" aria-label={m.controlsAria}>
+            <div className="mode-switch" role="group" aria-label={m.toolsAria}>
               <button
                 type="button"
                 className={tool === "select" ? "is-active" : ""}
                 onClick={() => setTool("select")}
               >
-                选择
+                {m.tools.select}
               </button>
               <button
                 type="button"
                 className={tool === "rect" ? "is-active" : ""}
                 onClick={() => setTool("rect")}
               >
-                矩形
+                {m.tools.rect}
               </button>
               <button
                 type="button"
                 className={tool === "brush" ? "is-active" : ""}
                 onClick={() => setTool("brush")}
               >
-                笔刷
+                {m.tools.brush}
               </button>
             </div>
 
             {tool === "brush" && (
               <div className="field">
                 <label htmlFor="mosaic-brush-radius">
-                  <span>笔刷粗细</span>
+                  <span>{m.brushSize}</span>
                   <b>{brushRadius}</b>
                 </label>
                 <input
@@ -621,7 +678,9 @@ export function ImageMosaicPlugin() {
                   min={BRUSH_RADIUS_MIN}
                   max={BRUSH_RADIUS_MAX}
                   value={brushRadius}
-                  onChange={(event) => setBrushRadius(Number(event.target.value))}
+                  onChange={(event) =>
+                    setBrushRadius(Number(event.target.value))
+                  }
                 />
               </div>
             )}
@@ -637,11 +696,13 @@ export function ImageMosaicPlugin() {
             />
 
             <div className="field">
-              <label htmlFor="mosaic-format">导出格式</label>
+              <label htmlFor="mosaic-format">{m.exportFormat}</label>
               <select
                 id="mosaic-format"
                 value={format}
-                onChange={(event) => setFormat(event.target.value as ImageFormat)}
+                onChange={(event) =>
+                  setFormat(event.target.value as ImageFormat)
+                }
               >
                 {(Object.keys(IMAGE_FORMATS) as ImageFormat[]).map((key) => (
                   <option key={key} value={key}>
@@ -654,7 +715,7 @@ export function ImageMosaicPlugin() {
             {IMAGE_FORMATS[format].supportsQuality && (
               <div className="field">
                 <label>
-                  <span>质量</span>
+                  <span>{m.quality}</span>
                   <b>{quality}</b>
                 </label>
                 <input
@@ -674,16 +735,18 @@ export function ImageMosaicPlugin() {
               onClick={() => void handleExport()}
               disabled={!loaded || busy}
             >
-              {busy ? "处理中…" : "导出图片"}
+              {busy ? m.processing : m.exportImage}
             </button>
 
             <p className="mosaic-note">
-              只有<b>纯色块</b>是不可逆的。马赛克与模糊仍保留残余信息，对小字号文字尤其
-              可能被复原——遮盖敏感信息请用纯色块。
+              {m.irreversibleNote.before}
+              <b>{m.irreversibleNote.emphasis}</b>
+              {m.irreversibleNote.after}
             </p>
             <p className="mosaic-note">
-              导出会顺带清除原图的 EXIF 等元数据。若只想清理元数据而不改动画面，请用
-              <a href="/image-privacy">图片隐私清理</a>。
+              {m.metadataNote.text}
+              <a href="/image-privacy">{m.metadataNote.link}</a>
+              {m.metadataNote.end}
             </p>
           </aside>
         </section>

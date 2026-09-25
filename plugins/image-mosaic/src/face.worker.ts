@@ -15,10 +15,21 @@ import standardMjs from "onnxruntime-web/ort-wasm-simd-threaded.mjs?url";
 import standardWasm from "onnxruntime-web/ort-wasm-simd-threaded.wasm?url";
 import { fetchModel } from "@repo/model-core";
 import { assertPixels, type Pixels } from "@repo/image-core/pixels";
-import type { PluginWorkerRequest, PluginWorkerResponse } from "@repo/plugin-sdk";
-import { IOU_THRESHOLD, SCORE_THRESHOLD, YUNET_ASSET, YUNET_INPUT_SIZE } from "./config";
+import type {
+  PluginWorkerRequest,
+  PluginWorkerResponse,
+} from "@repo/plugin-sdk";
+import {
+  IOU_THRESHOLD,
+  SCORE_THRESHOLD,
+  YUNET_ASSET,
+  YUNET_INPUT_SIZE,
+} from "./config";
 import { decodeFacesToSource, nms, toRgbTensor } from "./lib/yunet";
-import { assertKnownFaceRequestType, faceErrorMessage } from "./lib/face-dispatch";
+import {
+  assertKnownFaceRequestType,
+  faceErrorMessage,
+} from "./lib/face-dispatch";
 import type { DetectPayload, DetectResult } from "./face-protocol";
 
 /**
@@ -64,7 +75,7 @@ function toOutputRecord(
   const outputs: Record<string, Float32Array> = {};
   for (const [name, tensor] of Object.entries(results)) {
     if (!(tensor.data instanceof Float32Array)) {
-      throw new Error(`模型输出 ${name} 不是预期的 float32 张量。`);
+      throw new Error(`Model output ${name} is not a float32 tensor.`);
     }
     outputs[name] = tensor.data;
   }
@@ -92,20 +103,30 @@ async function detect(
     YUNET_INPUT_SIZE,
   ]);
 
-  const results = await activeSession.run({ [activeSession.inputNames[0]]: input });
+  const results = await activeSession.run({
+    [activeSession.inputNames[0]]: input,
+  });
   const outputs = toOutputRecord(results);
-  const faces = nms(decodeFacesToSource(outputs, letterbox, SCORE_THRESHOLD), IOU_THRESHOLD);
+  const faces = nms(
+    decodeFacesToSource(outputs, letterbox, SCORE_THRESHOLD),
+    IOU_THRESHOLD,
+  );
 
   return { faces };
 }
 
-function respondProgress(requestId: string, received: number, total: number | null): void {
+function respondProgress(
+  requestId: string,
+  received: number,
+  total: number | null,
+): void {
   const percent = total ? received / total : 0;
   const response: PluginWorkerResponse<never> = {
     requestId,
     status: "progress",
     progress: percent,
-    message: `已下载 ${Math.round(received / 1024)} KB`,
+    // 只传与语言无关的数量，「已下载」字样由主线程按界面语言补上。
+    message: `${Math.round(received / 1024)} KB`,
   };
   self.postMessage(response);
 }

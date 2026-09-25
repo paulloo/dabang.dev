@@ -2,7 +2,7 @@
  * @file 水印预览画布。
  *
  * 只负责显示 worker 渲染好的位图，不做任何绘制——绘制逻辑属于
- * `./lib/render.ts`，这里只 `putImageData`。free 模式下额外把指针拖拽换算成
+ * `@repo/watermark-core` 的 `src/lib/render.ts`，这里只 `putImageData`。free 模式下额外把指针拖拽换算成
  * 归一化坐标上报给父组件；anchor / tile 两种模式下位置分别由锚点、平铺规则
  * 决定，不存在单一坐标可拖，因此拖拽在这两种模式下完全不生效。
  */
@@ -15,7 +15,9 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactElement,
 } from "react";
-import type { Placement } from "./lib/watermark-settings";
+import { useMessages } from "@repo/i18n";
+import type { Placement } from "@repo/watermark-core/render";
+import { imageWatermarkMessages } from "./messages";
 
 export type WatermarkPreviewProps = {
   bitmap: ImageData | null;
@@ -54,6 +56,7 @@ export function WatermarkPreview(props: WatermarkPreviewProps): ReactElement {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const draggingRef = useRef(false);
   const isFree = placement.mode === "free";
+  const m = useMessages(imageWatermarkMessages).preview;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -134,9 +137,7 @@ export function WatermarkPreview(props: WatermarkPreviewProps): ReactElement {
 
   if (!source) {
     return (
-      <div className="watermark-preview watermark-preview-empty">
-        选择一张图片开始预览水印效果
-      </div>
+      <div className="watermark-preview watermark-preview-empty">{m.empty}</div>
     );
   }
 
@@ -144,7 +145,7 @@ export function WatermarkPreview(props: WatermarkPreviewProps): ReactElement {
     <div
       className="watermark-preview"
       role="application"
-      aria-label={isFree ? "水印预览，可拖拽或用方向键调整位置" : "水印预览"}
+      aria-label={isFree ? m.freeAria : m.aria}
       tabIndex={isFree ? 0 : -1}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
@@ -162,9 +163,7 @@ export function WatermarkPreview(props: WatermarkPreviewProps): ReactElement {
         <div className="watermark-preview-status">{statusMessage}</div>
       )}
       {!statusMessage && isFree && (
-        <span className="watermark-preview-hint">
-          拖拽或用方向键调整水印位置
-        </span>
+        <span className="watermark-preview-hint">{m.freeHint}</span>
       )}
     </div>
   );

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { formatList, useMessages } from "@repo/i18n";
 import { downloadZip } from "@repo/image-core";
 import { usePluginWorker } from "@repo/plugin-sdk";
 import { readMetadata, type MetadataReport } from "./lib/metadata";
@@ -9,6 +10,8 @@ import {
   type QueueItem,
 } from "./lib/privacy-batch";
 import type { StripRequestPayload, StripResult } from "./protocol";
+import { describeStripError } from "./lib/strip-errors";
+import { imagePrivacyMessages, type RiskKey, type StatusKey } from "./messages";
 
 // Renders a raw metadata value for the expandable field list; keeps the
 // contract simple (no per-type formatting) since these are debug-facing.
@@ -17,35 +20,35 @@ function formatRawValue(value: unknown): string {
   return String(value);
 }
 
-type RiskPill = { cls: string; label: string };
+type RiskPill = { cls: string; key: RiskKey };
 
 // The risk pill is the signature moment: it names, in the user's terms, what
 // the file is leaking. An unreadable file is presented calmly (not an error) —
 // stripping still produces a guaranteed-clean copy.
 function riskPill(report: MetadataReport | null): RiskPill {
   if (!report || !report.readable) {
-    return { cls: "is-unknown", label: "未检出元数据" };
+    return { cls: "is-unknown", key: "unknown" };
   }
-  if (report.riskLevel === "gps") return { cls: "is-gps", label: "含 GPS 位置" };
+  if (report.riskLevel === "gps") return { cls: "is-gps", key: "gps" };
   if (report.riskLevel === "fingerprint")
-    return { cls: "is-fingerprint", label: "含设备 / 时间" };
-  return { cls: "is-clean", label: "未发现敏感信息" };
+    return { cls: "is-fingerprint", key: "fingerprint" };
+  return { cls: "is-clean", key: "clean" };
 }
 
-type StatusChip = { cls: string; label: string };
+type StatusChip = { cls: string; key: StatusKey };
 
 function statusChip(status: QueueItem["status"]): StatusChip {
   switch (status) {
     case "reading":
-      return { cls: "is-reading", label: "读取中" };
+      return { cls: "is-reading", key: "reading" };
     case "ready":
-      return { cls: "is-ready", label: "待清除" };
+      return { cls: "is-ready", key: "ready" };
     case "cleaning":
-      return { cls: "is-cleaning", label: "清除中" };
+      return { cls: "is-cleaning", key: "cleaning" };
     case "error":
-      return { cls: "is-error", label: "失败" };
+      return { cls: "is-error", key: "error" };
     default:
-      return { cls: "is-ready", label: "待清除" };
+      return { cls: "is-ready", key: "ready" };
   }
 }
 
@@ -56,6 +59,7 @@ function formatBytes(bytes: number): string {
 }
 
 export function ImagePrivacyPlugin() {
+  const m = useMessages(imagePrivacyMessages);
   const [items, setItems] = useState<QueueItem[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -97,7 +101,7 @@ export function ImagePrivacyPlugin() {
     for (const file of incoming) {
       const reason = validateFile(file);
       if (reason) {
-        rejected.push(`${file.name}（${reason}）`);
+        rejected.push(m.rejectedItem(file.name, reason));
         continue;
       }
       accepted.push({
@@ -110,7 +114,7 @@ export function ImagePrivacyPlugin() {
         error: null,
       });
     }
-    setError(rejected.length > 0 ? `已跳过：${rejected.join("、")}` : null);
+    setError(rejected.length > 0 ? m.skipped(formatList(rejected)) : null);
     if (accepted.length === 0) return;
     setItems((prev) => [...prev, ...accepted]);
 
@@ -123,7 +127,7 @@ export function ImagePrivacyPlugin() {
         patch(item.id, {
           report: null,
           status: "ready",
-          error: readError instanceof Error ? readError.message : "读取失败",
+          error: readError instanceof Error ? readError.message : m.readFailed,
         });
       }
     }
@@ -173,7 +177,7 @@ export function ImagePrivacyPlugin() {
       } catch (stripError) {
         patch(item.id, {
           status: "error",
-          error: stripError instanceof Error ? stripError.message : "清除失败",
+          error: describeStripError(stripError, m),
         });
       }
     }
@@ -204,32 +208,30 @@ export function ImagePrivacyPlugin() {
           <span aria-hidden="true" />
           Local-first privacy tool
         </p>
-        <h1>清除照片里的隐私信息</h1>
+        <h1>{m.hero.title}</h1>
         <p className="hero-copy">
-          去掉 GPS 定位、相机型号和拍摄时间，画质与格式完全不变。
-          全程在浏览器本地完成——<b>文件不离开本设备</b>。
+          {m.hero.copyLead}
+          <b>{m.hero.copyEmphasis}</b>
+          {m.hero.copyEnd}
         </p>
-        <ul className="hero-facts" aria-label="工具特点">
-          <li>
-            <span>无损</span>像素与格式原样保留
-          </li>
-          <li>
-            <span>本地</span>无上传、无网络请求
-          </li>
-          <li>
-            <span>批量</span>多图一次清除并打包
-          </li>
+        <ul className="hero-facts" aria-label={m.hero.factsLabel}>
+          {m.hero.facts.map((fact) => (
+            <li key={fact.tag}>
+              <span>{fact.tag}</span>
+              {fact.text}
+            </li>
+          ))}
         </ul>
       </section>
 
-      <section className="privacy-workspace" aria-label="隐私清理工作区">
+      <section className="privacy-workspace" aria-label={m.workspaceLabel}>
         <div
           className={`privacy-dropzone${isDragging ? " is-dragging" : ""}${
             hasItems ? " is-compact" : ""
           }`}
           role="button"
           tabIndex={0}
-          aria-label="选择或拖入 JPEG、PNG、WebP 图片"
+          aria-label={m.dropZone.label}
           onClick={openPicker}
           onKeyDown={(event) => {
             if (event.key === "Enter" || event.key === " ") {
@@ -254,8 +256,8 @@ export function ImagePrivacyPlugin() {
               <path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
             </svg>
           </span>
-          <span className="dropzone-title">拖入或点击选择图片</span>
-          <span className="dropzone-hint">支持 JPEG · PNG · WebP，可一次多张</span>
+          <span className="dropzone-title">{m.dropZone.title}</span>
+          <span className="dropzone-hint">{m.dropZone.hint}</span>
           <input
             ref={inputRef}
             type="file"
@@ -277,19 +279,19 @@ export function ImagePrivacyPlugin() {
             <div className="privacy-summary" aria-live="polite">
               <div className="summary-metric">
                 <b>{items.length}</b>
-                <span>张图片</span>
+                <span>{m.summary.images(items.length)}</span>
               </div>
               <div className="summary-metric">
                 <b className={summary.gpsCount > 0 ? "is-alert" : undefined}>
                   {summary.gpsCount}
                 </b>
-                <span>含 GPS 位置</span>
+                <span>{m.summary.gps}</span>
               </div>
               <div className="summary-metric">
                 <b className={summary.doneCount > 0 ? "is-ok" : undefined}>
                   {summary.doneCount}
                 </b>
-                <span>已清除</span>
+                <span>{m.summary.cleaned}</span>
               </div>
             </div>
 
@@ -314,7 +316,7 @@ export function ImagePrivacyPlugin() {
                           {item.file.name}
                         </span>
                         <span className={`risk-pill ${pill.cls}`}>
-                          {pill.label}
+                          {m.risk[pill.key]}
                         </span>
                       </div>
 
@@ -322,25 +324,36 @@ export function ImagePrivacyPlugin() {
                         <div className="meta-chips">
                           {report.gps && (
                             <span className="meta-chip is-gps">
-                              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                              <svg
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                aria-hidden="true"
+                              >
                                 <path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10Z" />
                                 <circle cx="12" cy="11" r="2" />
                               </svg>
-                              {report.gps.lat.toFixed(4)}, {report.gps.lng.toFixed(4)}
+                              {report.gps.lat.toFixed(4)},{" "}
+                              {report.gps.lng.toFixed(4)}
                             </span>
                           )}
                           {report.camera && (
-                            <span className="meta-chip">相机 {report.camera}</span>
+                            <span className="meta-chip">
+                              {m.chips.camera(report.camera)}
+                            </span>
                           )}
                           {report.takenAt && (
-                            <span className="meta-chip">拍摄 {report.takenAt}</span>
+                            <span className="meta-chip">
+                              {m.chips.takenAt(report.takenAt)}
+                            </span>
                           )}
                           {report.software && (
-                            <span className="meta-chip">软件 {report.software}</span>
+                            <span className="meta-chip">
+                              {m.chips.software(report.software)}
+                            </span>
                           )}
                           {report.tagCount > 0 && (
                             <span className="meta-chip is-muted">
-                              {report.tagCount} 项元数据
+                              {m.chips.tagCount(report.tagCount)}
                             </span>
                           )}
                         </div>
@@ -355,14 +368,16 @@ export function ImagePrivacyPlugin() {
                       {report?.readable &&
                         Object.keys(report.raw).length > 0 && (
                           <details className="raw-details">
-                            <summary>查看全部元数据</summary>
+                            <summary>{m.viewAll}</summary>
                             <dl>
-                              {Object.entries(report.raw).map(([key, value]) => (
-                                <div key={key}>
-                                  <dt>{key}</dt>
-                                  <dd>{formatRawValue(value)}</dd>
-                                </div>
-                              ))}
+                              {Object.entries(report.raw).map(
+                                ([key, value]) => (
+                                  <div key={key}>
+                                    <dt>{key}</dt>
+                                    <dd>{formatRawValue(value)}</dd>
+                                  </div>
+                                ),
+                              )}
                             </dl>
                           </details>
                         )}
@@ -376,7 +391,7 @@ export function ImagePrivacyPlugin() {
                             href={item.result.url}
                             download={buildOutputName(item.file.name)}
                           >
-                            下载
+                            {m.download}
                           </a>
                           <span className="clean-size">
                             {formatBytes(item.result.size)}
@@ -384,13 +399,13 @@ export function ImagePrivacyPlugin() {
                         </>
                       ) : (
                         <span className={`status-chip ${status.cls}`}>
-                          {status.label}
+                          {m.status[status.key]}
                         </span>
                       )}
                       <button
                         type="button"
                         className="row-remove"
-                        aria-label={`移除 ${item.file.name}`}
+                        aria-label={m.removeLabel(item.file.name)}
                         onClick={() => removeItem(item.id)}
                       >
                         ×
@@ -408,7 +423,7 @@ export function ImagePrivacyPlugin() {
                 onClick={clearAll}
                 disabled={isProcessing}
               >
-                清空列表
+                {m.clearList}
               </button>
               <div className="actionbar-primary">
                 {summary.doneCount > 1 && (
@@ -417,7 +432,7 @@ export function ImagePrivacyPlugin() {
                     className="ghost-button"
                     onClick={downloadAll}
                   >
-                    打包下载 ZIP
+                    {m.downloadZip}
                   </button>
                 )}
                 <button
@@ -426,9 +441,7 @@ export function ImagePrivacyPlugin() {
                   onClick={() => void cleanAll()}
                   disabled={isProcessing || summary.readyCount === 0}
                 >
-                  {isProcessing
-                    ? "清除中…"
-                    : `清除全部${summary.readyCount > 0 ? ` (${summary.readyCount})` : ""}`}
+                  {isProcessing ? m.cleaning : m.cleanAll(summary.readyCount)}
                 </button>
               </div>
             </div>

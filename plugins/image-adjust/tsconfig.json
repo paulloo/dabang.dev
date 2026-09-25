@@ -5,6 +5,8 @@
     "noEmit": true,
     "tsBuildInfoFile": "../../.cache/tsconfig/plugin-image-adjust.tsbuildinfo",
     "paths": {
+      "@repo/i18n": ["../../packages/i18n"],
+      "@repo/i18n/*": ["../../packages/i18n/*"],
       "@repo/plugin-sdk": ["../../packages/plugin-sdk"],
       "@repo/plugin-sdk/*": ["../../packages/plugin-sdk/*"],
       "@repo/image-core": ["../../packages/image-core"],
@@ -14,6 +16,7 @@
   "include": ["**/*.ts", "**/*.tsx", "manifest.json"],
   "exclude": ["**/node_modules/**/*", "dist"],
   "references": [
+    { "path": "../../packages/i18n" },
     { "path": "../../packages/plugin-sdk" },
     { "path": "../../packages/image-core" }
   ]

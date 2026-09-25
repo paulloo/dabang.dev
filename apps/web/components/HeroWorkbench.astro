@@ -1,24 +1,28 @@
 ---
+import { DEFAULT_LOCALE, getDictionary, type Locale } from "@/lib/i18n";
+
 export interface Props {
   heroTitle: string;
   heroSummary: string;
   stage: string;
+  locale?: Locale;
 }
 
-const { heroTitle, heroSummary, stage } = Astro.props;
+const { heroTitle, heroSummary, stage, locale = DEFAULT_LOCALE } = Astro.props;
+const t = getDictionary(locale).hero;
 ---
 
 <section class="playground-hero" data-playground-hero>
   <div class="hero-intro">
-    <p class="hero-eyebrow"><span></span> Independent product studio</p>
+    <p class="hero-eyebrow"><span></span> {t.eyebrow}</p>
     <h1>{heroTitle}</h1>
     <p class="hero-summary">{heroSummary}</p>
     <div class="hero-actions">
       <a class="primary-action" href="https://app.dabang.dev">
-        Explore the tools <span aria-hidden="true">→</span>
+        {t.explore} <span aria-hidden="true">→</span>
       </a>
       <a class="secondary-action" href="mailto:hello@dabang.dev">
-        Start a project <span aria-hidden="true">↗</span>
+        {t.startProject} <span aria-hidden="true">↗</span>
       </a>
     </div>
   </div>
@@ -27,10 +31,10 @@ const { heroTitle, heroSummary, stage } = Astro.props;
     <div class="playground-toolbar">
       <div class="playground-title">
         <span class="brand-dot" aria-hidden="true">D</span>
-        <p><b>Local Playground</b><small>Try the idea, then open the real tool</small></p>
+        <p><b>{t.playgroundTitle}</b><small>{t.playgroundSub}</small></p>
       </div>
 
-      <div class="mode-tabs" role="tablist" aria-label="Choose a local tool">
+      <div class="mode-tabs" role="tablist" aria-label={t.chooseTool}>
         <button
           type="button"
           role="tab"
@@ -39,7 +43,7 @@ const { heroTitle, heroSummary, stage } = Astro.props;
           id="mode-image"
           data-mode-tab="image"
         >
-          <span aria-hidden="true">▧</span> Image
+          <span aria-hidden="true">▧</span> {t.tabs.image}
         </button>
         <button
           type="button"
@@ -50,7 +54,7 @@ const { heroTitle, heroSummary, stage } = Astro.props;
           data-mode-tab="video"
           tabindex="-1"
         >
-          <span aria-hidden="true">▷</span> Video
+          <span aria-hidden="true">▷</span> {t.tabs.video}
         </button>
         <button
           type="button"
@@ -61,11 +65,11 @@ const { heroTitle, heroSummary, stage } = Astro.props;
           data-mode-tab="ai"
           tabindex="-1"
         >
-          <span aria-hidden="true">✦</span> Local AI
+          <span aria-hidden="true">✦</span> {t.tabs.ai}
         </button>
       </div>
 
-      <div class="local-indicator"><i></i> Network off</div>
+      <div class="local-indicator"><i></i> {t.networkOff}</div>
     </div>
 
     <div
@@ -80,14 +84,14 @@ const { heroTitle, heroSummary, stage } = Astro.props;
 
       <div class="flow-object input-object image-input">
         <span class="object-icon image-pattern" aria-hidden="true"></span>
-        <p><small>Input</small><b>product-photo.jpg</b><span>4.8 MB · JPG</span></p>
+        <p><small>{t.input}</small><b>product-photo.jpg</b><span>4.8 MB · JPG</span></p>
       </div>
 
       <div class="flow-path path-in" aria-hidden="true">
         <i></i><i></i><i></i>
       </div>
 
-      <div class="local-core" aria-label="Processing locally">
+      <div class="local-core" aria-label={t.processingLocally}>
         <span class="orbit orbit-one"></span>
         <span class="orbit orbit-two"></span>
         <span class="core-mark"><i></i><b>LOCAL</b><small>WASM</small></span>
@@ -99,12 +103,12 @@ const { heroTitle, heroSummary, stage } = Astro.props;
 
       <div class="flow-object output-object image-output">
         <span class="object-icon image-pattern optimized" aria-hidden="true"></span>
-        <p><small>Ready</small><b>product-photo.webp</b><span>1.2 MB · WEBP</span></p>
-        <em>75% smaller</em>
+        <p><small>{t.ready}</small><b>product-photo.webp</b><span>1.2 MB · WEBP</span></p>
+        <em>{t.smaller(75)}</em>
       </div>
 
       <a class="panel-link" href="https://app.dabang.dev/image-optimize">
-        Open Image Optimize <span aria-hidden="true">↗</span>
+        {t.openImage} <span aria-hidden="true">↗</span>
       </a>
     </div>
 
@@ -123,14 +127,14 @@ const { heroTitle, heroSummary, stage } = Astro.props;
         <span class="object-icon video-pattern" aria-hidden="true">
           <i></i><i></i><i></i>
         </span>
-        <p><small>Input</small><b>product-demo.mp4</b><span>84.2 MB · MP4</span></p>
+        <p><small>{t.input}</small><b>product-demo.mp4</b><span>84.2 MB · MP4</span></p>
       </div>
 
       <div class="flow-path path-in" aria-hidden="true">
         <i></i><i></i><i></i>
       </div>
 
-      <div class="local-core video-core" aria-label="Encoding locally">
+      <div class="local-core video-core" aria-label={t.encodingLocally}>
         <span class="orbit orbit-one"></span>
         <span class="orbit orbit-two"></span>
         <span class="core-mark"><i></i><b>LOCAL</b><small>CODECS</small></span>
@@ -144,12 +148,12 @@ const { heroTitle, heroSummary, stage } = Astro.props;
         <span class="object-icon video-pattern optimized" aria-hidden="true">
           <i></i><i></i><i></i>
         </span>
-        <p><small>Ready</small><b>product-demo.webm</b><span>18.6 MB · WEBM</span></p>
-        <em>78% smaller</em>
+        <p><small>{t.ready}</small><b>product-demo.webm</b><span>18.6 MB · WEBM</span></p>
+        <em>{t.smaller(78)}</em>
       </div>
 
       <a class="panel-link" href="https://app.dabang.dev/video-compress">
-        Open Video Compress <span aria-hidden="true">↗</span>
+        {t.openVideo} <span aria-hidden="true">↗</span>
       </a>
     </div>
 
@@ -165,15 +169,15 @@ const { heroTitle, heroSummary, stage } = Astro.props;
       <div class="ambient ambient-two" aria-hidden="true"></div>
 
       <div class="prompt-object">
-        <small>You</small>
-        <p>Turn this rough idea into a clear product brief.</p>
+        <small>{t.you}</small>
+        <p>{t.prompt}</p>
       </div>
 
       <div class="flow-path path-in" aria-hidden="true">
         <i></i><i></i><i></i>
       </div>
 
-      <div class="local-core ai-core" aria-label="Running AI locally">
+      <div class="local-core ai-core" aria-label={t.aiLocally}>
         <span class="orbit orbit-one"></span>
         <span class="orbit orbit-two"></span>
         <span class="core-mark"><i></i><b>LOCAL</b><small>WEBGPU</small></span>
@@ -184,19 +188,19 @@ const { heroTitle, heroSummary, stage } = Astro.props;
       </div>
 
       <div class="answer-object">
-        <div><span>D</span><small>Local AI</small><em><i></i> On-device</em></div>
-        <p>A focused tool that solves one job quickly, privately, and without an account.</p>
+        <div><span>D</span><small>{t.localAi}</small><em><i></i> {t.onDevice}</em></div>
+        <p>{t.answer}</p>
       </div>
 
       <a class="panel-link" href="https://app.dabang.dev/ai-chat">
-        Open Local AI <span aria-hidden="true">↗</span>
+        {t.openAi} <span aria-hidden="true">↗</span>
       </a>
     </div>
 
     <div class="playground-footer">
-      <span><i class="status-ready"></i> Ready</span>
-      <span>Files never leave this device</span>
-      <span>{stage || "Independent"} · Browser-native</span>
+      <span><i class="status-ready"></i> {t.footerReady}</span>
+      <span>{t.footerFiles}</span>
+      <span>{stage || t.independent} · {t.browserNative}</span>
     </div>
   </div>
 

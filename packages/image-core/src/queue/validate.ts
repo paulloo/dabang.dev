@@ -1,3 +1,6 @@
+import { getMessages } from "@repo/i18n";
+import { imageCoreMessages } from "../messages";
+
 /**
  * Every image plugin validates dropped files the same way — MIME allowlist OR
  * extension fallback, then a byte cap — but each accepts a different format set
@@ -9,9 +12,20 @@ export type FileConstraints = {
   /** Fallback for files the OS handed us with an empty or wrong `type`. */
   extensionPattern: RegExp;
   maxBytes: number;
-  typeError: string;
-  sizeError: string;
+  /** A function is resolved on every validation, so it follows the live locale. */
+  typeError: FileMessage;
+  sizeError: FileMessage;
 };
+
+export type FileMessage = string | (() => string);
+
+function resolveMessage(message: FileMessage): string {
+  return typeof message === "function" ? message() : message;
+}
+
+// Resolved at call time: plugins build their validator at module scope, so a
+// string captured there would freeze the locale at import.
+const validationMessages = () => getMessages(imageCoreMessages).validation;
 
 export const MAX_IMAGE_BYTES = 100 * 1024 * 1024;
 
@@ -23,8 +37,8 @@ export const WEB_RASTER: FileConstraints = {
   mimeTypes: ["image/jpeg", "image/png", "image/webp"],
   extensionPattern: /\.(jpe?g|png|webp)$/i,
   maxBytes: MAX_IMAGE_BYTES,
-  typeError: "仅支持 JPEG、PNG、WebP",
-  sizeError: "文件超过 100MB 上限",
+  typeError: () => validationMessages().webType,
+  sizeError: () => validationMessages().webSize,
 };
 
 /**
@@ -44,8 +58,8 @@ export const WIDE_RASTER: FileConstraints = {
   ],
   extensionPattern: /\.(jpe?g|png|bmp|webp|gif|tiff?|ico)$/i,
   maxBytes: MAX_IMAGE_BYTES,
-  typeError: "格式不支持",
-  sizeError: "超过 100 MB",
+  typeError: () => validationMessages().wideType,
+  sizeError: () => validationMessages().wideSize,
 };
 
 /**
@@ -61,8 +75,10 @@ export function createFileValidator(
   return (file: File): string | null => {
     const hasSupportedType = mimeTypes.includes(file.type);
     const hasSupportedExtension = extensionPattern.test(file.name);
-    if (!hasSupportedType && !hasSupportedExtension) return typeError;
-    if (file.size > maxBytes) return sizeError;
+    if (!hasSupportedType && !hasSupportedExtension) {
+      return resolveMessage(typeError);
+    }
+    if (file.size > maxBytes) return resolveMessage(sizeError);
     return null;
   };
 }

@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { setLocale } from "@repo/i18n";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -25,6 +26,7 @@ let container: HTMLDivElement | null = null;
 let root: Root | null = null;
 
 beforeEach(() => {
+  setLocale("en");
   runMock.mockReset();
   runMock.mockImplementation(async (type: string) => {
     if (type === "probe") return { pageCount: 3 };
@@ -85,21 +87,40 @@ describe("PdfToolkitPlugin shell", () => {
       (b) => b.textContent,
     );
     expect(labels).toEqual([
-      "合并",
-      "拆分 / 提取",
-      "重排 / 删除",
-      "页面编辑",
-      "转图片",
+      "Merge",
+      "Split / Extract",
+      "Reorder / Delete",
+      "Edit pages",
+      "Watermark",
+      "Page numbers",
+      "To images",
     ]);
-    act(() => tab(host, "拆分 / 提取").click());
-    expect(tab(host, "拆分 / 提取").className).toBe("active");
-    expect(tab(host, "合并").className).toBe("");
+    act(() => tab(host, "Split / Extract").click());
+    expect(tab(host, "Split / Extract").className).toBe("active");
+    expect(tab(host, "Merge").className).toBe("");
+  });
+
+  it("switches to Chinese live, including stored errors", async () => {
+    const host = mount();
+    await dropFiles(host, [new File(["x"], "a.png", { type: "image/png" })]);
+    expect(host.textContent).toContain(
+      "Skipped: a.png (Only PDF files are supported)",
+    );
+    act(() => setLocale("zh"));
+    expect(host.querySelector("h1")?.textContent).toBe(
+      "PDF 合并、拆分、编辑、水印与页码",
+    );
+    expect(tab(host, "拆分 / 提取")).toBeTruthy();
+    expect(host.textContent).toContain("已跳过：a.png（仅支持 PDF 文件）");
+    expect(host.textContent).toContain("导出合并结果");
   });
 
   it("skips non-PDF files without calling the worker", async () => {
     const host = mount();
     await dropFiles(host, [new File(["x"], "a.png", { type: "image/png" })]);
-    expect(host.textContent).toContain("已跳过：a.png（仅支持 PDF 文件）");
+    expect(host.textContent).toContain(
+      "Skipped: a.png (Only PDF files are supported)",
+    );
     expect(runMock).not.toHaveBeenCalled();
   });
 
@@ -112,8 +133,8 @@ describe("PdfToolkitPlugin shell", () => {
       undefined,
       expect.any(Array),
     );
-    expect(host.textContent).toContain("3 页");
-    act(() => tab(host, "拆分 / 提取").click());
+    expect(host.textContent).toContain("3 pages");
+    act(() => tab(host, "Split / Extract").click());
     expect(host.querySelectorAll(".page-grid button")).toHaveLength(3);
     const input = host.querySelector<HTMLInputElement>(
       ".pdf-selection input:not([type])",
@@ -124,7 +145,7 @@ describe("PdfToolkitPlugin shell", () => {
   it("toggles a page off in the grid and rewrites the range", async () => {
     const host = mount();
     await dropFiles(host, [pdf()]);
-    act(() => tab(host, "重排 / 删除").click());
+    act(() => tab(host, "Reorder / Delete").click());
     const first =
       host.querySelectorAll<HTMLButtonElement>(".page-grid button")[0];
     act(() => first.click());
@@ -141,7 +162,9 @@ describe("PdfToolkitPlugin shell", () => {
       ".pdf-actionbar > button",
     );
     await act(async () => exportButton?.click());
-    expect(host.textContent).toContain("至少需要两份可用的 PDF 才能合并");
+    expect(host.textContent).toContain(
+      "Add at least two readable PDFs to merge.",
+    );
   });
   it("exports page edits through the organize worker call", async () => {
     runMock.mockImplementation(async (type: string) => {
@@ -161,16 +184,16 @@ describe("PdfToolkitPlugin shell", () => {
       .mockImplementation(() => undefined);
     const host = mount();
     await dropFiles(host, [pdf("scan.pdf")]);
-    act(() => tab(host, "页面编辑").click());
+    act(() => tab(host, "Edit pages").click());
     act(() =>
       host
-        .querySelector<HTMLButtonElement>('button[aria-label="删除第 2 页"]')
+        .querySelector<HTMLButtonElement>('button[aria-label="Delete page 2"]')
         ?.click(),
     );
     const exportButton = host.querySelector<HTMLButtonElement>(
       ".pdf-actionbar > button",
     );
-    expect(exportButton?.textContent).toBe("导出编辑结果");
+    expect(exportButton?.textContent).toBe("Export edited PDF");
     await act(async () => exportButton?.click());
     await flush();
     expect(runMock).toHaveBeenCalledWith(
@@ -190,20 +213,49 @@ describe("PdfToolkitPlugin shell", () => {
     anchorClick.mockRestore();
   });
 
+  it("disables page-number export while the template is invalid", async () => {
+    const host = mount();
+    await dropFiles(host, [pdf()]);
+    act(() => tab(host, "Page numbers").click());
+    // 参数面板是按需加载的，等懒加载模块落地。
+    await vi.waitFor(() => {
+      if (!host.querySelector("#pdf-number-template"))
+        throw new Error("面板未加载");
+    });
+    const template = host.querySelector<HTMLInputElement>(
+      "#pdf-number-template",
+    );
+    if (!template) throw new Error("缺少模板输入框");
+    const setter = Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      "value",
+    )?.set;
+    act(() => {
+      setter?.call(template, "no number");
+      template.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const exportButton = host.querySelector<HTMLButtonElement>(
+      ".pdf-actionbar > button",
+    );
+    expect(exportButton?.textContent).toBe("Export numbered PDF");
+    expect(exportButton?.disabled).toBe(true);
+    expect(host.textContent).toContain("The template must include {n}.");
+  });
+
   it("asks before removing the active file with unsaved page edits", async () => {
     const confirm = vi.fn(() => false);
     vi.stubGlobal("confirm", confirm);
     const host = mount();
     await dropFiles(host, [pdf("a.pdf"), pdf("b.pdf")]);
-    act(() => tab(host, "页面编辑").click());
+    act(() => tab(host, "Edit pages").click());
     act(() =>
       host
-        .querySelector<HTMLButtonElement>('button[aria-label="删除第 1 页"]')
+        .querySelector<HTMLButtonElement>('button[aria-label="Delete page 1"]')
         ?.click(),
     );
     const removeButton = (name: string) =>
       host.querySelector<HTMLButtonElement>(
-        `button[aria-label="移除 ${name}"]`,
+        `button[aria-label="Remove ${name}"]`,
       );
 
     // 移除非当前文件不影响编辑，不应打扰用户。
@@ -212,7 +264,7 @@ describe("PdfToolkitPlugin shell", () => {
 
     act(() => removeButton("a.pdf")?.click());
     expect(confirm).toHaveBeenCalledWith(
-      "移除该文件会丢弃当前的页面编辑，继续吗？",
+      "Removing this file will discard your page edits. Continue?",
     );
     expect(host.querySelectorAll(".pdf-list li")).toHaveLength(1);
     expect(host.querySelectorAll(".organize-card")).toHaveLength(2);
@@ -225,10 +277,10 @@ describe("PdfToolkitPlugin shell", () => {
     vi.stubGlobal("confirm", confirm);
     const host = mount();
     await dropFiles(host, [pdf("a.pdf"), pdf("b.pdf")]);
-    act(() => tab(host, "页面编辑").click());
+    act(() => tab(host, "Edit pages").click());
     act(() =>
       host
-        .querySelector<HTMLButtonElement>('button[aria-label="删除第 1 页"]')
+        .querySelector<HTMLButtonElement>('button[aria-label="Delete page 1"]')
         ?.click(),
     );
     const radios = host.querySelectorAll<HTMLInputElement>(
@@ -236,7 +288,7 @@ describe("PdfToolkitPlugin shell", () => {
     );
     act(() => radios[1].click());
     expect(confirm).toHaveBeenCalledWith(
-      "切换文件会丢弃当前的页面编辑，继续吗？",
+      "Switching files will discard your page edits. Continue?",
     );
     expect(radios[0].checked).toBe(true);
     vi.unstubAllGlobals();

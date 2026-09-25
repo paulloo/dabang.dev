@@ -191,9 +191,3 @@ export function toOrganizeOps(pages: readonly EditedPage[]): OrganizeOp[] {
         },
   );
 }
-
-export function pageLabel(page: EditedPage, index: number): string {
-  return page.kind === "source"
-    ? `第 ${page.sourcePage} 页`
-    : `第 ${index + 1} 位的空白页`;
-}
