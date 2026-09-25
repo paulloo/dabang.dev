@@ -14,8 +14,8 @@
   "devDependencies": {
     "@repo/typescript-config": "workspace:*",
     "happy-dom": "^20.0.11",
-    "typescript": "~6.0.2",
-    "vitest": "~4.0.16"
+    "typescript": "~7.0.2",
+    "vitest": "~5.0.1"
   },
   "dependencies": {
     "@repo/i18n": "workspace:*"
