@@ -5,7 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { REVALIDATE_INTERVAL_MS, type ProClientConfig } from "./pro-config";
 import { ProLicenseProvider, useProLicense, type ProApi, type ProLicense } from "./pro-license";
-import { readStoredPro, writeStoredPro } from "./storage";
+import { clearStoredPro, readStoredPro, writeStoredPro } from "./storage";
 import { publicJwkFromPrivate, signProToken } from "./token-core";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -132,5 +132,30 @@ describe("ProLicenseProvider", () => {
     });
     await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
     expect(pro().tier).toBe("pro");
+  });
+
+  it("does not write a revalidation result back after the license was cleared mid-flight", async () => {
+    writeStoredPro(await stored(NOW - REVALIDATE_INTERVAL_MS));
+    const fresh = await token();
+    let resolve!: (value: Awaited<ReturnType<ProApi["validateToken"]>>) => void;
+    const pending = new Promise<Awaited<ReturnType<ProApi["validateToken"]>>>((r) => { resolve = r; });
+    const api = fakeApi({ validateToken: vi.fn(() => pending) });
+    const pro = await mount(api);
+    expect(api.validateToken).toHaveBeenCalledTimes(1);
+    await act(async () => { clearStoredPro(); });
+    await act(async () => {
+      resolve({ ok: true, data: { token: fresh, maskedKey: "ABCD…WXYZ", instanceName: "n", activatedAt: NOW } });
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(readStoredPro()).toBeNull();
+    expect(pro().tier).toBe("free");
+  });
+
+  it("resets busy and reports upstream_unavailable when the api rejects", async () => {
+    const pro = await mount(fakeApi({ activateKey: vi.fn(async () => { throw new Error("boom"); }) }));
+    let code: unknown;
+    await act(async () => { code = await pro().activate("KEY"); });
+    expect(code).toBe("upstream_unavailable");
+    expect(pro()).toMatchObject({ busy: false, tier: "free", error: "upstream_unavailable" });
   });
 });

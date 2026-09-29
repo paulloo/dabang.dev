@@ -54,6 +54,15 @@ function useVerification(token: string | null, config: ProClientConfig | null) {
 
 const getServerSnapshot = () => null;
 
+// A rejected API promise is treated like any other network failure.
+async function settle<T>(task: () => Promise<Outcome<T>>): Promise<Outcome<T>> {
+  try {
+    return await task();
+  } catch {
+    return { ok: false, code: "upstream_unavailable" };
+  }
+}
+
 export function ProLicenseProvider({
   children,
   config = BUILD_CONFIG,
@@ -76,8 +85,12 @@ export function ProLicenseProvider({
   const run = useCallback(async <T,>(task: () => Promise<Outcome<T>>, onOk: (data: T) => void): Promise<ProErrorCode | null> => {
     setBusy(true);
     setError(null);
-    const result = await task();
-    setBusy(false);
+    let result: Outcome<T>;
+    try {
+      result = await settle(task);
+    } finally {
+      setBusy(false);
+    }
     if (result.ok) {
       onOk(result.data);
       return null;
@@ -93,7 +106,9 @@ export function ProLicenseProvider({
     async (options: { silent?: boolean } = {}): Promise<ProErrorCode | null> => {
       const current = readStoredPro();
       if (!config || !current) return null;
-      const result = await api.validateToken(current.token);
+      const result = await settle(() => api.validateToken(current.token));
+      // The license may have been cleared or replaced (deactivation, another tab) while in flight.
+      if (readStoredPro()?.token !== current.token) return null;
       if (result.ok) {
         writeStoredPro({ ...current, token: result.data.token, lastValidatedAt: now() });
         if (!options.silent) setError(null);
@@ -132,8 +147,12 @@ export function ProLicenseProvider({
       const current = readStoredPro();
       if (!current) return null;
       setBusy(true);
-      const result = await api.deactivateToken(current.token);
-      setBusy(false);
+      let result: Outcome<unknown>;
+      try {
+        result = await settle(() => api.deactivateToken(current.token));
+      } finally {
+        setBusy(false);
+      }
       // Only clear when Creem confirms the slot is free (or the license is gone);
       // an offline failure must not pretend the slot was released.
       if (result.ok || isRevocation(result.code)) {
