@@ -1,0 +1,8 @@
+# Copy to .dev.vars (gitignored). Test-mode values only.
+CREEM_API_KEY=
+PRO_SIGNING_JWK=
+CREEM_API_BASE=https://test-api.creem.io
+CREEM_PRO_PRODUCT_ID=
+PRO_SUCCESS_URL=http://localhost:5173/pro/success
+PRO_MODE=test
+PRO_SIGNING_KID=pro-test-1

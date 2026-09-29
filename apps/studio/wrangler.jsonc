@@ -7,13 +7,35 @@
   "compatibility_flags": [],
   "workers_dev": false,
 
+  // [WORKER]
+  // Only /api/* runs this script (run_worker_first); all other paths are
+  // served directly from assets, same pattern as apps/web/worker.ts.
+  "main": "./worker/index.ts",
+
   // [ASSETS]
   // Serves the built local-tools SPA at app.dabang.dev. The admin SPA remains
   // available through the web worker at dabang.dev/admin via a service binding.
   "assets": {
     "directory": "./dist",
-    "not_found_handling": "single-page-application"
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
   },
+
+  // [PRO] Non-secret config. Secrets: `wrangler secret put CREEM_API_KEY`
+  // and `wrangler secret put PRO_SIGNING_JWK`. Empty product id makes
+  // /api/pro/* answer server_misconfigured until it is filled in.
+  "vars": {
+    "CREEM_API_BASE": "https://api.creem.io",
+    "CREEM_PRO_PRODUCT_ID": "",
+    "PRO_SUCCESS_URL": "https://app.dabang.dev/pro/success",
+    "PRO_MODE": "prod",
+    "PRO_SIGNING_KID": "pro-prod-1"
+  },
+
+  "ratelimits": [
+    { "name": "PRO_RATE_LIMITER", "namespace_id": "1017", "simple": { "limit": 20, "period": 60 } }
+  ],
 
   // [ENV:PRODUCTION]
   // Command: bun wrangler deploy

@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "test": "vitest",
     "typecheck": "tsc --noEmit",
+    "worker:dev": "wrangler dev --port 8788",
     "deploy": "wrangler deploy",
     "logs": "wrangler tail",
     "pro:keys": "bun scripts/gen-pro-keys.ts"

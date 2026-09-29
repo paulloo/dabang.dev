@@ -8,6 +8,12 @@ import { defineProject } from "vitest/config";
 export default defineProject({
   cacheDir: fileURLToPath(new URL("../../.cache/vite-studio", import.meta.url)),
 
+  // /api/pro/* is served by the Studio Worker; run `bun studio:worker:dev`
+  // alongside `bun studio:dev`.
+  server: {
+    proxy: { "/api": "http://localhost:8788" },
+  },
+
   build: {
     rollupOptions: {
       output: {
