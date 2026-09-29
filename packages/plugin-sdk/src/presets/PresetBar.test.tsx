@@ -16,9 +16,11 @@ const schema = z.object({ q: z.number() });
 
 function Harness({ current, onApply, onSaved }: { current: { q: number }; onApply: (o: { q: number }) => void; onSaved?: (o: { q: number }) => void }) {
   const api = usePresets({ namespace: "ns", schema, optionsVersion: 1, store: STORE });
+  LAST_API = api;
   return <PresetBar api={api} current={current} onApply={onApply} onSaved={onSaved} exportFileName="x.json" />;
 }
 let STORE = createMemoryPresetStore(true);
+let LAST_API: ReturnType<typeof usePresets<{ q: number }>>;
 
 async function mount(tier: Tier, props: Parameters<typeof Harness>[0]) {
   const host = document.createElement("div");
@@ -98,5 +100,20 @@ describe("PresetBar", () => {
     await act(async () => button(host, "Delete").click());
     expect(confirm).toHaveBeenCalled();
     expect(await STORE.list("ns")).toHaveLength(1);
+  });
+
+  it("rename does nothing when the selection vanished, and never creates a preset", async () => {
+    const host = await mount("pro", { current: { q: 1 }, onApply: vi.fn() });
+    await saveAs(host, "Gone");
+    const select = host.querySelector("select")!;
+    await act(async () => {
+      select.value = select.options[1]!.value;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await act(async () => button(host, "Rename").click());
+    await act(async () => void (await LAST_API.remove(LAST_API.presets[0]!.id)));
+    await act(async () => host.querySelector<HTMLFormElement>("form")!.requestSubmit());
+    expect(await STORE.list("ns")).toHaveLength(0);
+    expect(host.querySelector("form")).toBeNull();
   });
 });
