@@ -3,8 +3,13 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "sideEffects": [
+    "*.css"
+  ],
   "exports": {
     ".": "./index.ts",
+    "./presets": "./presets.ts",
+    "./presets.css": "./presets.css",
     "./package.json": "./package.json"
   },
   "scripts": {
@@ -12,6 +17,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@repo/i18n": "workspace:*",
     "zod": "^4.3.4"
   },
   "peerDependencies": {
@@ -21,6 +27,7 @@
     "@repo/typescript-config": "workspace:*",
     "@types/react": "^19.2.7",
     "@types/react-dom": "^19.2.3",
+    "fake-indexeddb": "^6",
     "happy-dom": "^20.0.11",
     "react": "^19.2.3",
     "react-dom": "^19.2.3",
