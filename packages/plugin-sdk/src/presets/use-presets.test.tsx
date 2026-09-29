@@ -122,4 +122,50 @@ describe("usePresets", () => {
     await act(async () => { result = await api().saveAs("A", { q: 1 }); });
     expect(result).toBeNull();
   });
+
+  it("serializes concurrent saves on the free tier", async () => {
+    const { api } = await mount("free");
+    let results: unknown[] = [];
+    await act(async () => {
+      results = await Promise.all([api().saveAs("A", { q: 1 }), api().saveAs("B", { q: 2 })]);
+    });
+    expect(api().presets).toHaveLength(1);
+    expect(results.filter((r) => r !== null)).toHaveLength(1);
+  });
+
+  it("dedupes names across concurrent pro saves", async () => {
+    const { api } = await mount("pro");
+    await act(async () => {
+      await Promise.all([api().saveAs("A", { q: 1 }), api().saveAs("A", { q: 2 })]);
+    });
+    expect(api().presets.map((p) => p.name).sort()).toEqual(["A", "A (2)"]);
+  });
+
+  it("concurrent rename and overwrite both apply", async () => {
+    const { api } = await mount("pro");
+    await act(async () => void (await api().saveAs("Old", { q: 1 })));
+    const id = api().presets[0]!.id;
+    await act(async () => {
+      await Promise.all([api().rename(id, "New"), api().overwrite(id, { q: 9 })]);
+    });
+    expect(api().presets[0]).toMatchObject({ name: "New", options: { q: 9 } });
+  });
+
+  it("succeeds and stays ready when the follow-up list fails", async () => {
+    const base = createMemoryPresetStore(true);
+    let calls = 0;
+    const flaky: PresetStore = {
+      ...base,
+      list: async (ns) => {
+        calls += 1;
+        if (calls > 1) throw new Error("list failed");
+        return base.list(ns);
+      },
+    };
+    const { api } = await mount("pro", flaky);
+    let result: unknown;
+    await act(async () => { result = await api().saveAs("A", { q: 1 }); });
+    expect(result).not.toBeNull();
+    expect(api().ready).toBe(true);
+  });
 });
