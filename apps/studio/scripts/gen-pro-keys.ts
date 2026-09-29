@@ -1,6 +1,7 @@
 // Usage: bun run pro:keys <kid>   e.g. pro-test-1 / pro-prod-1
 // Prints the private JWK (-> `wrangler secret put PRO_SIGNING_JWK`) and the
 // public JWKS (-> VITE_PRO_PUBLIC_JWKS). Generate one pair per environment.
+export {}; // Makes this a module so top-level await is allowed.
 const kid = process.argv[2];
 if (!kid) {
   console.error("Usage: bun run pro:keys <kid>");
