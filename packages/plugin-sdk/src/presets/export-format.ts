@@ -21,7 +21,7 @@ export function buildPresetExport(namespace: string, optionsVersion: number, pre
 }
 
 export function parsePresetExport(text: string, namespace: string): ParsedExport {
-  if (text.length > MAX_IMPORT_BYTES) return { ok: false, error: "too_large" };
+  if (new TextEncoder().encode(text).length > MAX_IMPORT_BYTES) return { ok: false, error: "too_large" };
   let json: unknown;
   try {
     json = JSON.parse(text);

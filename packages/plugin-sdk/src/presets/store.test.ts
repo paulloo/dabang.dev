@@ -45,5 +45,18 @@ describe("idb store", () => {
     await store.put(record("ok", "ns", 1));
     await store.put({ id: "bad", namespace: "ns" } as unknown as PresetRecord);
     expect((await store.list("ns")).map((r) => r.id)).toEqual(["ok"]);
+
+    // Skipped, never deleted: the raw row must still be in the database.
+    const raw = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = factory.open("dabang-presets", 1);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const row = await new Promise<unknown>((resolve, reject) => {
+      const request = raw.transaction("presets", "readonly").objectStore("presets").get("bad");
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    expect(row).toEqual({ id: "bad", namespace: "ns" });
   });
 });

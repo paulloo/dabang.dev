@@ -18,6 +18,14 @@ describe("preset export", () => {
   });
 });
 
+describe("import size limit", () => {
+  it("counts UTF-8 bytes, not UTF-16 units", () => {
+    const text = "中".repeat(400_000);
+    expect(text.length).toBeLessThan(MAX_IMPORT_BYTES);
+    expect(parsePresetExport(text, "ns")).toEqual({ ok: false, error: "too_large" });
+  });
+});
+
 describe("uniqueName", () => {
   it("appends (2), (3)…", () => {
     expect(uniqueName("A", [])).toBe("A");
