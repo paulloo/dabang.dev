@@ -167,6 +167,7 @@
         "@repo/plugin-video-resize": "workspace:*",
         "@repo/ui": "workspace:*",
         "@tanstack/react-router": "^1.144.0",
+        "hono": "^4.11.3",
         "react": "^19.2.3",
         "react-dom": "^19.2.3",
         "zod": "^4.3.4",
