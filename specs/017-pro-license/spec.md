@@ -113,6 +113,7 @@ Creem 后台退款并禁用 license 后，用户下次联网打开 Studio（距�
   | `rate_limited` | 429 | FR-007 |
   | `upstream_unavailable` | 502 | Creem 5xx / 超时 / 网络错误 |
   | `server_misconfigured` | 500 | FR-006 |
+| `not_found` | 404 | 未匹配的 `/api/*`（FR-002） |
 
 - **FR-010** 日志：`console.error` 记录路由、code、Creem `trace_id`；license key 只记录掩码形式，永不记录完整 key 或 token。
 
@@ -125,6 +126,8 @@ Creem 后台退款并禁用 license 后，用户下次联网打开 Studio（距�
     读写全部 try/catch，遵循 watermark `presets.ts` 的「先校验再使用、坏数据清除」模式。
   - `api.ts`：调用 `/api/pro/*`，解析 envelope。
   - `use-pro-license.ts`：`{ tier: "free" | "pro", status: "idle" | "checking" | "error", error?, info?, checkout(), claim(), activate(), revalidate(), deactivate() }`。
+- **FR-012a** Pro 未配置（缺 `VITE_PRO_PUBLIC_JWKS` / `VITE_PRO_MODE`，如 fork 或本地未配密钥）时：`tier` 恒为 `free`，`/pro` 显示「此构建未启用 Pro」，不发任何 `/api/pro/*` 请求。
+  本地 token 验签失败（如密钥轮换遗漏）时**不删除**本地记录，`/pro` 提示「授权无法验证，请重新输入 license key」。
 - **FR-013** 重校验：Studio 启动时若 `tier === "pro"`、`navigator.onLine`、且 `now - lastValidatedAt ≥ 7 天`，后台调用 `validate`。
   - 返回 `license_inactive` / `invalid_key` / `wrong_product` / `invalid_token` → 清除本地授权，降为免费。
   - 返回 `upstream_unavailable` / `rate_limited` / 网络错误 → **保持 Pro**，不更新 `lastValidatedAt`，下次启动再试。
@@ -136,7 +139,7 @@ Creem 后台退款并禁用 license 后，用户下次联网打开 Studio（距�
   - `/pro/success`：读取 `checkout_id` → `claim` → 成功显示「Pro 已激活」并提供「返回工具」；
     失败时显示错误，并提示「license key 也已发送到你的邮箱，可在 /pro 手动激活」。
   - 顶栏在 `LocaleSwitcher` 左侧加 `Pro` 链接；已激活时显示为徽标样式。
-- **FR-016** Entitlement 边界：`@repo/plugin-sdk` 新增 `EntitlementProvider` / `useEntitlement(): { tier }`（默认 `free`）。
+- **FR-016** Entitlement 边界：`@repo/plugin-sdk` 新增 `EntitlementProvider` / `useEntitlement(): { tier, upgradeHref }`（默认 `{ tier: "free", upgradeHref: null }`）。
   Studio 根布局用 `useProLicense().tier` 提供值；**插件只依赖 plugin-sdk，不感知 Creem、token 或 Studio**。
 - **FR-017** i18n：所有新文案走 `@repo/i18n` 目录，en + zh 同步；错误码到文案的映射放在 `lib/pro/messages.ts`。
 
@@ -144,7 +147,7 @@ Creem 后台退款并禁用 license 后，用户下次联网打开 Studio（距�
 
 - **FR-018** `@repo/plugin-sdk` 新增子路径导出 `@repo/plugin-sdk/presets`：
   - `PresetRecord = { id, namespace, name, optionsVersion, options, createdAt, updatedAt }`
-  - `PresetStore` 接口：`list(namespace)`、`get(id)`、`save(record)`、`rename(id, name)`、`remove(id)`；
+  - `PresetStore` 接口：`list(namespace)`、`put(record)`、`remove(id)`、`persistent`（重命名 / 覆盖 = 改记录后 `put`）；
     默认实现为 IndexedDB（库 `dabang-presets`，store `presets`，索引 `namespace`），IndexedDB 不可用时退化为内存实现
     并让 hook 暴露 `persistent: false`，UI 提示「此浏览器模式下预设不会保存」。
   - `usePresets({ namespace, schema, optionsVersion, migrate? })`：返回 `presets`、`canCreate`、`limit`、
@@ -155,7 +158,8 @@ Creem 后台退款并禁用 license 后，用户下次联网打开 Studio（距�
   降级后已有预设全部可见、可应用、可重命名、可删除、可覆盖保存；只有「新建」受限。
   导入 / 导出仅 Pro；免费层按钮可见但点击进入 `/pro`。
 - **FR-020** `PresetBar` 组件（同一子路径导出）：下拉选择、另存为、覆盖、重命名、删除、导入、导出；
-  达到额度时「另存为」替换为升级提示链接 `/pro`（插件通过 prop 传入 `upgradeHref`，不硬编码路由）。
+  达到额度时「另存为」替换为升级提示链接；链接取自 `useEntitlement().upgradeHref`（Studio 提供 `/pro`，未配置 Pro 的构建为 `null` 时不显示链接），插件不硬编码路由。
+  可选 `onSaved(options)` 回调在另存为 / 覆盖成功后触发（watermark 用它同步旧键，见 FR-024）。
 - **FR-021** 导出格式：
   ```json
   { "format": "dabang-presets", "version": 1, "namespace": "dev.dabang.image.optimize",
@@ -182,7 +186,8 @@ Creem 后台退款并禁用 license 后，用户下次联网打开 Studio（距�
   - image-watermark 首次挂载时，若 namespace 下无预设且 localStorage 存在 `dabang.watermark.preset.v1`，
     导入为名为「My watermark / 我的水印」的预设（占用免费额度那 1 个）。**不删除旧键。**
   - image-watermark 在「另存为 / 覆盖」时同时 `savePreset()` 写旧键，保持 pdf-toolkit 现有「读取上次水印设置」行为不变。
-  - 原 `PresetGroup` 保存按钮在 image-watermark 中由 `PresetBar` 替代；pdf-toolkit 本切片不改。
+  - 原 `PresetGroup` 保存按钮在 image-watermark 中由 `PresetBar` 替代（`WatermarkControls` 的 `onSavePreset` / `presetSaved` 改为可选，不传则不渲染 `PresetGroup`）；pdf-toolkit 本切片不改，继续传这两个 prop。
+  - 迁移只做一次：成功后在 localStorage 写 `dabang.watermark.preset.migrated.v1`，避免用户删光预设后再次被导入；预设存储非持久（内存退化）时不写该标记。
 
 ### 非功能
 
