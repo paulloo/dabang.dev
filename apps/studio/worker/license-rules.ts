@@ -17,10 +17,14 @@ export function maskKey(key: string): string {
 // Creem does not document the activation-limit error body (spec OQ-002); match
 // on the message until verified in test mode, then tighten this.
 const LIMIT_PATTERN = /limit/i;
+const LIMIT_STATUSES = new Set([400, 403, 409, 422]);
 
 export function mapCreemFailure(failure: CreemFailure, context: "license" | "checkout"): ProErrorCode {
-  if (failure.status === 0 || failure.status >= 500) return "upstream_unavailable";
+  if (failure.status === 0 || failure.status >= 500 || failure.status === 429) return "upstream_unavailable";
   if (failure.status === 404) return context === "license" ? "invalid_key" : "invalid_request";
-  if (context === "license" && LIMIT_PATTERN.test(failure.message)) return "activation_limit_reached";
+  // Status gate keeps Creem's own rate-limit messages from matching /limit/.
+  if (context === "license" && LIMIT_STATUSES.has(failure.status) && LIMIT_PATTERN.test(failure.message)) {
+    return "activation_limit_reached";
+  }
   return "upstream_unavailable";
 }

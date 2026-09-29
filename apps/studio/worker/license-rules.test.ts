@@ -51,6 +51,9 @@ describe("mapCreemFailure", () => {
     [failure(404), "checkout", "invalid_request"],
     [failure(403, "Activation limit reached"), "license", "activation_limit_reached"],
     [failure(400, "something else"), "license", "upstream_unavailable"],
+    [failure(429, "Rate limit exceeded"), "license", "upstream_unavailable"],
+    [failure(409, "Activation limit reached"), "license", "activation_limit_reached"],
+    [failure(403, "Activation limit reached"), "checkout", "upstream_unavailable"],
   ] as const)("maps %j (%s) to %s", (input, context, code) => {
     expect(mapCreemFailure(input, context)).toBe(code);
   });

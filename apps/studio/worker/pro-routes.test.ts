@@ -37,8 +37,8 @@ function setup(route: Route, envPatch: Partial<WorkerEnv> = {}) {
     return new Response(JSON.stringify(reply.body), { status: reply.status ?? 200 });
   });
   const app = createProRoutes({ fetchImpl: fetchImpl as typeof fetch, now: () => NOW });
-  const post = (path: string, body: unknown) =>
-    app.request(path, { method: "POST", body: JSON.stringify(body), headers: { "content-type": "application/json" } }, { ...env, ...envPatch });
+  const post = (path: string, body: unknown, headers: Record<string, string> = {}) =>
+    app.request(path, { method: "POST", body: JSON.stringify(body), headers: { "content-type": "application/json", ...headers } }, { ...env, ...envPatch });
   return { post, fetchImpl };
 }
 
@@ -78,6 +78,7 @@ describe("/activate", () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     const { post } = setup(() => ({ status: 500, body: { message: "boom", trace_id: "tr" } }));
     await post("/activate", { key: "ABCD-1234-WXYZ", instanceName: "x" });
+    expect(log).toHaveBeenCalled();
     expect(JSON.stringify(log.mock.calls)).not.toContain("ABCD-1234-WXYZ");
     log.mockRestore();
   });
@@ -132,6 +133,38 @@ describe("/validate and /deactivate", () => {
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
+  it("sends key and instance_id to Creem", async () => {
+    const bodies: unknown[] = [];
+    const { post } = setup((_url, body) => {
+      bodies.push(body);
+      return { body: license() };
+    });
+    await post("/validate", { token: await token() });
+    await post("/deactivate", { token: await token() });
+    expect(bodies).toEqual([
+      { key: "ABCD-1234-WXYZ", instance_id: "inst_1" },
+      { key: "ABCD-1234-WXYZ", instance_id: "inst_1" },
+    ]);
+  });
+
+  it("rejects a token signed for another mode without calling Creem", async () => {
+    const prod = await signProToken(
+      { v: 1, key: "ABCD-1234-WXYZ", instanceId: "inst_1", productId: "prod_pro", mode: "prod", iat: 1 }, privateJwk, "k1");
+    const { post, fetchImpl } = setup(() => ({ body: license() }));
+    const res = await post("/validate", { token: prod });
+    expect(res.status).toBe(401);
+    expect(await res.json()).toMatchObject({ error: { code: "invalid_token" } });
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("maps a Creem 503 on validate to upstream_unavailable", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { post } = setup(() => ({ status: 503, body: { message: "down" } }));
+    const res = await post("/validate", { token: await token() });
+    expect(res.status).toBe(502);
+    expect(await res.json()).toMatchObject({ error: { code: "upstream_unavailable" } });
+  });
+
   it("deactivates", async () => {
     const { post } = setup(() => ({ body: license({ instance: { id: "inst_1", name: "n", status: "deactivated" } }) }));
     const res = await post("/deactivate", { token: await token() });
@@ -151,6 +184,28 @@ describe("guards", () => {
     const { post } = setup(() => ({ body: {} }), { PRO_RATE_LIMITER: { limit: async () => ({ success: false }) } });
     const res = await post("/checkout", {});
     expect(res.status).toBe(429);
+  });
+
+  it("keys the limiter by client ip and skips Creem when denied", async () => {
+    const limit = vi.fn(async () => ({ success: false }));
+    const { fetchImpl, app } = (() => {
+      const s = setup(() => ({ body: {} }), { PRO_RATE_LIMITER: { limit } });
+      return { fetchImpl: s.fetchImpl, app: s };
+    })();
+    const res = await app.post("/checkout", {}, { "cf-connecting-ip": "1.2.3.4" });
+    expect(res.status).toBe(429);
+    expect(limit).toHaveBeenCalledWith({ key: "1.2.3.4" });
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("returns server_misconfigured without a token when signing throws", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { post } = setup(() => ({ body: license() }), { PRO_SIGNING_JWK: JSON.stringify({}) });
+    const res = await post("/activate", { key: "ABCD-1234-WXYZ", instanceName: "x" });
+    expect(res.status).toBe(500);
+    const text = await res.text();
+    expect(text).toContain("server_misconfigured");
+    expect(text).not.toContain("token");
   });
 
   it("creates a checkout", async () => {

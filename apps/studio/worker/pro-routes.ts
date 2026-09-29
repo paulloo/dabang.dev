@@ -45,6 +45,8 @@ export function createProRoutes(deps: Deps = {}) {
     return fail(c, "server_misconfigured");
   });
 
+  app.notFound((c) => fail(c, "not_found"));
+
   app.use("*", rateLimit);
   app.use("*", async (c, next) => {
     const config = parseProConfig(c.env);
