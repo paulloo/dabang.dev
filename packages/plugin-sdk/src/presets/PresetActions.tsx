@@ -8,6 +8,7 @@ type Messages = (typeof presetMessages)["en"];
 export type PresetActionsProps = {
   m: Messages;
   isPro: boolean;
+  ready: boolean;
   canCreate: boolean;
   limit: number | null;
   hasSelection: boolean;
@@ -25,7 +26,7 @@ export function PresetActions(p: PresetActionsProps) {
   const { m } = p;
   const proOnly = (label: string) =>
     upgradeHref ? (
-      <a className="preset-pro-link" href={upgradeHref}>
+      <a className="preset-pro-link" href={upgradeHref} target="_blank" rel="noopener">
         {label} · {m.proSuffix}
       </a>
     ) : null;
@@ -33,9 +34,9 @@ export function PresetActions(p: PresetActionsProps) {
   return (
     <div className="preset-actions">
       {p.canCreate ? (
-        <button type="button" onClick={() => p.onName({ mode: "create", initial: "" })}>{m.saveAs}</button>
+        <button type="button" disabled={!p.ready} onClick={() => p.onName({ mode: "create", initial: "" })}>{m.saveAs}</button>
       ) : upgradeHref ? (
-        <a className="preset-upgrade" href={upgradeHref}>{m.upgrade(p.limit ?? 0)}</a>
+        <a className="preset-upgrade" href={upgradeHref} target="_blank" rel="noopener">{m.upgrade(p.limit ?? 0)}</a>
       ) : null}
       <button type="button" disabled={!p.hasSelection} onClick={p.onOverwrite}>{m.save}</button>
       <button type="button" disabled={!p.hasSelection} onClick={() => p.onName({ mode: "rename", initial: p.selectedName })}>{m.rename}</button>

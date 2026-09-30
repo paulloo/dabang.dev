@@ -76,7 +76,11 @@ describe("PresetBar", () => {
     const host = await mount("free", { current: { q: 1 }, onApply: vi.fn() });
     await saveAs(host, "Only");
     expect(button(host, "Save as new")).toBeUndefined();
-    expect(host.querySelector<HTMLAnchorElement>("a[href='/pro']")?.textContent).toContain("Upgrade");
+    const upgrade = host.querySelector<HTMLAnchorElement>("a[href='/pro']");
+    expect(upgrade?.textContent).toContain("Upgrade");
+    // Opening in a new tab keeps the user's unsaved options.
+    expect(upgrade?.getAttribute("target")).toBe("_blank");
+    expect(upgrade?.getAttribute("rel")).toBe("noopener");
   });
 
   it("free tier export/import link to /pro instead of acting", async () => {

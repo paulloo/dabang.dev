@@ -34,9 +34,17 @@ export function parsePresetExport(text: string, namespace: string): ParsedExport
   return { ok: true, optionsVersion: parsed.data.optionsVersion, presets: parsed.data.presets };
 }
 
+export const MAX_PRESET_NAME = 80;
+
+// The suffix is budgeted inside the cap so the store's max(80) never rejects the result.
 export function uniqueName(name: string, existing: readonly string[]): string {
-  if (!existing.includes(name)) return name;
+  const base = name.slice(0, MAX_PRESET_NAME);
+  if (!existing.includes(base)) return base;
   let n = 2;
-  while (existing.includes(`${name} (${n})`)) n += 1;
-  return `${name} (${n})`;
+  for (;;) {
+    const suffix = ` (${n})`;
+    const candidate = `${base.slice(0, MAX_PRESET_NAME - suffix.length)}${suffix}`;
+    if (!existing.includes(candidate)) return candidate;
+    n += 1;
+  }
 }

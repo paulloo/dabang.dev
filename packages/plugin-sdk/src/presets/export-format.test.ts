@@ -32,4 +32,11 @@ describe("uniqueName", () => {
     expect(uniqueName("A", ["A"])).toBe("A (2)");
     expect(uniqueName("A", ["A", "A (2)"])).toBe("A (3)");
   });
+  it("keeps the result within 80 characters by truncating the base", () => {
+    const long = "x".repeat(80);
+    const second = uniqueName(long, [long]);
+    expect(second).toBe(`${"x".repeat(76)} (2)`);
+    expect(uniqueName(long, [long, second])).toBe(`${"x".repeat(76)} (3)`);
+    expect(uniqueName(long, [long, second]).length).toBeLessThanOrEqual(80);
+  });
 });

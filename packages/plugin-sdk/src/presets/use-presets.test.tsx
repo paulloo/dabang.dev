@@ -49,6 +49,35 @@ describe("usePresets", () => {
     expect(api().presets).toHaveLength(1);
   });
 
+  it("saveAs and importJson do nothing until the first list() resolves", async () => {
+    const base = createMemoryPresetStore(true);
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    const slow: PresetStore = { ...base, list: async (ns) => { await gate; return base.list(ns); } };
+    const { api } = await mount("pro", slow);
+    expect(api().ready).toBe(false);
+    let saved: unknown = "unset";
+    let imported: unknown = "unset";
+    await act(async () => {
+      saved = await api().saveAs("A", { q: 1 });
+      imported = await api().importJson(buildPresetExport("ns", 1, [{ name: "B", options: { q: 2 } }]));
+    });
+    expect(saved).toBeNull();
+    expect(imported).toBeNull();
+    await act(async () => { release(); await gate; });
+    expect(api().ready).toBe(true);
+    expect(api().presets).toHaveLength(0);
+  });
+
+  it("keeps names within 80 characters when saving identical long names", async () => {
+    const { api } = await mount("pro");
+    const long = "y".repeat(80);
+    await act(async () => void (await api().saveAs(long, { q: 1 })));
+    await act(async () => void (await api().saveAs(long, { q: 2 })));
+    expect(api().presets).toHaveLength(2);
+    expect(api().presets.every((p) => p.name.length <= 80)).toBe(true);
+  });
+
   it("pro tier is unlimited and dedupes names", async () => {
     const { api } = await mount("pro");
     await act(async () => void (await api().saveAs("A", { q: 1 })));

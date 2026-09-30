@@ -42,6 +42,7 @@ export function PresetBar<T>(props: PresetBarProps<T>) {
         <PresetActions
           m={m}
           isPro={api.tier === "pro"}
+          ready={api.ready}
           canCreate={api.canCreate}
           limit={api.limit}
           hasSelection={a.selected !== null}

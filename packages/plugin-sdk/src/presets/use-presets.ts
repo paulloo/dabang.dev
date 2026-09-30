@@ -74,6 +74,7 @@ export function usePresets<T>(opts: UsePresetsOptions<T>): PresetsApi<T> {
   const [store, setStore] = useState<PresetStore | null>(opts.store ?? null);
   const [records, setRecords] = useState<readonly PresetRecord[]>([]);
   const [ready, setReady] = useState(false);
+  const readyRef = useRef(false);
   // Refs hold the latest state so queued writes never act on stale render closures.
   const recordsRef = useRef<readonly PresetRecord[]>([]);
   const tierRef = useRef<Tier>(tier);
@@ -117,7 +118,10 @@ export function usePresets<T>(opts: UsePresetsOptions<T>): PresetsApi<T> {
     } catch {
       // keep previous records
     } finally {
-      if (requestId === requestRef.current) setReady(true);
+      if (requestId === requestRef.current) {
+        readyRef.current = true;
+        setReady(true);
+      }
     }
   }, [store, namespace, applyRecords]);
 
@@ -160,7 +164,7 @@ export function usePresets<T>(opts: UsePresetsOptions<T>): PresetsApi<T> {
       const parsed = schema.safeParse(options);
       const current = latest();
       const max = latestLimit();
-      if (!store || !parsed.success || (max !== null && current.length >= max)) return null;
+      if (!store || !readyRef.current || !parsed.success || (max !== null && current.length >= max)) return null;
       const timestamp = now();
       const record: PresetRecord = {
         id: createId(),
@@ -205,7 +209,7 @@ export function usePresets<T>(opts: UsePresetsOptions<T>): PresetsApi<T> {
 
   const importJson = (text: string): Promise<ImportSummary | null> =>
     enqueue(async () => {
-      if (tierRef.current !== "pro" || !store) return null;
+      if (tierRef.current !== "pro" || !store || !readyRef.current) return null;
       const parsed = parsePresetExport(text, namespace);
       if (!parsed.ok) return { error: parsed.error };
       let taken = latest().map((p) => p.name);
