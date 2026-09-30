@@ -1,6 +1,6 @@
 import { useMemo, type ReactNode } from "react";
 import { EntitlementProvider } from "@repo/plugin-sdk";
-import { useProLicense } from "@/lib/pro/pro-license";
+import { useProLicense } from "../../lib/pro/pro-license";
 
 // Translates the Studio's license state into the plugin-facing entitlement.
 export function EntitlementBridge({ children }: { children: ReactNode }) {

@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useMessages } from "@repo/i18n";
-import { proMessages } from "@/lib/pro/messages";
-import { useProLicense } from "@/lib/pro/pro-license";
+import { proMessages } from "../../lib/pro/messages";
+import { useProLicense } from "../../lib/pro/pro-license";
 
 export function ProNavLink() {
   const m = useMessages(proMessages);

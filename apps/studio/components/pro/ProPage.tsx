@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { useLocale, useMessages } from "@repo/i18n";
-import { proMessages } from "@/lib/pro/messages";
-import { PRO_DEVICE_LIMIT, PRO_PRICE } from "@/lib/pro/pro-config";
-import { useProLicense } from "@/lib/pro/pro-license";
+import { proMessages } from "../../lib/pro/messages";
+import { PRO_DEVICE_LIMIT, PRO_PRICE } from "../../lib/pro/pro-config";
+import { useProLicense } from "../../lib/pro/pro-license";
 
 export function ProPage() {
   const m = useMessages(proMessages);

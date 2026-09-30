@@ -3,12 +3,12 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setLocale } from "@repo/i18n";
-import type { ProLicense } from "@/lib/pro/pro-license";
+import type { ProLicense } from "../../lib/pro/pro-license";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const state: { value: ProLicense } = { value: null as unknown as ProLicense };
-vi.mock("@/lib/pro/pro-license", () => ({ useProLicense: () => state.value }));
+vi.mock("../../lib/pro/pro-license", () => ({ useProLicense: () => state.value }));
 const { ProPage } = await import("./ProPage");
 
 const originalConfirm = window.confirm;
