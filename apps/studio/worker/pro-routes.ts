@@ -75,8 +75,8 @@ export function createProRoutes(deps: Deps = {}) {
   async function readToken(c: Context<ProEnv>): Promise<ProTokenPayload | null> {
     const body = await readBody(c, tokenRequestSchema);
     if (!body) return null;
-    const { signingJwk, kid, mode } = c.get("config");
-    return verifyProToken(body.token, [publicJwkFromPrivate(signingJwk, kid)], mode);
+    const { signingJwk, kid, mode, previousKeys } = c.get("config");
+    return verifyProToken(body.token, [publicJwkFromPrivate(signingJwk, kid), ...previousKeys], mode);
   }
 
   const respond = (c: Context, outcome: Outcome<unknown>) => (outcome.ok ? ok(c, outcome.data) : fail(c, outcome.code));

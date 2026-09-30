@@ -38,4 +38,23 @@ describe("parseProConfig", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     expect(parseProConfig({ ...complete, PRO_SIGNING_JWK: "nope" })).toBeNull();
   });
+
+  it("defaults previous keys to an empty list", () => {
+    expect(parseProConfig(complete)?.previousKeys).toEqual([]);
+  });
+
+  it("parses previous public keys", () => {
+    const old = { kty: "EC", crv: "P-256", x: "x", y: "y", kid: "old-1" };
+    const config = parseProConfig({ ...complete, PRO_PREVIOUS_PUBLIC_JWKS: JSON.stringify({ keys: [old] }) });
+    expect(config?.previousKeys).toEqual([old]);
+  });
+
+  it.each(["nope", JSON.stringify({ keys: [{ kty: "EC" }] })])("rejects invalid previous keys and logs names only", (raw) => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(parseProConfig({ ...complete, PRO_PREVIOUS_PUBLIC_JWKS: raw })).toBeNull();
+    const logged = JSON.stringify(log.mock.calls);
+    expect(logged).toContain("PRO_PREVIOUS_PUBLIC_JWKS");
+    expect(logged).not.toContain("kid");
+    log.mockRestore();
+  });
 });

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { PRO_MODES, type ProMode } from "../lib/pro/token-core";
+import { PRO_MODES, type ProMode, type PublicJwk } from "../lib/pro/token-core";
 
 // Minimal structural types instead of @cloudflare/workers-types, so this file
 // type-checks under the Studio's DOM tsconfig.
@@ -13,6 +13,8 @@ export type WorkerEnv = {
   PRO_SUCCESS_URL?: string;
   PRO_MODE?: string;
   PRO_SIGNING_KID?: string;
+  /** Optional JSON `{ "keys": [JWK with kid] }` of retired public keys, still accepted for verification. */
+  PRO_PREVIOUS_PUBLIC_JWKS?: string;
 };
 
 export type ProConfig = {
@@ -23,6 +25,7 @@ export type ProConfig = {
   successUrl: string;
   mode: ProMode;
   kid: string;
+  previousKeys: PublicJwk[];
 };
 
 const jwkJson = z.string().min(1).transform((raw, ctx) => {
@@ -34,6 +37,23 @@ const jwkJson = z.string().min(1).transform((raw, ctx) => {
   }
 });
 
+const publicJwk = z.object({ kty: z.literal("EC"), crv: z.literal("P-256"), x: z.string().min(1), y: z.string().min(1), kid: z.string().min(1) });
+
+const previousJwks = z
+  .string()
+  .optional()
+  .transform((raw, ctx): PublicJwk[] => {
+    if (!raw?.trim()) return [];
+    try {
+      const parsed = z.object({ keys: z.array(publicJwk) }).safeParse(JSON.parse(raw));
+      if (parsed.success) return parsed.data.keys;
+    } catch {
+      // fall through to the issue below
+    }
+    ctx.addIssue({ code: "custom", message: "invalid JWKS" });
+    return z.NEVER;
+  });
+
 const envSchema = z.object({
   CREEM_API_KEY: z.string().min(1),
   PRO_SIGNING_JWK: jwkJson,
@@ -42,6 +62,7 @@ const envSchema = z.object({
   PRO_SUCCESS_URL: z.url(),
   PRO_MODE: z.enum(PRO_MODES),
   PRO_SIGNING_KID: z.string().min(1),
+  PRO_PREVIOUS_PUBLIC_JWKS: previousJwks,
 });
 
 export function parseProConfig(env: WorkerEnv): ProConfig | null {
@@ -61,5 +82,6 @@ export function parseProConfig(env: WorkerEnv): ProConfig | null {
     successUrl: env_.PRO_SUCCESS_URL,
     mode: env_.PRO_MODE,
     kid: env_.PRO_SIGNING_KID,
+    previousKeys: env_.PRO_PREVIOUS_PUBLIC_JWKS,
   };
 }

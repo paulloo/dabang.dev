@@ -165,6 +165,32 @@ describe("/validate and /deactivate", () => {
     expect(await res.json()).toMatchObject({ error: { code: "upstream_unavailable" } });
   });
 
+  async function oldKeyToken() {
+    const pair = (await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"])) as CryptoKeyPair;
+    const oldPrivate = await crypto.subtle.exportKey("jwk", pair.privateKey);
+    const signed = await signProToken(
+      { v: 1, key: "ABCD-1234-WXYZ", instanceId: "inst_1", productId: "prod_pro", mode: "test", iat: 1 }, oldPrivate, "old-1");
+    return { signed, oldPublic: publicJwkFromPrivate(oldPrivate, "old-1") };
+  }
+
+  it("accepts a token signed by a listed previous key and re-signs with the current kid", async () => {
+    const { signed, oldPublic } = await oldKeyToken();
+    const { post } = setup(() => ({ body: license() }), { PRO_PREVIOUS_PUBLIC_JWKS: JSON.stringify({ keys: [oldPublic] }) });
+    const res = await post("/validate", { token: signed });
+    const json = (await res.json()) as { data: { token: string } };
+    expect(res.status).toBe(200);
+    expect(JSON.parse(atob(json.data.token.split(".")[0]!.replaceAll("-", "+").replaceAll("_", "/")))).toMatchObject({ kid: "k1" });
+    await expect(verify(json.data.token)).resolves.not.toBeNull();
+  });
+
+  it("rejects a token signed by an unlisted old key", async () => {
+    const { signed } = await oldKeyToken();
+    const { post, fetchImpl } = setup(() => ({ body: license() }));
+    const res = await post("/validate", { token: signed });
+    expect(res.status).toBe(401);
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
   it("deactivates", async () => {
     const { post } = setup(() => ({ body: license({ instance: { id: "inst_1", name: "n", status: "deactivated" } }) }));
     const res = await post("/deactivate", { token: await token() });

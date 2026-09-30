@@ -90,6 +90,25 @@ describe("ProLicenseProvider", () => {
     expect(readStoredPro()).toBeNull();
   });
 
+  it("keeps the license when revalidation reports invalid_token (key rotation)", async () => {
+    writeStoredPro(await stored(NOW - REVALIDATE_INTERVAL_MS));
+    const api = fakeApi({ validateToken: vi.fn(async () => ({ ok: false as const, code: "invalid_token" as const })) });
+    const pro = await mount(api);
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+    expect(api.validateToken).toHaveBeenCalledTimes(1);
+    expect(pro().tier).toBe("pro");
+    expect(readStoredPro()).not.toBeNull();
+  });
+
+  it("surfaces invalid_token from a manual revalidation without clearing", async () => {
+    writeStoredPro(await stored());
+    const pro = await mount(fakeApi({ validateToken: vi.fn(async () => ({ ok: false as const, code: "invalid_token" as const })) }));
+    await act(async () => void (await pro().revalidate()));
+    expect(pro().error).toBe("invalid_token");
+    expect(pro().tier).toBe("pro");
+    expect(readStoredPro()).not.toBeNull();
+  });
+
   it("keeps pro when revalidation fails for network reasons", async () => {
     writeStoredPro(await stored(NOW - REVALIDATE_INTERVAL_MS));
     const api = fakeApi({ validateToken: vi.fn(async () => ({ ok: false as const, code: "upstream_unavailable" as const })) });
@@ -121,6 +140,19 @@ describe("ProLicenseProvider", () => {
     await act(async () => void (await pro().deactivate()));
     expect(pro().tier).toBe("free");
     expect(readStoredPro()).toBeNull();
+  });
+
+  it("keeps a license another tab stored while deactivation was in flight", async () => {
+    writeStoredPro(await stored());
+    let resolve!: (value: Awaited<ReturnType<ProApi["deactivateToken"]>>) => void;
+    const pending = new Promise<Awaited<ReturnType<ProApi["deactivateToken"]>>>((r) => { resolve = r; });
+    const pro = await mount(fakeApi({ deactivateToken: vi.fn(() => pending) }));
+    let done!: Promise<unknown>;
+    await act(async () => { done = pro().deactivate(); });
+    const replacement = { ...(await stored()), token: await signProToken({ v: 1, key: "OTHER-KEY", instanceId: "i2", productId: "p", mode: "test", iat: 2 }, privateJwk, "k1") };
+    await act(async () => { writeStoredPro(replacement); });
+    await act(async () => { resolve({ ok: true, data: { deactivated: true } }); await done; });
+    expect(readStoredPro()?.token).toBe(replacement.token);
   });
 
   it("becomes pro when another tab stores a license", async () => {

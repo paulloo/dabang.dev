@@ -13,3 +13,11 @@ const REVOCATIONS: ReadonlySet<ProErrorCode> = new Set(["license_inactive", "inv
 export function isRevocation(code: ProErrorCode): boolean {
   return REVOCATIONS.has(code);
 }
+
+// A token that verified locally but fails server-side is most likely a rotated
+// signing key, not a revoked license, so revalidation must not downgrade on it.
+const REVALIDATE_REVOCATIONS: ReadonlySet<ProErrorCode> = new Set(["license_inactive", "invalid_key", "wrong_product"]);
+
+export function isRevalidateRevocation(code: ProErrorCode): boolean {
+  return REVALIDATE_REVOCATIONS.has(code);
+}

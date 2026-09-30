@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { Tier } from "@repo/plugin-sdk";
 import { activateKey, claimCheckout, deactivateToken, requestCheckout, validateToken } from "./api";
 import { buildInstanceName } from "./instance-name";
-import { isRevocation, shouldRevalidate } from "./license-policy";
+import { isRevalidateRevocation, isRevocation, shouldRevalidate } from "./license-policy";
 import { readProClientConfig, type ProClientConfig } from "./pro-config";
 import type { Outcome, ProActivation, ProErrorCode } from "./protocol";
 import { clearStoredPro, readStoredPro, subscribeStoredPro, writeStoredPro, type StoredPro } from "./storage";
@@ -114,8 +114,9 @@ export function ProLicenseProvider({
         if (!options.silent) setError(null);
         return null;
       }
-      if (isRevocation(result.code)) clearStoredPro();
-      if (!options.silent || isRevocation(result.code)) setError(result.code);
+      const revoked = isRevalidateRevocation(result.code);
+      if (revoked) clearStoredPro();
+      if (!options.silent || revoked) setError(result.code);
       return result.code;
     },
     [api, config, now],
@@ -156,7 +157,8 @@ export function ProLicenseProvider({
       // Only clear when Creem confirms the slot is free (or the license is gone);
       // an offline failure must not pretend the slot was released.
       if (result.ok || isRevocation(result.code)) {
-        clearStoredPro();
+        // Another tab may have stored a different license while the request was in flight.
+        if (readStoredPro()?.token === current.token) clearStoredPro();
         setError(null);
         return null;
       }
