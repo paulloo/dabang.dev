@@ -1,4 +1,5 @@
 import { useMessages } from "@repo/i18n";
+import { PresetBar, usePresets } from "@repo/plugin-sdk/presets";
 import { useCallback, useMemo, useState } from "react";
 import {
   BatchSummaryPanel,
@@ -28,12 +29,20 @@ import {
   type CompressSettings,
 } from "./lib/compress-plan";
 import { compressMessages } from "./messages";
+import {
+  DEFAULT_OPTIONS,
+  MAX_WIDTH_VALUES,
+  OPTIONS_VERSION,
+  VIDEO_COMPRESS_PRESET_NAMESPACE,
+  optionsSchema,
+  type VideoCompressOptions,
+} from "./options";
 
 const ACCEPT =
   "video/mp4,video/quicktime,video/webm,video/x-msvideo,video/x-matroska,video/mpeg,.mp4,.m4v,.mov,.webm,.avi,.mkv,.mpg,.mpeg";
 
 // Labels live in the catalog, keyed by value, so they follow the locale toggle.
-const RESOLUTION_VALUES: readonly number[] = [0, 1920, 1280, 854, 640];
+const RESOLUTION_VALUES: readonly number[] = MAX_WIDTH_VALUES;
 
 const QUALITY_VALUES: readonly QualityLevel[] = ["low", "medium", "high"];
 
@@ -41,15 +50,30 @@ type CompressMessages = (typeof compressMessages)["en"];
 
 export function VideoCompressPlugin() {
   const m = useMessages(compressMessages);
-  const [quality, setQuality] = useState<QualityLevel>("medium");
+  const [quality, setQuality] = useState<QualityLevel>(DEFAULT_OPTIONS.quality);
   // A 720p cap is a sensible "compress for web" default. It clamps the LONGEST
   // side and never upscales, so smaller sources are untouched.
-  const [maxWidth, setMaxWidth] = useState(1280);
+  const [maxWidth, setMaxWidth] = useState<number>(DEFAULT_OPTIONS.maxWidth);
 
   const settings = useMemo<CompressSettings>(
     () => ({ quality, maxWidth }),
     [quality, maxWidth],
   );
+
+  const presets = usePresets({
+    namespace: VIDEO_COMPRESS_PRESET_NAMESPACE,
+    schema: optionsSchema,
+    optionsVersion: OPTIONS_VERSION,
+  });
+  // maxWidth is a plain number in state; the schema validates it on save.
+  const presetOptions = useMemo(
+    () => ({ quality, maxWidth }) as VideoCompressOptions,
+    [quality, maxWidth],
+  );
+  const applyPreset = useCallback((options: VideoCompressOptions) => {
+    setQuality(options.quality);
+    setMaxWidth(options.maxWidth);
+  }, []);
 
   const convert = useCallback(
     async (
@@ -159,6 +183,13 @@ export function VideoCompressPlugin() {
               <p className="section-label">{m.settings.heading}</p>
               <span className="format-badge">WEBM</span>
             </div>
+
+            <PresetBar
+              api={presets}
+              current={presetOptions}
+              onApply={applyPreset}
+              exportFileName="video-compress-presets.json"
+            />
 
             <label className="field-label" htmlFor="resolution">
               {m.settings.maxResolution}
