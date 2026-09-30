@@ -37,6 +37,8 @@ bun web:dev                    # Start web app (shortcut)
 bun api:dev                    # Start API server (shortcut)
 bun app:dev                    # Start main app (shortcut)
 bun studio:dev                 # Start Dabang Local Studio dev server
+bun studio:worker:dev          # Start the Pro API worker (wrangler dev, :8788; Vite proxies /api to it)
+bun --cwd apps/studio pro:keys <kid>  # Generate a Pro signing key pair (private JWK + public JWKS)
 
 # Building
 bun build                      # Build all apps
@@ -44,6 +46,10 @@ bun web:build                  # Build web app (shortcut)
 bun app:build                  # Build main app (shortcut)
 bun studio:build                # Build Dabang Local Studio
 bun --filter @repo/api build   # Build API types
+
+# Typecheck note: the studio resolves @repo/plugin-sdk and @repo/watermark-core types from their
+# gitignored dist/. Before `bun run typecheck` in apps/studio, run
+# `cd packages/plugin-sdk && npx tsc -b` and `cd packages/watermark-core && npx tsc -b`.
 
 # Testing
 # NOTE: use `bun run test`, NOT `bun test` — Bun's builtin `test` subcommand

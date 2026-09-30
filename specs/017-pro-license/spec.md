@@ -2,7 +2,7 @@
 
 **Feature Branch**: `017-pro-license`
 **Created**: 2026-09-29
-**Status**: Draft（设计已与用户确认，待审阅 spec）
+**Status**: Implemented（待 Creem test mode 实测，见 browser-verification.md）
 **Depends on**: `004-dabang-local-studio`（Studio 壳与插件契约）、`013/015`（watermark-core 现有单预设）、`016-i18n`（en/zh 文案约定）
 **Input**: 「给这个项目设计一个付费的内容，然后接入 https://www.creem.io/」
 
@@ -324,13 +324,13 @@ packages/watermark-core/src/lib/options.ts   WatermarkSettings 的 zod schema
 
 ## Success Criteria
 
-- [ ] `bun run test` 全绿；`tsc --build` 通过；eslint 无新增问题
+- [x] `bun run test` 全绿；`tsc --build` 通过；eslint 无新增问题（唯一失败为既有的 `apps/studio/routes/models.test.tsx`，与本特性无关；见 browser-verification.md）
 - [ ] US1–US5 在 Creem test mode 下手动验证通过并记录
 - [ ] 免费用户打开任一插件，Network 面板无 `/api/pro/*` 请求
 - [ ] 断网状态下 Pro 用户可保存第 2+ 个预设
 - [ ] image-watermark 旧预设自动迁移；pdf-toolkit 水印读取上次设置行为不变
-- [ ] 三个接入插件的 `optionsSchema` 均可 `z.toJSONSchema` 导出
-- [ ] 日志中无完整 license key / token
+- [x] 三个接入插件的 `optionsSchema` 均可 `z.toJSONSchema` 导出（单测覆盖）
+- [x] 日志中无完整 license key / token（worker 内无 console.log，日志仅用 `maskKey`；单测覆盖）
 
 ## Open Questions
 
