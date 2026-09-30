@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useMessages } from "@repo/i18n";
 import { proMessages } from "../../lib/pro/messages";
 import { useProLicense } from "../../lib/pro/pro-license";
@@ -16,8 +16,9 @@ type Phase = { kind: "claiming" } | { kind: "inflight" } | { kind: "done" } | { 
 export function ProSuccessPage({ checkoutId, retryDelayMs = 2000 }: { checkoutId: string | undefined; retryDelayMs?: number }) {
   const m = useMessages(proMessages);
   const pro = useProLicense();
+  const navigate = useNavigate();
   const [phase, setPhase] = useState<Phase>(() => {
-    if (pro.info) return { kind: "done" };
+    if (pro.info || !pro.available) return { kind: "done" };
     if (!checkoutId) return { kind: "failed", code: null };
     // A recent claim for this id may still be running in a previous page load.
     return hasFreshClaimMarker(checkoutId) ? { kind: "inflight" } : { kind: "claiming" };
@@ -30,7 +31,7 @@ export function ProSuccessPage({ checkoutId, retryDelayMs = 2000 }: { checkoutId
 
   useEffect(() => {
     cancelled.current = false;
-    if (started.current || !checkoutId || pro.info || phase.kind === "inflight") {
+    if (started.current || !checkoutId || !pro.available || pro.info || phase.kind === "inflight") {
       return () => { cancelled.current = true; };
     }
     started.current = true;
@@ -46,7 +47,8 @@ export function ProSuccessPage({ checkoutId, retryDelayMs = 2000 }: { checkoutId
       }
       clearClaimMarker(checkoutId);
       if (code === null) {
-        window.history.replaceState(null, "", window.location.pathname);
+        // Drop the checkout id from the address bar without adding a history entry.
+        void navigate({ to: "/pro/success", search: { checkout_id: undefined }, replace: true });
         setPhase({ kind: "done" });
       } else {
         setPhase({ kind: "failed", code });
@@ -56,25 +58,37 @@ export function ProSuccessPage({ checkoutId, retryDelayMs = 2000 }: { checkoutId
     // eslint-disable-next-line @eslint-react/exhaustive-deps
   }, [checkoutId]);
 
+  // A stored license only counts as done once its signature verifies locally.
+  const view: Phase | { kind: "unavailable" } = !pro.available
+    ? { kind: "unavailable" }
+    : pro.info
+      ? pro.verifying
+        ? { kind: "claiming" }
+        : pro.unverified
+          ? { kind: "inflight" }
+          : { kind: "done" }
+      : phase;
+
   return (
     <main className="pro-page">
-      {phase.kind === "claiming" && <p role="status">{m.claiming}</p>}
-      {phase.kind === "inflight" && (
+      {view.kind === "unavailable" && <p>{m.unavailable}</p>}
+      {view.kind === "claiming" && <p role="status">{m.claiming}</p>}
+      {view.kind === "inflight" && (
         <>
           <p>{m.claimFailedHint}</p>
           <Link to="/pro">{m.title}</Link>
         </>
       )}
-      {phase.kind === "done" && (
+      {view.kind === "done" && (
         <>
           <h1>{m.successTitle}</h1>
           <p>{m.successBody}</p>
         </>
       )}
-      {phase.kind === "failed" && (
+      {view.kind === "failed" && (
         <>
-          {phase.code && <p className="pro-error" role="alert">{m.errors[phase.code]}</p>}
-          <p>{phase.code ? m.claimFailedHint : m.missingCheckout}</p>
+          {view.code && <p className="pro-error" role="alert">{m.errors[view.code]}</p>}
+          <p>{view.code ? m.claimFailedHint : m.missingCheckout}</p>
           <Link to="/pro">{m.title}</Link>
         </>
       )}

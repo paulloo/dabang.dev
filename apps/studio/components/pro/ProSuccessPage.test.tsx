@@ -9,7 +9,11 @@ import type { ProLicense } from "../../lib/pro/pro-license";
 
 const state: { value: ProLicense } = { value: null as unknown as ProLicense };
 vi.mock("../../lib/pro/pro-license", () => ({ useProLicense: () => state.value }));
-vi.mock("@tanstack/react-router", () => ({ Link: (p: { children: unknown }) => <a>{p.children as string}</a> }));
+const navigate = vi.fn();
+vi.mock("@tanstack/react-router", () => ({
+  Link: (p: { children: unknown }) => <a>{p.children as string}</a>,
+  useNavigate: () => navigate,
+}));
 const { ProSuccessPage } = await import("./ProSuccessPage");
 
 function license(claim: ProLicense["claim"], info: ProLicense["info"] = null): ProLicense {
@@ -26,18 +30,36 @@ async function render(checkoutId: string | undefined, value: ProLicense) {
 }
 
 afterEach(() => {
+  navigate.mockClear();
   window.history.replaceState(null, "", "/");
   window.sessionStorage.clear();
 });
 
 describe("ProSuccessPage", () => {
-  it("claims exactly once under StrictMode and strips the query string", async () => {
-    window.history.replaceState(null, "", "/pro/success?checkout_id=ch_1");
+  it("claims exactly once under StrictMode and strips the query string via the router", async () => {
     const claim = vi.fn(async () => null);
     const host = await render("ch_1", license(claim));
     expect(claim).toHaveBeenCalledTimes(1);
-    expect(window.location.search).toBe("");
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenCalledWith(expect.objectContaining({ to: "/pro/success", replace: true }));
     expect(host.textContent).toContain("Pro is active");
+  });
+
+  it("never claims when Pro is unavailable in this build", async () => {
+    const claim = vi.fn(async () => null);
+    const host = await render("ch_1", { ...license(claim), available: false });
+    expect(claim).not.toHaveBeenCalled();
+    expect(host.textContent).toContain("isn't enabled");
+    expect(host.textContent).not.toContain("Pro is active");
+  });
+
+  it("does not show success for an unverified stored license", async () => {
+    const claim = vi.fn(async () => null);
+    const info = { token: "t", maskedKey: "m", instanceName: "n", activatedAt: 1, lastValidatedAt: 1 };
+    const host = await render("ch_1", { ...license(claim, info), unverified: true });
+    expect(claim).not.toHaveBeenCalled();
+    expect(host.textContent).not.toContain("Pro is active");
+    expect(host.textContent).toContain("email");
   });
 
   it("does not claim when a license is already stored", async () => {
@@ -88,8 +110,7 @@ describe("ProSuccessPage", () => {
     expect(window.sessionStorage.getItem("dabang.pro.claiming:ch_1")).toBeNull();
   });
 
-  it("stops after unmount: no more claims and no URL rewrite", async () => {
-    window.history.replaceState(null, "", "/pro/success?checkout_id=ch_1");
+  it("stops after unmount: no more claims and no navigation", async () => {
     let release: (v: "no_license_on_checkout") => void = () => {};
     const claim = vi.fn(() => new Promise<"no_license_on_checkout">((r) => { release = r; }));
     state.value = license(claim);
@@ -99,6 +120,6 @@ describe("ProSuccessPage", () => {
     await act(async () => root.unmount());
     await act(async () => { release("no_license_on_checkout"); await new Promise((r) => setTimeout(r, 5)); });
     expect(claim).toHaveBeenCalledTimes(1);
-    expect(window.location.search).toBe("?checkout_id=ch_1");
+    expect(navigate).not.toHaveBeenCalled();
   });
 });
