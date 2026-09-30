@@ -84,17 +84,29 @@
 
 - **OQ-001**（license key 是否在 `completed` 时立即可用）：观察付款后立刻回跳到 `/pro/success` 时，`GET /v1/checkouts` 的响应里 `license_keys` 是否已存在。若首次为空、重试后才有，记录所需等待时间，并确认 `ProSuccessPage` 的重试次数与间隔（`MAX_ATTEMPTS`、`retryDelayMs`）足够；若立即可用，可考虑减少重试。
 - **OQ-002**（activation limit 已满时的响应）：在第 4 台设备激活时，抓取 Creem 返回的 HTTP 状态码与错误体（message 文本）。若与 `apps/studio/worker/creem.ts` 中 `mapCreemFailure` 的匹配模式不一致，收紧该映射并补单测，确保用户看到 `activation_limit_reached` 而非通用错误。
+- **OQ-002 附带检查**：`validate` 响应必须包含 `instance.status = active`（否则每个 Pro 用户会在第 7 天重校验时被降级）。在 test mode 里抓包确认。
 - **OQ-003**（结账页本地化）：观察 Creem 结账请求是否接受 `locale` 参数、结账页是否随之显示中文。若不支持，删去 `/api/pro/checkout` 对 `locale` 的转发；若支持，确认 en / zh 均生效。
 
 ## Production setup
 
-上线前（区别于上面的 test mode）：
+### Launch checklist
 
-1. 在 Creem **production** 中创建同样的产品（one-time、USD 39、License keys、activation limit 3），取真实产品 ID。
-2. **必须把真实 `CREEM_PRO_PRODUCT_ID` 提交到 `apps/studio/wrangler.jsonc` 的 `vars`。** `wrangler deploy` 会以该文件为准重置在 Cloudflare 控制台里手动改过的 vars；目前仓库里该值是空字符串，直接部署会使 Pro 不可用。
-3. 生成生产密钥：`bun --cwd apps/studio pro:keys pro-prod-1`（与 `wrangler.jsonc` 的 `PRO_SIGNING_KID` 一致）。公钥 JWKS 写入生产构建的 `VITE_PRO_PUBLIC_JWKS`（`VITE_PRO_MODE=prod`）。
-4. 设置 secrets：
-   - `bun --cwd apps/studio wrangler secret put CREEM_API_KEY`（production API key）
-   - `bun --cwd apps/studio wrangler secret put PRO_SIGNING_JWK`（上一步的私钥 JWK）
-5. 确认 `wrangler.jsonc` 的 vars：`CREEM_API_BASE=https://api.creem.io`、`PRO_SUCCESS_URL=https://app.dabang.dev/pro/success`、`PRO_MODE=prod`、`PRO_SIGNING_KID=pro-prod-1`。
-6. `bun studio:build` 后先跑 `wrangler deploy --dry-run` 确认绑定，再部署。
+- [ ] 生成生产密钥：`bun --cwd apps/studio pro:keys pro-prod-1`。
+- [ ] 提交 `apps/studio/.env.production`，内容为生产公钥 JWKS 与 `VITE_PRO_MODE=prod`。公钥不是机密；生产构建中该文件优先于 `.env.local`。
+- [ ] 测试值只放在 `apps/studio/.env.development.local`，不要放 `.env.local`，这样本地执行生产构建时永远不会打入测试公钥。
+- [ ] 在 `apps/studio/wrangler.jsonc` 的 `vars` 填入真实 `CREEM_PRO_PRODUCT_ID`（`wrangler deploy` 会以该文件覆盖控制台里的手动修改；仓库当前为空字符串，直接部署会使 Pro 不可用）。
+- [ ] 设置 secrets：`bun --cwd apps/studio wrangler secret put CREEM_API_KEY`（production API key）与 `bun --cwd apps/studio wrangler secret put PRO_SIGNING_JWK`（私钥 JWK）。
+- [ ] 确认 `wrangler.jsonc` 的 vars：`CREEM_API_BASE=https://api.creem.io`、`PRO_SUCCESS_URL=https://app.dabang.dev/pro/success`、`PRO_MODE=prod`、`PRO_SIGNING_KID=pro-prod-1`。
+- [ ] `bun studio:build` 后先跑 `wrangler deploy --dry-run` 确认绑定，再部署。
+
+### Creem 产品
+
+在 Creem **production** 中创建同样的产品（one-time、USD 39、License keys、activation limit 3），取真实产品 ID。
+
+### 密钥轮换（不降级付费用户）
+
+1. 生成新密钥对：`bun --cwd apps/studio pro:keys pro-prod-2`。
+2. 把旧公钥（带 `kid: pro-prod-1`）放入 `wrangler.jsonc` vars 的 `PRO_PREVIOUS_PUBLIC_JWKS`（JSON 字符串 `{ "keys": [...] }`）。
+3. 把 `PRO_SIGNING_KID` 改为 `pro-prod-2`，`wrangler secret put PRO_SIGNING_JWK` 换成新私钥。
+4. `apps/studio/.env.production` 的 `VITE_PRO_PUBLIC_JWKS` 同时包含新旧两把公钥后重新构建部署，使已存的旧 token 仍能在本地验签。
+5. 已激活的用户在下次重校验（7 天）时由 Worker 用新密钥重新签发 token。待足够长时间后，才可从 `PRO_PREVIOUS_PUBLIC_JWKS` 与前端 JWKS 中移除旧公钥。

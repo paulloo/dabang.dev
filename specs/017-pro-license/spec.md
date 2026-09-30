@@ -93,6 +93,9 @@ Creem 后台退款并禁用 license 后，用户下次联网打开 Studio（距�
   - secrets：`CREEM_API_KEY`、`PRO_SIGNING_JWK`
   - vars：`CREEM_API_BASE`（`https://test-api.creem.io` / `https://api.creem.io`）、`CREEM_PRO_PRODUCT_ID`、
     `PRO_SUCCESS_URL`、`PRO_MODE`（`test` | `prod`）、`PRO_SIGNING_KID`
+  - 可选 var `PRO_PREVIOUS_PUBLIC_JWKS`：JSON 字符串 `{ "keys": [带 kid 的公钥 JWK] }`，列出已退役的签名公钥。
+    `validate` / `deactivate` 验签时接受「当前公钥 + 这些旧公钥」；`validate` 始终用当前密钥与 kid 重新签发，因此轮换后付费用户在下次重校验时自动迁移。
+    默认为空列表；格式非法时返回 `server_misconfigured` 并只记录变量名。
   - 测试与生产**使用不同签名密钥对**，test token 在 prod 构建中必然验签失败。
 - **FR-007** 限流：Workers Rate Limiting binding `PRO_RATE_LIMITER`，按 `CF-Connecting-IP`，
   `limit: 20, period: 60`；超限返回 429 `rate_limited`。
@@ -129,7 +132,8 @@ Creem 后台退款并禁用 license 后，用户下次联网打开 Studio（距�
 - **FR-012a** Pro 未配置（缺 `VITE_PRO_PUBLIC_JWKS` / `VITE_PRO_MODE`，如 fork 或本地未配密钥）时：`tier` 恒为 `free`，`/pro` 显示「此构建未启用 Pro」，不发任何 `/api/pro/*` 请求。
   本地 token 验签失败（如密钥轮换遗漏）时**不删除**本地记录，`/pro` 提示「授权无法验证，请重新输入 license key」。
 - **FR-013** 重校验：Studio 启动时若 `tier === "pro"`、`navigator.onLine`、且 `now - lastValidatedAt ≥ 7 天`，后台调用 `validate`。
-  - 返回 `license_inactive` / `invalid_key` / `wrong_product` / `invalid_token` → 清除本地授权，降为免费。
+  - 返回 `license_inactive` / `invalid_key` / `wrong_product` → 清除本地授权，降为免费。
+  - 返回 `invalid_token` → **不降级**（密钥轮换安全）：该 token 已在本地验签通过，服务端拒绝更可能是签名密钥轮换而非吊销；保留本地记录，仅在非静默（手动重新校验）时显示错误。「在此设备停用」是用户主动操作，收到 `invalid_token` 仍可清除本地状态。
   - 返回 `upstream_unavailable` / `rate_limited` / 网络错误 → **保持 Pro**，不更新 `lastValidatedAt`，下次启动再试。
   - 成功 → 用新 token 替换并更新 `lastValidatedAt`。
 - **FR-014** `instanceName`：由 UA 推导的可读名 + 日期，如 `Chrome · macOS · 2026-09-29`，不含其它指纹信息。
@@ -216,6 +220,7 @@ P-256 全平台可用。
 Creem 在 `success_url` 附带 `checkout_id` 与 `signature`，但签名算法文档未写明。改为 Worker 用 API key
 调用 `GET /v1/checkouts?checkout_id=…`，以 Creem 返回的 `status` 与 `license_keys` 为准——这是权威数据，不依赖跳转参数可信度。
 风险：拿到他人 `checkout_id` 的人可占用一个设备名额；`checkout_id` 仅出现在买家本人浏览器地址栏，且名额上限 3 并可停用，接受该风险。
+补充：claim 响应里的 token 内含完整 license key，因此任何持有 `checkout_id` 的人都能拿到完整 key，风险是**全部 3 个设备名额**而非仅一个。因 `checkout_id` 不可猜测且只出现在买家本人的地址栏，该风险仍被接受。
 
 ### 4. 不做 webhook
 
