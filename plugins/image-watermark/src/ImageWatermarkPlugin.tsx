@@ -46,6 +46,7 @@ import { PREVIEW_MAX_SIDE } from "./protocol";
 import type { PreviewPayload, PreviewResult, SetLogoPayload } from "./protocol";
 import { useBatchExport } from "./useBatchExport";
 import { imageWatermarkMessages, localizeError } from "./messages";
+import { migrateLegacyPreset } from "./legacy-preset-migration";
 import { WORKER_ERRORS } from "./worker-errors";
 
 const ACCEPT = "image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp";
@@ -122,11 +123,14 @@ export function ImageWatermarkPlugin() {
     )
       return;
     migrationStarted.current = true;
-    const legacy = loadPreset();
-    void (async () => {
-      if (legacy) await presets.saveAs(m.legacyPresetName, legacy);
-      if (presets.persistent) markLegacyMigrated();
-    })();
+    void migrateLegacyPreset({
+      loadLegacy: loadPreset,
+      saveAs: presets.saveAs,
+      persistent: presets.persistent,
+      hasMigrated: hasMigratedLegacy,
+      markMigrated: markLegacyMigrated,
+      name: m.legacyPresetName,
+    });
   }, [presets, m.legacyPresetName]);
 
   const { run } = usePluginWorker(
