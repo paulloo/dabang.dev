@@ -15,6 +15,18 @@
 | 构建 | `bun studio:build` | 通过（`check-dist-assets`：267 个产物无问题） |
 | 部署演练 | `bun --cwd apps/studio wrangler deploy --dry-run --outdir /tmp/studio-dry` | 通过；绑定 `PRO_RATE_LIMITER`、`ASSETS`、`CREEM_API_BASE`、`CREEM_PRO_PRODUCT_ID("")`、`PRO_SUCCESS_URL`、`PRO_MODE=prod`、`PRO_SIGNING_KID=pro-prod-1`。**注意 `CREEM_PRO_PRODUCT_ID` 目前为空**，见下方 Production setup |
 
+**models.test.tsx 失败为既有问题的证据**：`git diff --name-only bcd4afe..HEAD | grep routes/models` 无输出——本分支既未改 `routes/models.tsx`，也未改 `routes/models.test.tsx`。
+
+**日志中无完整 key / token 的证据**：`grep -rnE "console\.(log|error|warn)" apps/studio/worker apps/studio/lib/pro`（排除测试）共 3 处调用：
+
+| 位置 | 记录内容 |
+|---|---|
+| `apps/studio/worker/config.ts:52` | 仅缺失/非法的环境变量**名称**列表，不含值 |
+| `apps/studio/worker/pro-routes.ts:27` | 路由名、HTTP status、Creem `traceId`，key 仅经 `maskKey(key)`；token 不出现 |
+| `apps/studio/worker/pro-routes.ts:44` | 仅错误的 `name`，不含 message、key、token |
+
+`apps/studio/lib/pro` 无任何 console 调用。测试 `apps/studio/worker/pro-routes.test.ts` 的 `never logs the full key`（第 77 行）让上游返回 500 后断言 `console.error` 被调用且调用参数序列化后不含完整 key；该文件 21 个测试全部通过。
+
 ## Setup（Creem test mode，一次性）
 
 1. Creem 控制台切到 **test mode**，创建产品 `Dabang Pro`：one-time，**USD 39**，开启 **License keys**，activation limit = **3**，无过期。记下产品 ID 与 test API key。

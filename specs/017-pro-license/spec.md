@@ -324,7 +324,8 @@ packages/watermark-core/src/lib/options.ts   WatermarkSettings 的 zod schema
 
 ## Success Criteria
 
-- [x] `bun run test` 全绿；`tsc --build` 通过；eslint 无新增问题（唯一失败为既有的 `apps/studio/routes/models.test.tsx`，与本特性无关；见 browser-verification.md）
+- [x] 本分支新增/修改代码的测试全部通过（除 models.test.tsx 外 1351 个）；`tsc -b`（plugin-sdk、watermark-core）与各包 typecheck 除预先存在的 `routes/models.test.tsx` TS2339 外无错误；eslint 本分支无新增 error（仍有 9 条新增 warning，见 browser-verification.md）
+- [ ] `bun run test` 全绿（阻塞于预先存在的 models.test.tsx 8 个失败，不属本分支）
 - [ ] US1–US5 在 Creem test mode 下手动验证通过并记录
 - [ ] 免费用户打开任一插件，Network 面板无 `/api/pro/*` 请求
 - [ ] 断网状态下 Pro 用户可保存第 2+ 个预设
