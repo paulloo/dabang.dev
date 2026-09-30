@@ -34,6 +34,7 @@ type ImageWatermarkMessages = {
     freeAria: string;
     freeHint: string;
   };
+  legacyPresetName: string;
   workerErrors: Record<WorkerErrorKey, string>;
 };
 
@@ -74,6 +75,7 @@ export const imageWatermarkMessages = defineMessages<ImageWatermarkMessages>({
         "Watermark preview. Drag or use the arrow keys to move the watermark",
       freeHint: "Drag or use the arrow keys to move the watermark",
     },
+    legacyPresetName: "My watermark",
     // Same strings the worker throws, so English needs no mapping.
     workerErrors: { ...WORKER_ERRORS },
   },
@@ -111,6 +113,7 @@ export const imageWatermarkMessages = defineMessages<ImageWatermarkMessages>({
       freeAria: "水印预览，可拖拽或用方向键调整位置",
       freeHint: "拖拽或用方向键调整水印位置",
     },
+    legacyPresetName: "我的水印",
     workerErrors: {
       renderFailed: "水印渲染失败，请重试。",
     },

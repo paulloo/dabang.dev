@@ -23,6 +23,7 @@ import {
 } from "@repo/image-core";
 import { useMessages } from "@repo/i18n";
 import { usePluginWorker } from "@repo/plugin-sdk";
+import { PresetBar, usePresets } from "@repo/plugin-sdk/presets";
 import {
   WatermarkControls,
   getDefaultSettings,
@@ -30,9 +31,15 @@ import {
 import { WatermarkPreview } from "./WatermarkPreview";
 import type { WatermarkQueueItem } from "./lib/batch";
 import { SOURCE_FORMAT, type ExportFormatChoice } from "./lib/export-format";
-import { loadPreset, savePreset } from "@repo/watermark-core/render";
 import {
+  WATERMARK_OPTIONS_VERSION,
+  WATERMARK_PRESET_NAMESPACE,
   clampSettings,
+  hasMigratedLegacy,
+  loadPreset,
+  markLegacyMigrated,
+  savePreset,
+  watermarkOptionsSchema,
   type WatermarkSettings,
 } from "@repo/watermark-core/render";
 import { PREVIEW_MAX_SIDE } from "./protocol";
@@ -43,7 +50,6 @@ import { WORKER_ERRORS } from "./worker-errors";
 
 const ACCEPT = "image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp";
 const PREVIEW_DEBOUNCE_MS = 80;
-const PRESET_SAVED_FEEDBACK_MS = 2000;
 
 const validateFile = createFileValidator(WEB_RASTER);
 
@@ -90,13 +96,38 @@ export function ImageWatermarkPlugin() {
   const [outputFormat, setOutputFormat] =
     useState<ExportFormatChoice>(SOURCE_FORMAT);
   const [rejected, setRejected] = useState<readonly RejectedFile[]>([]);
-  const [presetSaved, setPresetSaved] = useState(false);
 
   const objectUrls = useObjectUrls();
   const previewSeqRef = useRef(0);
-  const presetSavedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
-    null,
+
+  const presets = usePresets({
+    namespace: WATERMARK_PRESET_NAMESPACE,
+    schema: watermarkOptionsSchema,
+    optionsVersion: WATERMARK_OPTIONS_VERSION,
+  });
+  const applyPreset = useCallback(
+    (options: WatermarkSettings) => setSettings(clampSettings(options)),
+    [],
   );
+
+  // One-time import of the pre-017 single preset (spec FR-024). The ref makes
+  // it run once even under StrictMode's double effect invocation.
+  const migrationStarted = useRef(false);
+  useEffect(() => {
+    if (
+      migrationStarted.current ||
+      !presets.ready ||
+      presets.presets.length > 0 ||
+      hasMigratedLegacy()
+    )
+      return;
+    migrationStarted.current = true;
+    const legacy = loadPreset();
+    void (async () => {
+      if (legacy) await presets.saveAs(m.legacyPresetName, legacy);
+      if (presets.persistent) markLegacyMigrated();
+    })();
+  }, [presets, m.legacyPresetName]);
 
   const { run } = usePluginWorker(
     () =>
@@ -144,13 +175,6 @@ export function ImageWatermarkPlugin() {
       });
     };
   }, [run]);
-
-  useEffect(() => {
-    return () => {
-      if (presetSavedTimerRef.current)
-        clearTimeout(presetSavedTimerRef.current);
-    };
-  }, []);
 
   // 预览：始终针对当前选中项，参数或选中项变化后去抖 80ms 再发一次 preview。
   // 依赖数组用 id/file 而不是整个 selectedItem 对象——items 数组因为其他项
@@ -258,16 +282,6 @@ export function ImageWatermarkPlugin() {
 
   function handleFreeMove(x: number, y: number) {
     setSettings((prev) => ({ ...prev, placement: { mode: "free", x, y } }));
-  }
-
-  function handleSavePreset() {
-    savePreset(settings);
-    setPresetSaved(true);
-    if (presetSavedTimerRef.current) clearTimeout(presetSavedTimerRef.current);
-    presetSavedTimerRef.current = setTimeout(
-      () => setPresetSaved(false),
-      PRESET_SAVED_FEEDBACK_MS,
-    );
   }
 
   const summary = buildSummary(items);
@@ -440,13 +454,19 @@ export function ImageWatermarkPlugin() {
             className="watermark-controls-aside"
             aria-label={m.controlsAria}
           >
+            <PresetBar
+              api={presets}
+              current={settings}
+              onApply={applyPreset}
+              // Keep the legacy key current so pdf-toolkit's "load last watermark" works.
+              onSaved={(options) => savePreset(options)}
+              exportFileName="watermark-presets.json"
+            />
             <WatermarkControls
               settings={settings}
               onSettingsChange={setSettings}
               logoFileName={logoFile?.name ?? null}
               onLogoFileChange={(file) => void handleLogoFileChange(file)}
-              onSavePreset={handleSavePreset}
-              presetSaved={presetSaved}
             />
           </aside>
         </section>
