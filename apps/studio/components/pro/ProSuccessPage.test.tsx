@@ -2,6 +2,7 @@
 import { StrictMode, act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { CLAIM_MARKER_TTL_MS } from "./claim-marker";
 import type { ProLicense } from "../../lib/pro/pro-license";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -24,7 +25,10 @@ async function render(checkoutId: string | undefined, value: ProLicense) {
   return host;
 }
 
-afterEach(() => window.history.replaceState(null, "", "/"));
+afterEach(() => {
+  window.history.replaceState(null, "", "/");
+  window.sessionStorage.clear();
+});
 
 describe("ProSuccessPage", () => {
   it("claims exactly once under StrictMode and strips the query string", async () => {
@@ -60,5 +64,41 @@ describe("ProSuccessPage", () => {
     const host = await render(undefined, license(claim));
     expect(claim).not.toHaveBeenCalled();
     expect(host.textContent).toContain("opened by the checkout");
+  });
+
+  it("does not claim when a fresh in-flight marker exists", async () => {
+    window.sessionStorage.setItem("dabang.pro.claiming:ch_1", String(Date.now()));
+    const claim = vi.fn(async () => null);
+    const host = await render("ch_1", license(claim));
+    expect(claim).not.toHaveBeenCalled();
+    expect(host.textContent).toContain("email");
+    expect(host.querySelector("a")).not.toBeNull();
+  });
+
+  it("claims when the marker is stale", async () => {
+    window.sessionStorage.setItem("dabang.pro.claiming:ch_1", String(Date.now() - CLAIM_MARKER_TTL_MS - 1000));
+    const claim = vi.fn(async () => null);
+    await render("ch_1", license(claim));
+    expect(claim).toHaveBeenCalledTimes(1);
+  });
+
+  it("removes the marker after a failing claim", async () => {
+    const claim = vi.fn(async () => "wrong_product" as const);
+    await render("ch_1", license(claim));
+    expect(window.sessionStorage.getItem("dabang.pro.claiming:ch_1")).toBeNull();
+  });
+
+  it("stops after unmount: no more claims and no URL rewrite", async () => {
+    window.history.replaceState(null, "", "/pro/success?checkout_id=ch_1");
+    let release: (v: "no_license_on_checkout") => void = () => {};
+    const claim = vi.fn(() => new Promise<"no_license_on_checkout">((r) => { release = r; }));
+    state.value = license(claim);
+    const host = document.createElement("div");
+    const root = createRoot(host);
+    await act(async () => root.render(<StrictMode><ProSuccessPage checkoutId="ch_1" retryDelayMs={0} /></StrictMode>));
+    await act(async () => root.unmount());
+    await act(async () => { release("no_license_on_checkout"); await new Promise((r) => setTimeout(r, 5)); });
+    expect(claim).toHaveBeenCalledTimes(1);
+    expect(window.location.search).toBe("?checkout_id=ch_1");
   });
 });
