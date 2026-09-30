@@ -1,0 +1,64 @@
+// @vitest-environment happy-dom
+import { StrictMode, act } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { ProLicense } from "../../lib/pro/pro-license";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const state: { value: ProLicense } = { value: null as unknown as ProLicense };
+vi.mock("../../lib/pro/pro-license", () => ({ useProLicense: () => state.value }));
+vi.mock("@tanstack/react-router", () => ({ Link: (p: { children: unknown }) => <a>{p.children as string}</a> }));
+const { ProSuccessPage } = await import("./ProSuccessPage");
+
+function license(claim: ProLicense["claim"], info: ProLicense["info"] = null): ProLicense {
+  return { available: true, tier: "free", verifying: false, unverified: false, info, busy: false, error: null,
+    startCheckout: vi.fn(), claim, activate: vi.fn(), revalidate: vi.fn(), deactivate: vi.fn() };
+}
+
+async function render(checkoutId: string | undefined, value: ProLicense) {
+  state.value = value;
+  const host = document.createElement("div");
+  await act(async () => createRoot(host).render(<StrictMode><ProSuccessPage checkoutId={checkoutId} retryDelayMs={0} /></StrictMode>));
+  await act(async () => { await new Promise((r) => setTimeout(r, 5)); });
+  return host;
+}
+
+afterEach(() => window.history.replaceState(null, "", "/"));
+
+describe("ProSuccessPage", () => {
+  it("claims exactly once under StrictMode and strips the query string", async () => {
+    window.history.replaceState(null, "", "/pro/success?checkout_id=ch_1");
+    const claim = vi.fn(async () => null);
+    const host = await render("ch_1", license(claim));
+    expect(claim).toHaveBeenCalledTimes(1);
+    expect(window.location.search).toBe("");
+    expect(host.textContent).toContain("Pro is active");
+  });
+
+  it("does not claim when a license is already stored", async () => {
+    const claim = vi.fn(async () => null);
+    await render("ch_1", license(claim, { token: "t", maskedKey: "m", instanceName: "n", activatedAt: 1, lastValidatedAt: 1 }));
+    expect(claim).not.toHaveBeenCalled();
+  });
+
+  it("retries while the license is not ready, up to 3 attempts", async () => {
+    const claim = vi.fn(async () => "no_license_on_checkout" as const);
+    const host = await render("ch_1", license(claim));
+    expect(claim).toHaveBeenCalledTimes(3);
+    expect(host.textContent).toContain("email");
+  });
+
+  it("does not retry other errors", async () => {
+    const claim = vi.fn(async () => "wrong_product" as const);
+    await render("ch_1", license(claim));
+    expect(claim).toHaveBeenCalledTimes(1);
+  });
+
+  it("explains when opened without a checkout id", async () => {
+    const claim = vi.fn();
+    const host = await render(undefined, license(claim));
+    expect(claim).not.toHaveBeenCalled();
+    expect(host.textContent).toContain("opened by the checkout");
+  });
+});

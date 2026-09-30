@@ -22,6 +22,7 @@ import { Route as BackgroundRemoverRouteImport } from './../routes/background-re
 import { Route as AiChatRouteImport } from './../routes/ai-chat'
 import { Route as IndexRouteImport } from './../routes/index'
 import { Route as ProIndexRouteImport } from './../routes/pro/index'
+import { Route as ProSuccessRouteImport } from './../routes/pro/success'
 
 const VideoResizeRoute = VideoResizeRouteImport.update({
   id: '/video-resize',
@@ -88,6 +89,11 @@ const ProIndexRoute = ProIndexRouteImport.update({
   path: '/pro/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ProSuccessRoute = ProSuccessRouteImport.update({
+  id: '/pro/success',
+  path: '/pro/success',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -102,6 +108,7 @@ export interface FileRoutesByFullPath {
   '/pdf-toolkit': typeof PdfToolkitRoute
   '/video-compress': typeof VideoCompressRoute
   '/video-resize': typeof VideoResizeRoute
+  '/pro/success': typeof ProSuccessRoute
   '/pro/': typeof ProIndexRoute
 }
 export interface FileRoutesByTo {
@@ -117,6 +124,7 @@ export interface FileRoutesByTo {
   '/pdf-toolkit': typeof PdfToolkitRoute
   '/video-compress': typeof VideoCompressRoute
   '/video-resize': typeof VideoResizeRoute
+  '/pro/success': typeof ProSuccessRoute
   '/pro': typeof ProIndexRoute
 }
 export interface FileRoutesById {
@@ -133,6 +141,7 @@ export interface FileRoutesById {
   '/pdf-toolkit': typeof PdfToolkitRoute
   '/video-compress': typeof VideoCompressRoute
   '/video-resize': typeof VideoResizeRoute
+  '/pro/success': typeof ProSuccessRoute
   '/pro/': typeof ProIndexRoute
 }
 export interface FileRouteTypes {
@@ -150,6 +159,7 @@ export interface FileRouteTypes {
     | '/pdf-toolkit'
     | '/video-compress'
     | '/video-resize'
+    | '/pro/success'
     | '/pro/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -165,6 +175,7 @@ export interface FileRouteTypes {
     | '/pdf-toolkit'
     | '/video-compress'
     | '/video-resize'
+    | '/pro/success'
     | '/pro'
   id:
     | '__root__'
@@ -180,6 +191,7 @@ export interface FileRouteTypes {
     | '/pdf-toolkit'
     | '/video-compress'
     | '/video-resize'
+    | '/pro/success'
     | '/pro/'
   fileRoutesById: FileRoutesById
 }
@@ -196,6 +208,7 @@ export interface RootRouteChildren {
   PdfToolkitRoute: typeof PdfToolkitRoute
   VideoCompressRoute: typeof VideoCompressRoute
   VideoResizeRoute: typeof VideoResizeRoute
+  ProSuccessRoute: typeof ProSuccessRoute
   ProIndexRoute: typeof ProIndexRoute
 }
 
@@ -292,6 +305,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/pro/success': {
+      id: '/pro/success'
+      path: '/pro/success'
+      fullPath: '/pro/success'
+      preLoaderRoute: typeof ProSuccessRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -308,6 +328,7 @@ const rootRouteChildren: RootRouteChildren = {
   PdfToolkitRoute: PdfToolkitRoute,
   VideoCompressRoute: VideoCompressRoute,
   VideoResizeRoute: VideoResizeRoute,
+  ProSuccessRoute: ProSuccessRoute,
   ProIndexRoute: ProIndexRoute,
 }
 export const routeTree = rootRouteImport
