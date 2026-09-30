@@ -30,6 +30,11 @@ afterEach(async () => {
 const token = () =>
   signProToken({ v: 1, key: "ABCD-1234-WXYZ", instanceId: "i", productId: "p", mode: "test", iat: 1 }, privateJwk, "k1");
 
+function Probe({ sink }: { sink: { current: ProLicense | null } }) {
+  sink.current = useProLicense();
+  return null;
+}
+
 function fakeApi(overrides: Partial<ProApi> = {}): ProApi {
   const unused = vi.fn(async () => ({ ok: false as const, code: "upstream_unavailable" as const }));
   return { requestCheckout: unused, claimCheckout: unused, activateKey: unused, validateToken: unused, deactivateToken: unused, ...overrides };
@@ -37,14 +42,10 @@ function fakeApi(overrides: Partial<ProApi> = {}): ProApi {
 
 async function mount(api: ProApi, cfg: ProClientConfig | null = config) {
   const ref: { current: ProLicense | null } = { current: null };
-  function Probe() {
-    ref.current = useProLicense();
-    return null;
-  }
   const root = createRoot(document.createElement("div"));
   roots.push(root);
   await act(async () => {
-    root.render(<ProLicenseProvider config={cfg} api={api} now={() => NOW}><Probe /></ProLicenseProvider>);
+    root.render(<ProLicenseProvider config={cfg} api={api} now={() => NOW}><Probe sink={ref} /></ProLicenseProvider>);
   });
   // let the async verification settle
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });

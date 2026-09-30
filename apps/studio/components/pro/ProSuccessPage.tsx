@@ -53,7 +53,7 @@ export function ProSuccessPage({ checkoutId, retryDelayMs = 2000 }: { checkoutId
       }
     })();
     return () => { cancelled.current = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line @eslint-react/exhaustive-deps
   }, [checkoutId]);
 
   return (
