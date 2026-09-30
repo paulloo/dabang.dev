@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { formatList, useMessages } from "@repo/i18n";
 import {
   BoltIcon,
@@ -15,6 +15,7 @@ import {
   downloadZip,
 } from "@repo/image-core";
 import { usePluginWorker } from "@repo/plugin-sdk";
+import { PresetBar, usePresets } from "@repo/plugin-sdk/presets";
 import {
   DEFAULT_ENCODE_SETTINGS,
   METHOD_RANGE,
@@ -38,17 +39,44 @@ import {
   describeWorkerError,
 } from "./lib/worker-errors";
 import { imageOptimizeMessages, type ImageOptimizeMessages } from "./messages";
+import {
+  DEFAULT_TARGET_WIDTH,
+  IMAGE_OPTIMIZE_PRESET_NAMESPACE,
+  OPTIONS_VERSION,
+  initialTargetWidth,
+  optionsSchema,
+  type ImageOptimizeOptions,
+} from "./options";
 import type { ResizeRequestPayload, ResizeResult } from "./protocol";
-
-const DEFAULT_WIDTH = 1200;
 
 export function ImageOptimizePlugin() {
   const m = useMessages(imageOptimizeMessages);
   const [items, setItems] = useState<QueueItem[]>([]);
-  const [targetWidth, setTargetWidth] = useState(DEFAULT_WIDTH);
+  const [targetWidth, setTargetWidth] = useState(DEFAULT_TARGET_WIDTH);
+  // Set once the user types a width or applies a preset, so the automatic
+  // default below never overwrites a deliberate choice.
+  const widthTouched = useRef(false);
   const [encode, setEncode] = useState<WebpEncodeSettings>(
     DEFAULT_ENCODE_SETTINGS,
   );
+  const presets = usePresets({
+    namespace: IMAGE_OPTIMIZE_PRESET_NAMESPACE,
+    schema: optionsSchema,
+    optionsVersion: OPTIONS_VERSION,
+  });
+  const presetOptions = useMemo<ImageOptimizeOptions>(
+    () => ({ targetWidth, ...encode }),
+    [targetWidth, encode],
+  );
+  const applyPreset = useCallback((options: ImageOptimizeOptions) => {
+    widthTouched.current = true;
+    setTargetWidth(options.targetWidth);
+    setEncode({
+      quality: options.quality,
+      method: options.method,
+      useSharpYuv: options.useSharpYuv,
+    });
+  }, []);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -106,14 +134,15 @@ export function ImageOptimizePlugin() {
     if (accepted.length > 0) {
       setItems((prev) => {
         // Pick a sensible default width the first time the queue fills up:
-        // the widest known source, capped at DEFAULT_WIDTH to avoid upscaling.
+        // the widest known source, capped at DEFAULT_TARGET_WIDTH to avoid
+        // upscaling — unless the user already chose a width (typed or preset).
         if (prev.length === 0) {
           const widest = accepted.reduce<number>(
             (max, item) => Math.max(max, item.sourceDimensions?.width ?? 0),
             0,
           );
-          setTargetWidth(
-            widest > 0 ? Math.min(widest, DEFAULT_WIDTH) : DEFAULT_WIDTH,
+          setTargetWidth((current) =>
+            initialTargetWidth(widest, widthTouched.current, current),
           );
         }
         return [...prev, ...accepted];
@@ -458,6 +487,13 @@ export function ImageOptimizePlugin() {
               <span className="format-badge">WEBP</span>
             </div>
 
+            <PresetBar
+              api={presets}
+              current={presetOptions}
+              onApply={applyPreset}
+              exportFileName="image-optimize-presets.json"
+            />
+
             <label className="field-label" htmlFor="target-width">
               {m.settings.targetWidth}
             </label>
@@ -469,7 +505,10 @@ export function ImageOptimizePlugin() {
                 max={TARGET_WIDTH_RANGE.max}
                 step="1"
                 value={targetWidth}
-                onChange={(event) => setTargetWidth(Number(event.target.value))}
+                onChange={(event) => {
+                  widthTouched.current = true;
+                  setTargetWidth(Number(event.target.value));
+                }}
               />
               <span>px</span>
             </div>
