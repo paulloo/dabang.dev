@@ -18,7 +18,8 @@
   },
   "dependencies": {
     "@repo/i18n": "workspace:*",
-    "@repo/image-core": "workspace:*"
+    "@repo/image-core": "workspace:*",
+    "zod": "^4.3.4"
   },
   "peerDependencies": {
     "react": ">=19.2.3"

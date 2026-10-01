@@ -32,6 +32,7 @@
     "app:test": "bun --cwd apps/app test",
     "app:deploy": "bun --cwd apps/app deploy",
     "studio:dev": "bun --cwd apps/studio dev",
+    "studio:worker:dev": "bun --cwd apps/studio worker:dev",
     "studio:build": "bun --cwd apps/studio build",
     "studio:test": "bun --cwd apps/studio test",
     "studio:deploy": "bun --cwd apps/studio deploy",

@@ -5,3 +5,5 @@ export type {
   PluginWorkerResponse,
 } from "./src/worker-protocol";
 export { usePluginWorker } from "./src/use-plugin-worker";
+export { EntitlementProvider, useEntitlement } from "./src/entitlement";
+export type { Entitlement, Tier } from "./src/entitlement";

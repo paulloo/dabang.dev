@@ -9,8 +9,10 @@
     "preview": "vite preview",
     "test": "vitest",
     "typecheck": "tsc --noEmit",
+    "worker:dev": "wrangler dev --port 8788",
     "deploy": "wrangler deploy",
-    "logs": "wrangler tail"
+    "logs": "wrangler tail",
+    "pro:keys": "bun scripts/gen-pro-keys.ts"
   },
   "dependencies": {
     "@repo/i18n": "workspace:*",
@@ -29,8 +31,10 @@
     "@repo/plugin-video-resize": "workspace:*",
     "@repo/ui": "workspace:*",
     "@tanstack/react-router": "^1.144.0",
+    "hono": "^4.11.3",
     "react": "^19.2.3",
-    "react-dom": "^19.2.3"
+    "react-dom": "^19.2.3",
+    "zod": "^4.3.4"
   },
   "devDependencies": {
     "@repo/typescript-config": "workspace:*",

@@ -23,8 +23,8 @@ export type WatermarkControlsProps = {
   onSettingsChange: (next: WatermarkSettings) => void;
   logoFileName: string | null;
   onLogoFileChange: (file: File | null) => void;
-  onSavePreset: () => void;
-  presetSaved: boolean;
+  onSavePreset?: () => void;
+  presetSaved?: boolean;
   /** 默认 true；没有可拖拽预览的宿主传 false，隐藏「自由」定位。 */
   allowFreePlacement?: boolean;
 };
@@ -74,7 +74,9 @@ export function WatermarkControls({
         onOpacityChange={updateOpacity}
         onRotationChange={updateRotation}
       />
-      <PresetGroup onSave={onSavePreset} saved={presetSaved} />
+      {onSavePreset && (
+        <PresetGroup onSave={onSavePreset} saved={presetSaved ?? false} />
+      )}
     </div>
   );
 }

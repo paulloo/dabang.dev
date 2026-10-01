@@ -11,3 +11,5 @@ export * from "./src/lib/mark-cell";
 export * from "./src/lib/render";
 export * from "./src/lib/presets";
 export * from "./src/lib/render-errors";
+export * from "./src/lib/options";
+export * from "./src/lib/legacy-migration";

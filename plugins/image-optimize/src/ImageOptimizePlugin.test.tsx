@@ -2,7 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { setLocale } from "@repo/i18n";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ImageOptimizePlugin } from "./ImageOptimizePlugin";
 
 // Tells React this environment drives updates through act().
@@ -40,5 +40,59 @@ describe("ImageOptimizePlugin i18n", () => {
     expect(
       container.querySelector("section.workspace")?.getAttribute("aria-label"),
     ).toBe("图片处理工作区");
+  });
+});
+
+describe("ImageOptimizePlugin default width", () => {
+  function widthInput(): HTMLInputElement {
+    return container.querySelector<HTMLInputElement>("#target-width")!;
+  }
+
+  // happy-dom never decodes blob images, so stub a decoder reporting 800px.
+  class DecodedImage {
+    naturalWidth = 800;
+    naturalHeight = 600;
+    onload: (() => void) | null = null;
+    set src(_value: string) {
+      queueMicrotask(() => this.onload?.());
+    }
+  }
+
+  beforeEach(() => {
+    vi.stubGlobal("Image", DecodedImage);
+    vi.stubGlobal(
+      "URL",
+      class extends URL {
+        static override createObjectURL = () => "blob:test";
+        static override revokeObjectURL = () => {};
+      },
+    );
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  async function addPng() {
+    const input = container.querySelector<HTMLInputElement>('input[type="file"]')!;
+    const file = new File([new Uint8Array(16)], "photo.png", { type: "image/png" });
+    Object.defineProperty(input, "files", { value: [file], configurable: true });
+    await act(async () => {
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+  }
+
+  it("does not overwrite a width the user typed when files are added", async () => {
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    act(() => {
+      setter.call(widthInput(), "640");
+      widthInput().dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(widthInput().value).toBe("640");
+
+    await addPng();
+
+    expect(container.querySelector(".queue-list")).not.toBeNull();
+    expect(widthInput().value).toBe("640");
   });
 });

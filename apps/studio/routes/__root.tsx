@@ -1,7 +1,10 @@
 import { useMessages } from "@repo/i18n";
 import { createRootRoute, Link, Outlet } from "@tanstack/react-router";
+import { EntitlementBridge } from "@/components/pro/EntitlementBridge";
+import { ProNavLink } from "@/components/pro/ProNavLink";
 import { LocaleSwitcher } from "@/components/LocaleSwitcher";
 import { shellMessages } from "@/lib/messages";
+import { ProLicenseProvider } from "@/lib/pro/pro-license";
 
 export const Route = createRootRoute({
   component: RootLayout,
@@ -10,46 +13,51 @@ export const Route = createRootRoute({
 function RootLayout() {
   const m = useMessages(shellMessages);
   return (
-    <div className="studio-app">
-      <a className="studio-skip-link" href="#studio-content">
-        {m.skipLink}
-      </a>
-      <header className="studio-topbar">
-        <div className="studio-topbar-inner">
-          <Link className="studio-wordmark" to="/" aria-label={m.homeLabel}>
-            <span>dabang</span>
-            <b>.local</b>
-          </Link>
+    <ProLicenseProvider>
+      <EntitlementBridge>
+        <div className="studio-app">
+          <a className="studio-skip-link" href="#studio-content">
+            {m.skipLink}
+          </a>
+          <header className="studio-topbar">
+            <div className="studio-topbar-inner">
+              <Link className="studio-wordmark" to="/" aria-label={m.homeLabel}>
+                <span>dabang</span>
+                <b>.local</b>
+              </Link>
 
-          <nav className="studio-tool-nav" aria-label={m.toolNav}>
-            <Link to="/image-optimize" activeProps={{ "aria-current": "page" }}>
-              <ToolIcon type="image" />
-              <span>{m.image}</span>
-            </Link>
-            <Link to="/video-compress" activeProps={{ "aria-current": "page" }}>
-              <ToolIcon type="video" />
-              <span>{m.video}</span>
-            </Link>
-            <Link to="/ai-chat" activeProps={{ "aria-current": "page" }}>
-              <ToolIcon type="ai" />
-              <span>{m.ai}</span>
-            </Link>
-          </nav>
+              <nav className="studio-tool-nav" aria-label={m.toolNav}>
+                <Link to="/image-optimize" activeProps={{ "aria-current": "page" }}>
+                  <ToolIcon type="image" />
+                  <span>{m.image}</span>
+                </Link>
+                <Link to="/video-compress" activeProps={{ "aria-current": "page" }}>
+                  <ToolIcon type="video" />
+                  <span>{m.video}</span>
+                </Link>
+                <Link to="/ai-chat" activeProps={{ "aria-current": "page" }}>
+                  <ToolIcon type="ai" />
+                  <span>{m.ai}</span>
+                </Link>
+              </nav>
 
-          <div className="studio-topbar-end">
-            <div className="studio-trust">
-              <span className="studio-trust-dot" aria-hidden="true" />
-              {m.trust}
+              <div className="studio-topbar-end">
+                <div className="studio-trust">
+                  <span className="studio-trust-dot" aria-hidden="true" />
+                  {m.trust}
+                </div>
+                <ProNavLink />
+                <LocaleSwitcher />
+              </div>
             </div>
-            <LocaleSwitcher />
+          </header>
+
+          <div id="studio-content">
+            <Outlet />
           </div>
         </div>
-      </header>
-
-      <div id="studio-content">
-        <Outlet />
-      </div>
-    </div>
+      </EntitlementBridge>
+    </ProLicenseProvider>
   );
 }
 

@@ -187,6 +187,24 @@ describe("WatermarkControls — 预设保存", () => {
     clickButton(container, (btn) => btn.textContent === "Save as default");
     expect(onSavePreset).toHaveBeenCalledTimes(1);
   });
+
+  it("未传 onSavePreset 时不渲染旧的保存按钮", () => {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    act(() => {
+      root?.render(
+        <WatermarkControls
+          settings={DEFAULT_SETTINGS}
+          onSettingsChange={() => {}}
+          logoFileName={null}
+          onLogoFileChange={() => {}}
+        />,
+      );
+    });
+
+    expect(container.textContent).not.toContain("Save as default");
+  });
 });
 
 describe("WatermarkControls — 中文界面", () => {
