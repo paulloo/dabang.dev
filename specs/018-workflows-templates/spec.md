@@ -102,7 +102,7 @@
 
 - **FR-001** 数据类型（运行器在步骤之间传递的值）：
   - `bytes`：`{ name, mime, data: Uint8Array }`，即原始文件。
-  - `image`：`{ name, pixels: ImageData, hasAlpha: boolean }`。
+  - `image`：`{ name, pixels: Pixels, upscaleSkipped: boolean }`（`Pixels` 为 image-core 的结构类型，与 `ImageData` 兼容）。
 
   以后 PDF、视频能力可以新增类型，运行器不需要改动。
 
@@ -115,12 +115,12 @@
     optionsSchema: ZodType<Opt>;     // JSON-only，字段带 .describe()，可 z.toJSONSchema
     run(value: KindValue<I>, options: Opt, ctx: RunContext): Promise<KindValue<O>>;
   };
-  type RunContext = { signal: AbortSignal; onProgress(fraction: number): void; resources: Resources };
+  type RunContext = { signal: AbortSignal; resources: Resources };   // 进度由运行器在步骤边界上报
   ```
 
   `resources` 由运行器注入，用来提供共享资源，例如已加载的抠图会话。能力不自行发起网络请求。
 
-- **FR-003** 工作流结构：`{ id, version: 1, name, steps: [{ capability, options }], output: { naming } }`，用 zod 校验。运行前做两项检查：
+- **FR-003** 工作流结构：`{ id, version: 1, name, steps: [{ capability, options }] }`，用 zod 校验。输出文件名不放在工作流里，由界面层按模板 slug 生成（FR-011）。运行前做两项检查：
 
   1. 第一步的输入类型必须是 `bytes`，最后一步的输出类型必须是 `bytes`。
   2. 相邻两步之间，前一步的输出类型等于后一步的输入类型。
@@ -140,7 +140,7 @@
 | `image.encode` | image → bytes | `{ format: "jpeg" \| "png" \| "webp", quality: 0.5–1, background: "#RRGGBB", maxBytes?: number }` | JPEG 先铺 `background`（必填），再编码。WebP 用 `@jsquash/webp` 编码，因为 Safari 的 canvas 不支持 WebP。JPEG 与 PNG 用 canvas 编码。设置了 `maxBytes` 时，若结果超限，质量按 0.05 一档逐级下降，最低到 0.5；仍超限则报错 `size_limit_unreachable`。 |
 
 - **FR-005** 所有能力都是纯函数：除注入的 `resources` 外，不依赖全局状态，也不发起网络请求。每个能力的参数都满足 017 FR-022 的约定：只含可 JSON 序列化的值，字段带 `.describe()`，可以用 `z.toJSONSchema` 导出。
-- **FR-006** 结果中没有 EXIF 等元数据。原因是 `image.encode` 从像素重新编码，不复制源文件的元数据块。由测试保证。
+- **FR-006** 结果中没有 EXIF 等元数据。原因是 `image.encode` 从像素重新编码，不复制源文件的元数据块。happy-dom 没有真实的编解码器，所以这一条在浏览器验证清单里用带 EXIF 的手机照片实测确认，单元测试只验证编码走的是从像素重新编码这条路径。
 
 ### 运行器
 
