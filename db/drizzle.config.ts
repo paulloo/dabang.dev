@@ -11,18 +11,37 @@ const envName = (() => {
   return "dev";
 })();
 
-// Load .env files in priority order: environment-specific → local → base
-for (const file of [`.env.${envName}.local`, ".env.local", ".env"]) {
+// Production must not silently fall back to local development credentials.
+const envFiles =
+  envName === "prod"
+    ? [".env.prod.local"]
+    : [`.env.${envName}.local`, ".env.local", ".env"];
+for (const file of envFiles) {
   configDotenv({ path: resolve(__dirname, "..", file), quiet: true });
 }
 
 if (!process.env.DATABASE_URL) {
-  throw new Error("DATABASE_URL environment variable is required");
+  throw new Error(
+    envName === "prod"
+      ? "Production DATABASE_URL is required. Configure .env.prod.local or export DATABASE_URL; development env files are not used."
+      : "DATABASE_URL environment variable is required",
+  );
 }
 
 // Validate DATABASE_URL format (accepts both postgres:// and postgresql://)
 if (!/^postgre(s|sql):\/\/.+/.test(process.env.DATABASE_URL)) {
   throw new Error("DATABASE_URL must be a valid PostgreSQL connection string");
+}
+
+if (
+  envName === "prod" &&
+  ["localhost", "127.0.0.1", "[::1]"].includes(
+    new URL(process.env.DATABASE_URL).hostname,
+  )
+) {
+  throw new Error(
+    "Production migration requires a production DATABASE_URL; local development database rejected. Configure .env.prod.local or export DATABASE_URL.",
+  );
 }
 
 /**

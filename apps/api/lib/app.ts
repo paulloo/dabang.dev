@@ -12,6 +12,8 @@ import { landingAdminRouter } from "../routers/landing-admin.js";
 import { landingRouter } from "../routers/landing.js";
 import { organizationRouter } from "../routers/organization.js";
 import { userRouter } from "../routers/user.js";
+import { shopMessagesRouter } from "../routers/shop-messages.js";
+import { shopAssistantRouter } from "../routers/shop-assistant.js";
 
 // tRPC API router
 const appRouter = router({
@@ -21,6 +23,9 @@ const appRouter = router({
 
 // HTTP router
 const app = new Hono<AppContext>();
+
+app.route("/", shopMessagesRouter);
+app.route("/", shopAssistantRouter);
 
 app.get("/", (c) => c.redirect("/api"));
 

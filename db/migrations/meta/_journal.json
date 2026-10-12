@@ -15,6 +15,34 @@
       "when": 1768203279570,
       "tag": "0001_landing",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1791561600000,
+      "tag": "0002_shop_assistant",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1791619200000,
+      "tag": "0003_shop_messages",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1791619201000,
+      "tag": "0004_shop_event_idempotency",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1791734400000,
+      "tag": "0005_shop_notification_cards",
+      "breakpoints": true
     }
   ]
 }

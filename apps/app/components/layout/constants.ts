@@ -1,21 +1,16 @@
 import {
-  Activity,
   BarChart3,
   Building2,
-  FileText,
   FolderKanban,
   Home,
   Mail,
-  Settings,
   Share2,
   Shield,
   Target,
-  Users,
 } from "lucide-react";
 
 export const sidebarItems = [
-  { icon: Home, label: "Dashboard", to: "/" },
-  { icon: Activity, label: "Analytics", to: "/analytics" },
+  { icon: Home, label: "Shop Assistant", to: "/" },
   {
     icon: Building2,
     label: "Landing Company",
@@ -52,8 +47,10 @@ export const sidebarItems = [
     to: "/landing-subscriptions",
     superAdminOnly: true,
   },
-  { icon: Users, label: "Users", to: "/users", superAdminOnly: true },
-  { icon: Shield, label: "Super Admin", to: "/super-admin", superAdminOnly: true },
-  { icon: FileText, label: "Reports", to: "/reports" },
-  { icon: Settings, label: "Settings", to: "/settings" },
+  {
+    icon: Shield,
+    label: "Super Admin",
+    to: "/super-admin",
+    superAdminOnly: true,
+  },
 ];

@@ -5,6 +5,7 @@
     "": {
       "name": "@repo/root",
       "devDependencies": {
+        "@electric-sql/pglite": "^0.5.8",
         "@emotion/babel-plugin": "^11.13.5",
         "@emotion/eslint-plugin": "^11.12.0",
         "@eslint-react/eslint-plugin": "^4.2.3",
@@ -202,6 +203,7 @@
         "hono": "^4.11.3",
         "react": "^19.2.3",
         "react-dom": "^19.2.3",
+        "zod": "^4.3.4",
       },
       "devDependencies": {
         "@cloudflare/workers-types": "^4.20260101.0",
@@ -754,6 +756,8 @@
     "@docsearch/sidepanel-js": ["@docsearch/sidepanel-js@4.6.2", "", {}, "sha512-Pni85AP/GwRj7fFg8cBJp0U04tzbueBvWSd3gysgnOsVnQVSZwSYncfErUScLE1CAtR+qocPDFjmYR9AMRNJtQ=="],
 
     "@drizzle-team/brocli": ["@drizzle-team/brocli@0.10.2", "", {}, "sha512-z33Il7l5dKjUgGULTqBsQBQwckHh5AbIuxhdsIxDDiZAzBOrZO6q9ogcWC65kU382AfynTfgNumVcNIjuIua6w=="],
+
+    "@electric-sql/pglite": ["@electric-sql/pglite@0.5.8", "", {}, "sha512-n9tsbUOhwx2epK1V0ZG9Ar4SHWUju04dhmzZXiSBXwBoleOvIfals33NAaWgagQVAL4Rbvx/Ptsu3P+pA09f6Q=="],
 
     "@emnapi/core": ["@emnapi/core@1.7.1", "", { "dependencies": { "@emnapi/wasi-threads": "1.1.0", "tslib": "^2.4.0" } }, "sha512-o1uhUASyo921r2XtHYOHy7gdkGLge8ghBEQHMWmyJFoXlpU58kIrhhN3w26lpQb6dspetweapMn2CSNwQ8I4wg=="],
 
