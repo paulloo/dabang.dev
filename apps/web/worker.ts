@@ -67,6 +67,8 @@ app.on(["GET", "HEAD"], ["/:slug/demos", "/:slug/demos/*"], async (c) => {
 
 // API proxy
 app.all("/api/*", (c) => c.env.API_SERVICE.fetch(c.req.raw));
+// OAuth callback is dynamic and must never be served as a static marketing page.
+app.all("/tiktok/callback", (c) => c.env.API_SERVICE.fetch(c.req.raw));
 
 // App routes
 app.all("/_app/*", (c) => c.env.APP_SERVICE.fetch(c.req.raw));

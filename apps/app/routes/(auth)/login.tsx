@@ -1,5 +1,6 @@
 import { LoginForm } from "@/components/auth/login-form";
 import { getSafeRedirectUrl } from "@/lib/auth-config";
+import { shopReturnPath } from "@/lib/shop-return";
 import { invalidateSession, sessionQueryOptions } from "@/lib/queries/session";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -32,6 +33,8 @@ export const Route = createFileRoute("/(auth)/login")({
 
       // Redirect authenticated users to their destination
       if (session?.user && session?.session) {
+        const shop = shopReturnPath(search.returnTo);
+        if (shop) throw redirect({ href: shop, reloadDocument: true });
         throw redirect({ to: search.returnTo ?? "/" });
       }
     } catch (error) {
@@ -50,6 +53,11 @@ function LoginPage() {
   async function handleSuccess() {
     await invalidateSession(queryClient);
     await router.invalidate();
+    const shop = shopReturnPath(search.returnTo);
+    if (shop) {
+      window.location.assign(shop);
+      return;
+    }
     await router.navigate({ to: search.returnTo ?? "/" });
   }
 

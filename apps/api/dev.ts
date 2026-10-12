@@ -38,7 +38,14 @@ app.notFound(notFoundHandler);
 // Standard middleware
 app.use(secureHeaders());
 app.use(requestId());
-app.use(logger());
+app.use(async (c, next) => {
+  if (
+    c.req.path === "/tiktok/callback" ||
+    c.req.path.startsWith("/api/shop-assistant/")
+  )
+    return next();
+  return logger()(c, next);
+});
 
 // persist:true maintains state across restarts in .wrangler directory
 const cf = await getPlatformProxy<CloudflareEnv>({
@@ -63,6 +70,12 @@ app.use(async (c, next) => {
     "RESEND_API_KEY",
     "RESEND_EMAIL_FROM",
     "SUPER_ADMIN_EMAILS",
+    "TIKTOK_SHOP_APP_KEY",
+    "TIKTOK_SHOP_APP_SECRET",
+    "TIKTOK_SHOP_SERVICE_ID",
+    "TIKTOK_SHOP_MARKET",
+    "TIKTOK_SHOP_REDIRECT_URI",
+    "TIKTOK_SHOP_TOKEN_ENCRYPTION_KEY",
   ] as const;
 
   const env = {
@@ -81,6 +94,8 @@ app.use(async (c, next) => {
   c.set("db", db);
   c.set("dbDirect", dbDirect);
   c.set("auth", createAuth(db, env));
+  // Ensure HTTP routers see the same merged environment as Better Auth.
+  c.env = env;
   await next();
 });
 

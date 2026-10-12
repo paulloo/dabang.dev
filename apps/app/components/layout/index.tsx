@@ -8,8 +8,19 @@ interface LayoutProps {
 }
 
 export function Layout({ children }: LayoutProps) {
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      window.matchMedia("(min-width: 768px)").matches,
+  );
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
+
+  useEffect(() => {
+    const media = window.matchMedia("(min-width: 768px)");
+    const change = () => setSidebarOpen(media.matches);
+    media.addEventListener("change", change);
+    return () => media.removeEventListener("change", change);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -29,9 +40,16 @@ export function Layout({ children }: LayoutProps) {
 
   return (
     <div className="h-screen flex bg-background">
+      {sidebarOpen && (
+        <button
+          aria-label="关闭导航遮罩"
+          className="fixed inset-0 z-20 bg-black/30 md:hidden"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
       <Sidebar isOpen={sidebarOpen} isSuperAdmin={isSuperAdmin} />
 
-      <div className="flex-1 flex flex-col overflow-hidden">
+      <div className="min-w-0 flex-1 flex flex-col overflow-hidden">
         <Header
           isSidebarOpen={sidebarOpen}
           onMenuToggle={() => setSidebarOpen(!sidebarOpen)}

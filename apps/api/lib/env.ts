@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { messagingEnvSchema } from "./shop-assistant/notifications";
+import { shopEnvSchema } from "./shop-assistant/tiktok";
 
 /**
  * Zod schema for validating environment variables.
@@ -6,19 +8,22 @@ import { z } from "zod";
  *
  * @throws {ZodError} When environment variables don't match the schema
  */
-export const envSchema = z.object({
-  ENVIRONMENT: z.enum(["production", "staging", "preview", "development"]),
-  APP_NAME: z.string().default("Example"),
-  APP_ORIGIN: z.url(),
-  DATABASE_URL: z.url(),
-  BETTER_AUTH_SECRET: z.string().min(32),
-  SUPER_ADMIN_EMAILS: z.string().optional(),
-  GOOGLE_CLIENT_ID: z.string(),
-  GOOGLE_CLIENT_SECRET: z.string(),
-  OPENAI_API_KEY: z.string(),
-  RESEND_API_KEY: z.string(),
-  RESEND_EMAIL_FROM: z.email(),
-});
+export const envSchema = z
+  .object({
+    ENVIRONMENT: z.enum(["production", "staging", "preview", "development"]),
+    APP_NAME: z.string().default("Example"),
+    APP_ORIGIN: z.url(),
+    DATABASE_URL: z.url(),
+    BETTER_AUTH_SECRET: z.string().min(32),
+    SUPER_ADMIN_EMAILS: z.string().optional(),
+    GOOGLE_CLIENT_ID: z.string(),
+    GOOGLE_CLIENT_SECRET: z.string(),
+    OPENAI_API_KEY: z.string(),
+    RESEND_API_KEY: z.string(),
+    RESEND_EMAIL_FROM: z.email(),
+  })
+  .extend(shopEnvSchema.shape)
+  .extend(messagingEnvSchema.shape);
 
 /**
  * Runtime environment variables accessor.

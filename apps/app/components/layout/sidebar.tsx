@@ -14,9 +14,10 @@ export function Sidebar({ isOpen, isSuperAdmin }: SidebarProps) {
 
   return (
     <aside
+      id="console-sidebar"
       className={`${
         isOpen ? "w-64" : "w-0"
-      } transition-all duration-300 ease-in-out bg-muted/50 border-r overflow-hidden`}
+      } fixed inset-y-0 left-0 z-30 md:static shrink-0 transition-all duration-300 ease-in-out bg-background border-r overflow-hidden`}
     >
       <div className="h-full flex flex-col">
         <div className="h-14 flex items-center px-4 border-b">
