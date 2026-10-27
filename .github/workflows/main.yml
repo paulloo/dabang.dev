@@ -36,6 +36,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
       # Configure Bun and install dependencies
       - uses: oven-sh/setup-bun@v2
         with:
@@ -43,9 +45,13 @@ jobs:
       - run: bun install
 
       # Analyze code for potential problems
-      - run: bun prettier --check .
+      - run: bun .github/scripts/check-quality.mjs format
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         if: ${{ github.event_name == 'pull_request' }}
-      - run: bun lint
+      - run: bun .github/scripts/check-quality.mjs lint
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         if: ${{ github.event_name == 'pull_request' }}
 
       # Type checking
