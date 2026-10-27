@@ -10,8 +10,6 @@ on:
       - "v*"
   pull_request:
     branches: [main]
-  schedule:
-    - cron: "0 7 * * *"
   workflow_dispatch:
     inputs:
       environment:
@@ -53,6 +51,7 @@ jobs:
       # Type checking
       - run: bun email:build # Build email templates first
       - run: bun tsc --build
+      - run: bun run test --run apps/studio/routes/models.test.tsx
 
       # Testing (commented out - enable as needed)
       # - run: bun --filter @repo/web test
