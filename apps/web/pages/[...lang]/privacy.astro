@@ -1,0 +1,13 @@
+---
+import LegalPage from "@/components/LegalPage.astro";
+import { localeStaticPaths, parseLocale } from "@/lib/i18n";
+import { getLegalDocument } from "@/lib/legal";
+
+export function getStaticPaths() {
+  return localeStaticPaths();
+}
+
+const locale = parseLocale(Astro.params.lang);
+---
+
+<LegalPage doc={getLegalDocument("privacy", locale)} locale={locale} path="/privacy" />

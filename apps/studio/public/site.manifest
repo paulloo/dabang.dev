@@ -1,0 +1,13 @@
+{
+  "short_name": "Dabang Studio",
+  "name": "Dabang Local Studio",
+  "icons": [
+    { "src": "favicon.svg", "type": "image/svg+xml", "sizes": "any" },
+    { "src": "logo192.png", "type": "image/png", "sizes": "192x192", "purpose": "any maskable" },
+    { "src": "logo512.png", "type": "image/png", "sizes": "512x512", "purpose": "any maskable" }
+  ],
+  "start_url": "/?utm_source=homescreen",
+  "display": "standalone",
+  "background_color": "#faf7f0",
+  "theme_color": "#1f6b45"
+}

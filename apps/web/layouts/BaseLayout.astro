@@ -1,5 +1,6 @@
 ---
 import "@/styles/globals.css";
+import LogoMark from "@/components/LogoMark.astro";
 import {
   DEFAULT_LOCALE,
   HTML_LANG,
@@ -37,6 +38,16 @@ const alternates = LOCALES.map((alt) => ({
   href: new URL(localizePath(path, alt), Astro.url).href,
 }));
 
+const structuredData = {
+  "@context": "https://schema.org",
+  "@type": "Organization",
+  name: companyName,
+  url: "https://dabang.dev",
+  logo: new URL("/logo512.png", Astro.url).href,
+  email: "hello@dabang.dev",
+  description,
+};
+
 const nav = [
   { label: t.nav.work, href: `${path === "/" ? "" : localizePath("/", locale)}#work` },
   { label: "Shop Assistant", href: localizePath("/shop-assistant", locale) },
@@ -51,7 +62,14 @@ const nav = [
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/x-icon" href="/favicon.ico" sizes="any" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.manifest" />
+    <meta name="theme-color" content="#faf7f0" />
+    <script is:inline>
+      document.documentElement.classList.add("js");
+    </script>
     <meta name="generator" content={Astro.generator} />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -73,21 +91,28 @@ const nav = [
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:image" content={new URL(image, Astro.url)} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={`${companyName}: ${description}`} />
+    <meta property="og:site_name" content={companyName} />
 
     <meta property="twitter:card" content="summary_large_image" />
     <meta property="twitter:url" content={Astro.url} />
     <meta property="twitter:title" content={title} />
     <meta property="twitter:description" content={description} />
     <meta property="twitter:image" content={new URL(image, Astro.url)} />
+    <script type="application/ld+json" set:html={JSON.stringify(structuredData)} />
   </head>
   <body>
+    <div class="scroll-progress" data-scroll-progress aria-hidden="true"></div>
+    <div data-header-sentinel aria-hidden="true"></div>
     <a class="skip-link" href="#main">{t.nav.skip}</a>
 
-    <header class="site-header">
+    <header class="site-header" data-site-header>
       <div class="shell header-inner">
         <a class="wordmark" href={localizePath("/", locale)} aria-label={t.nav.home(companyName)}>
-          <span class="wordmark-name">dabang</span><span class="wordmark-tld"
-            >.dev</span
+          <LogoMark size={28} /><span class="wordmark-text"
+            ><span class="wordmark-name">dabang</span><span class="wordmark-tld">.dev</span></span
           >
         </a>
 
@@ -135,8 +160,8 @@ const nav = [
       <div class="shell footer-inner">
         <div class="footer-brand">
           <a class="wordmark" href={localizePath("/", locale)}>
-            <span class="wordmark-name">dabang</span><span class="wordmark-tld"
-              >.dev</span
+            <LogoMark size={28} /><span class="wordmark-text"
+              ><span class="wordmark-name">dabang</span><span class="wordmark-tld">.dev</span></span
             >
           </a>
           <p>{description}</p>
@@ -152,6 +177,8 @@ const nav = [
           <p class="footer-label">{t.footer.contact}</p>
           <a href="mailto:hello@dabang.dev">hello@dabang.dev</a>
           <a href={`${localizePath("/", locale)}#subscribe`}>{t.footer.buildNotes}</a>
+          <a href={localizePath("/privacy", locale)}>{t.footer.privacy}</a>
+          <a href={localizePath("/terms", locale)}>{t.footer.terms}</a>
           <span class="footer-note">{t.footer.location}</span>
         </div>
       </div>
@@ -198,7 +225,8 @@ const nav = [
 
       .wordmark {
         display: inline-flex;
-        align-items: baseline;
+        align-items: center;
+        gap: 0.55rem;
         font-weight: 700;
         font-size: 1.15rem;
         letter-spacing: -0.02em;
@@ -211,13 +239,37 @@ const nav = [
         color: var(--forest);
       }
 
+      .scroll-progress {
+        position: fixed;
+        inset: 0 0 auto 0;
+        z-index: 60;
+        height: 2px;
+        background: var(--forest);
+        transform: scaleX(0);
+        transform-origin: left;
+        pointer-events: none;
+      }
+      [data-header-sentinel] {
+        position: absolute;
+        top: 0;
+        height: 24px;
+        width: 1px;
+        pointer-events: none;
+      }
       .site-header {
         position: sticky;
         top: 0;
         z-index: 40;
         background: color-mix(in srgb, var(--paper) 88%, transparent);
         backdrop-filter: saturate(1.1) blur(10px);
-        border-bottom: 1px solid var(--line);
+        border-bottom: 1px solid transparent;
+        transition:
+          background 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+          border-color 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .site-header[data-scrolled] {
+        background: color-mix(in srgb, var(--paper) 94%, transparent);
+        border-bottom-color: var(--line);
       }
       .header-inner {
         height: 68px;
@@ -237,8 +289,26 @@ const nav = [
         text-decoration: none;
         transition: color 0.15s ease;
       }
-      .nav-desktop a:hover {
+      .nav-desktop a:hover,
+      .nav-desktop a[aria-current] {
         color: var(--ink);
+      }
+      .nav-desktop a:not(.nav-cta):not(.nav-lang) {
+        position: relative;
+      }
+      .nav-desktop a:not(.nav-cta):not(.nav-lang)::after {
+        content: "";
+        position: absolute;
+        inset: auto 0 -6px 0;
+        height: 2px;
+        border-radius: 2px;
+        background: var(--forest);
+        transform: scaleX(0);
+        transform-origin: left;
+        transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .nav-desktop a[aria-current]::after {
+        transform: scaleX(1);
       }
       .nav-cta,
       .nav-mobile .nav-cta {
@@ -414,5 +484,30 @@ const nav = [
         }
       }
     </style>
+
+    <style is:global>
+      /* Scroll reveals are opt-in via html.js so no-JS visitors still see everything. */
+      /* Uses the individual \`translate\` property so component hover transforms never fight it. */
+      :where(.js) [data-reveal] {
+        opacity: 0;
+        translate: 0 32px;
+        transition:
+          opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms),
+          translate 0.7s cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms);
+      }
+      :where(.js) [data-reveal].is-revealed {
+        opacity: 1;
+        translate: 0 0;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        :where(.js) [data-reveal] {
+          translate: none;
+        }
+      }
+    </style>
+
+    <script>
+      import "@/scripts/page-motion";
+    </script>
   </body>
 </html>

@@ -14,6 +14,8 @@
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
+    // Serve dist/404.html (branded) with a 404 status for unknown paths.
+    "not_found_handling": "404-page",
     // Force worker execution before serving matching static assets:
     // - "/" enables auth-aware routing (see docs/adr/001-auth-hint-cookie.md)
     // - "/yinrui/demos*" enables the token gate (see worker.ts / lib/demo-gate.ts);

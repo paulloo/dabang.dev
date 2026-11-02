@@ -1,0 +1,40 @@
+---
+interface Props {
+  size?: number;
+}
+
+const { size = 28 } = Astro.props;
+---
+
+<svg
+  class="logo-mark"
+  width={size}
+  height={size}
+  viewBox="0 0 64 64"
+  aria-hidden="true"
+  focusable="false"
+>
+  <rect width="64" height="64" rx="15" fill="var(--forest)"></rect>
+  <path
+    d="M22 17h11a15 15 0 0 1 0 30H22Z"
+    fill="none"
+    stroke="var(--paper)"
+    stroke-width="6"
+    stroke-linejoin="round"></path>
+  <circle class="logo-dot" cx="34" cy="32" r="4.25" fill="var(--ember)"></circle>
+</svg>
+
+<style>
+  .logo-mark {
+    flex: none;
+    align-self: center;
+  }
+  .logo-dot {
+    transform-box: fill-box;
+    transform-origin: center;
+    transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  :global(.wordmark:hover) .logo-dot {
+    transform: scale(1.35);
+  }
+</style>
