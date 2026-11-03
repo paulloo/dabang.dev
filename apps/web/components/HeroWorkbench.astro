@@ -1,4 +1,5 @@
 ---
+import LogoMark from "@/components/LogoMark.astro";
 import { DEFAULT_LOCALE, getDictionary, type Locale } from "@/lib/i18n";
 
 export interface Props {
@@ -13,6 +14,8 @@ const t = getDictionary(locale).hero;
 ---
 
 <section class="playground-hero" data-playground-hero>
+  <div class="hero-grid" aria-hidden="true"></div>
+  <div class="hero-glow" aria-hidden="true"></div>
   <div class="hero-intro">
     <p class="hero-eyebrow"><span></span> {t.eyebrow}</p>
     <h1>{heroTitle}</h1>
@@ -30,7 +33,7 @@ const t = getDictionary(locale).hero;
   <div class="playground-shell" data-playground>
     <div class="playground-toolbar">
       <div class="playground-title">
-        <span class="brand-dot" aria-hidden="true">D</span>
+        <LogoMark size={32} />
         <p><b>{t.playgroundTitle}</b><small>{t.playgroundSub}</small></p>
       </div>
 
@@ -210,6 +213,33 @@ const t = getDictionary(locale).hero;
 
     for (const root of roots) {
       const playground = root.querySelector<HTMLElement>("[data-playground]");
+      const glow = root.querySelector<HTMLElement>(".hero-glow");
+      if (
+        glow &&
+        window.matchMedia("(hover: hover) and (prefers-reduced-motion: no-preference)").matches
+      ) {
+        let queued = false;
+        let x = 0;
+        let y = 0;
+        let rect = root.getBoundingClientRect();
+        root.addEventListener(
+          "pointermove",
+          (event) => {
+            rect = root.getBoundingClientRect();
+            x = event.clientX - rect.left;
+            y = event.clientY - rect.top;
+            if (queued) return;
+            queued = true;
+            requestAnimationFrame(() => {
+              queued = false;
+              // Offsets are relative to the glow's resting spot (50% / 32% of the hero).
+              glow.style.setProperty("--glow-x", `${x - rect.width / 2}px`);
+              glow.style.setProperty("--glow-y", `${y - rect.height * 0.32}px`);
+            });
+          },
+          { passive: true },
+        );
+      }
       const tabs = Array.from(
         root.querySelectorAll<HTMLButtonElement>("[data-mode-tab]"),
       );
@@ -319,16 +349,57 @@ const t = getDictionary(locale).hero;
     overflow: hidden;
     padding: clamp(5rem, 8vw, 7.5rem) 0 clamp(4.5rem, 7vw, 6.5rem);
     border-bottom: 1px solid var(--line);
-    background:
-      radial-gradient(60% 45% at 50% 37%, var(--forest-soft), transparent 75%),
-      var(--paper);
+    background: var(--paper);
+  }
+
+  /* Engineering-paper dot grid, faded toward the edges so it frames rather than fills. */
+  .hero-grid {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28'%3E%3Ccircle cx='2' cy='2' r='1.3' fill='%23cfc9b8'/%3E%3C/svg%3E");
+    -webkit-mask-image: radial-gradient(70% 60% at 50% 38%, #000 25%, transparent 78%);
+    mask-image: radial-gradient(70% 60% at 50% 38%, #000 25%, transparent 78%);
+  }
+
+  /* Soft light that trails the pointer; moves with transform only. */
+  .hero-glow {
+    --glow-x: 0px;
+    --glow-y: 0px;
+    position: absolute;
+    left: 50%;
+    top: 32%;
+    width: 34rem;
+    height: 34rem;
+    margin: -17rem 0 0 -17rem;
+    border-radius: 50%;
+    pointer-events: none;
+    background: var(--forest-soft);
+    filter: blur(70px);
+    opacity: 0.85;
+    transform: translate3d(var(--glow-x), var(--glow-y), 0);
+    transition: transform 1.2s cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .hero-intro {
+    position: relative;
     width: min(980px, calc(100% - 40px));
     margin: 0 auto;
     text-align: center;
-    animation: hero-in 0.6s ease-out both;
+  }
+
+  /* One orchestrated load sequence: each block rises in after the previous. */
+  .hero-intro > * {
+    animation: hero-in 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .hero-intro > :nth-child(2) {
+    animation-delay: 0.08s;
+  }
+  .hero-intro > :nth-child(3) {
+    animation-delay: 0.18s;
+  }
+  .hero-intro > :nth-child(4) {
+    animation-delay: 0.28s;
   }
 
   .hero-eyebrow {
@@ -447,18 +518,6 @@ const t = getDictionary(locale).hero;
     display: flex;
     align-items: center;
     gap: 0.65rem;
-  }
-
-  .brand-dot {
-    display: grid;
-    width: 2rem;
-    height: 2rem;
-    place-items: center;
-    border-radius: 0.5rem;
-    color: var(--paper);
-    background: var(--forest);
-    font-family: var(--brand-font-mono);
-    font-size: 0.65rem;
   }
 
   .playground-title p {
@@ -1122,7 +1181,8 @@ const t = getDictionary(locale).hero;
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .hero-intro,
+    .hero-intro > *,
+    .hero-glow,
     .playground-shell,
     .playground-panel,
     .flow-path i,

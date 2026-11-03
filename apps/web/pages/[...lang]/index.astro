@@ -66,13 +66,13 @@ const statusLabel = t.work.status;
   <!-- APPROACH / SERVICES -->
   <section id="approach" class="section">
     <div class="shell">
-      <header class="section-head">
+      <header class="section-head" data-reveal>
         <p class="label">{t.approach.label}</p>
         <h2 class="section-title">{t.approach.title}</h2>
         <p class="section-lede">{t.approach.lede}</p>
       </header>
 
-      <div class="service-grid">
+      <div class="service-grid" data-reveal-group>
         {
           services.map((area) => (
             <article class="service">
@@ -86,10 +86,18 @@ const statusLabel = t.work.status;
     </div>
   </section>
 
+  <!-- TAGLINE: words light up one by one as they cross the trigger line -->
+  <section class="tagline" aria-label={t.tagline.label}>
+    <div class="shell">
+      <p class="tagline-label">{t.tagline.label}</p>
+      <p class="tagline-text" data-tagline>{t.tagline.text}</p>
+    </div>
+  </section>
+
   <!-- WORK -->
   <section id="work" class="section section-work">
     <div class="shell">
-      <header class="section-head">
+      <header class="section-head" data-reveal>
         <p class="label">{t.work.label}</p>
         <h2 class="section-title">{t.work.title}</h2>
         <p class="section-lede">{t.work.lede}</p>
@@ -104,7 +112,7 @@ const statusLabel = t.work.status;
             </a>
           </div>
         ) : (
-          <div class="work-grid">
+          <div class="work-grid" data-reveal-group>
             {projects.map((project) => (
               <article class="work-card">
                 <div class="win-bar">
@@ -151,7 +159,7 @@ const statusLabel = t.work.status;
   {
     metrics.length > 0 && (
       <section class="metrics-band">
-        <div class="shell metrics-inner">
+        <div class="shell metrics-inner" data-reveal-group>
           {metrics.slice(0, 4).map((m) => (
             <div class="metric">
               <span class="metric-value">
@@ -169,7 +177,7 @@ const statusLabel = t.work.status;
 
   <!-- ABOUT -->
   <section id="about" class="section">
-    <div class="shell about-grid">
+    <div class="shell about-grid" data-reveal-group>
       <div>
         <p class="label">{t.about.label}</p>
         <h2 class="section-title">{t.about.title}</h2>
@@ -188,7 +196,7 @@ const statusLabel = t.work.status;
 
   <!-- CONTACT -->
   <section id="contact" class="section">
-    <div class="shell contact">
+    <div class="shell contact" data-reveal>
       <p class="label">{t.contact.label}</p>
       <h2 class="contact-title">{t.contact.title}</h2>
       <p class="contact-lede">{t.contact.lede}</p>
@@ -267,6 +275,36 @@ const statusLabel = t.work.status;
       font-family: var(--brand-font-mono);
     }
 
+    /* TAGLINE */
+    .tagline {
+      padding: clamp(6rem, 16vw, 11rem) 0;
+    }
+    .tagline-label {
+      margin: 0 0 1.5rem;
+      font-family: var(--brand-font-mono);
+      font-size: 0.72rem;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--forest);
+    }
+    .tagline-text {
+      max-width: 880px;
+      margin: 0;
+      font-size: clamp(2rem, 5vw, 3.75rem);
+      font-weight: 600;
+      letter-spacing: -0.04em;
+      line-height: 1.12;
+      text-wrap: balance;
+      color: var(--ink);
+    }
+    .tagline-text.is-split :global(.tagline-word) {
+      color: color-mix(in srgb, var(--ink) 28%, transparent);
+      transition: color 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .tagline-text.is-split :global(.tagline-word.is-on) {
+      color: var(--ink);
+    }
+
     /* APPROACH */
     .service-grid {
       display: grid;
@@ -274,10 +312,19 @@ const statusLabel = t.work.status;
       gap: 1.1rem;
     }
     .service {
+      transition:
+        opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms),
+        translate 0.7s cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms),
+        transform 0.5s cubic-bezier(0.22, 1, 0.36, 1),
+        border-color 0.3s cubic-bezier(0.22, 1, 0.36, 1);
       padding: 1.6rem;
       background: var(--paper);
       border: 1px solid var(--line);
       border-radius: 1rem;
+    }
+    .service:hover {
+      transform: translateY(-4px);
+      border-color: var(--forest);
     }
     .service h3 {
       margin: 0.9rem 0 0.5rem;
@@ -324,8 +371,10 @@ const statusLabel = t.work.status;
       border-radius: 0.9rem;
       overflow: hidden;
       transition:
-        transform 0.18s ease,
-        box-shadow 0.18s ease;
+        opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms),
+        translate 0.7s cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms),
+        transform 0.5s cubic-bezier(0.22, 1, 0.36, 1),
+        box-shadow 0.3s cubic-bezier(0.22, 1, 0.36, 1);
     }
     .work-card:hover {
       transform: translateY(-3px);

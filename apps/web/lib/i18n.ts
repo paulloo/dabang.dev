@@ -56,6 +56,8 @@ interface Dictionary {
     site: string;
     contact: string;
     buildNotes: string;
+    privacy: string;
+    terms: string;
     location: string;
     builtWith: string;
   };
@@ -90,6 +92,7 @@ interface Dictionary {
     independent: string;
     browserNative: string;
   };
+  tagline: { label: string; text: string };
   approach: { label: string; title: string; lede: string };
   work: {
     label: string;
@@ -148,6 +151,8 @@ const en: Dictionary = {
     site: "Site",
     contact: "Contact",
     buildNotes: "Build notes",
+    privacy: "Privacy",
+    terms: "Terms",
     location: "Wujiang, Suzhou · remote-friendly",
     builtWith: "built local-first · Astro · Cloudflare",
   },
@@ -182,6 +187,10 @@ const en: Dictionary = {
     footerFiles: "Files never leave this device",
     independent: "Independent",
     browserNative: "Browser-native",
+  },
+  tagline: {
+    label: "How it works",
+    text: "Your files never leave your device. Every tool here runs in the browser tab you already have open, so there is nothing to upload and no server to trust.",
   },
   approach: {
     label: "Approach",
@@ -249,6 +258,8 @@ const zh: Dictionary = {
     site: "站点",
     contact: "联系",
     buildNotes: "开发笔记",
+    privacy: "隐私政策",
+    terms: "服务条款",
     location: "苏州吴江 · 支持远程合作",
     builtWith: "本地优先构建 · Astro · Cloudflare",
   },
@@ -282,6 +293,10 @@ const zh: Dictionary = {
     footerFiles: "文件从不离开这台设备",
     independent: "独立开发",
     browserNative: "浏览器原生",
+  },
+  tagline: {
+    label: "工作方式",
+    text: "你的文件从不离开设备。这里的每个工具都在你已经打开的浏览器标签页里运行，不需要上传，也不必信任任何服务器。",
   },
   approach: {
     label: "服务",

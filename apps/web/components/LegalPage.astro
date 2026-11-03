@@ -1,0 +1,81 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import { localizePath, type Locale } from "@/lib/i18n";
+import type { LegalDocument } from "@/lib/legal";
+
+interface Props {
+  doc: LegalDocument;
+  locale: Locale;
+  path: string;
+}
+
+const { doc, locale, path } = Astro.props;
+---
+
+<BaseLayout title={`${doc.title} — dabang.dev`} description={doc.summary} locale={locale} path={path}>
+  <article class="legal shell">
+    <p class="legal-updated">{doc.updated}</p>
+    <h1>{doc.title}</h1>
+    <p class="legal-summary">{doc.summary}</p>
+    {
+      doc.sections.map((section) => (
+        <section>
+          <h2>{section.heading}</h2>
+          {section.body.map((paragraph) => <p>{paragraph}</p>)}
+        </section>
+      ))
+    }
+    <a class="legal-back" href={localizePath("/", locale)}>{doc.back}</a>
+  </article>
+</BaseLayout>
+
+<style>
+  .legal {
+    max-width: 44rem;
+    padding: 5rem 0 2rem;
+  }
+  .legal-updated {
+    margin: 0 0 0.75rem;
+    font-family: var(--brand-font-mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--brand-muted);
+  }
+  h1 {
+    margin: 0;
+    font-size: clamp(2.25rem, 5vw, 3rem);
+    font-weight: 700;
+    letter-spacing: -0.04em;
+    line-height: 1.05;
+    text-wrap: balance;
+  }
+  .legal-summary {
+    margin: 1rem 0 2.5rem;
+    color: var(--ink-soft);
+    font-size: 1.1rem;
+    line-height: 1.7;
+  }
+  h2 {
+    margin: 2.5rem 0 0.5rem;
+    font-size: 1.25rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  section p {
+    margin: 0.6rem 0 0;
+    color: var(--ink-soft);
+    line-height: 1.75;
+    text-wrap: pretty;
+  }
+  .legal-back {
+    display: inline-block;
+    margin-top: 3rem;
+    font-weight: 600;
+    color: var(--forest);
+    text-decoration: none;
+  }
+  .legal-back:hover {
+    color: var(--forest-deep);
+  }
+</style>

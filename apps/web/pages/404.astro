@@ -1,0 +1,75 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+---
+
+<BaseLayout title="Page not found — dabang.dev" description="This page does not exist or has moved.">
+  <section class="not-found shell">
+    <p class="code">404</p>
+    <h1>This page has moved or never existed.</h1>
+    <p class="lede">Check the address, or head back to the homepage and pick up from there.</p>
+    <div class="actions">
+      <a class="primary" href="/">Back to home</a>
+      <a class="secondary" href="https://app.dabang.dev">Open the tools</a>
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  .not-found {
+    max-width: 40rem;
+    padding: 8rem 0 4rem;
+    text-align: center;
+  }
+  .code {
+    margin: 0 0 1rem;
+    font-family: var(--brand-font-mono);
+    font-size: 0.8rem;
+    letter-spacing: 0.16em;
+    color: var(--ember);
+  }
+  h1 {
+    margin: 0;
+    font-size: clamp(2.25rem, 6vw, 3.75rem);
+    font-weight: 700;
+    letter-spacing: -0.045em;
+    line-height: 1.02;
+    text-wrap: balance;
+  }
+  .lede {
+    margin: 1.25rem auto 0;
+    max-width: 30rem;
+    color: var(--ink-soft);
+    line-height: 1.7;
+  }
+  .actions {
+    margin-top: 2rem;
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+  .actions a {
+    padding: 0.7rem 1.25rem;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    font-weight: 600;
+    text-decoration: none;
+    transition:
+      transform 0.5s cubic-bezier(0.22, 1, 0.36, 1),
+      background 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .actions a:hover {
+    transform: translateY(-2px);
+  }
+  .actions a:active {
+    transform: scale(0.98);
+  }
+  .primary {
+    background: var(--forest);
+    border-color: var(--forest);
+    color: var(--paper);
+  }
+  .primary:hover {
+    background: var(--forest-deep);
+  }
+</style>
