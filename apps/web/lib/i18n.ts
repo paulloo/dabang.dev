@@ -56,6 +56,7 @@ interface Dictionary {
     site: string;
     contact: string;
     buildNotes: string;
+    followX: string;
     privacy: string;
     terms: string;
     location: string;
@@ -68,6 +69,7 @@ interface Dictionary {
     summary: string;
     explore: string;
     startProject: string;
+    follow: string;
     playgroundTitle: string;
     playgroundSub: string;
     chooseTool: string;
@@ -129,13 +131,13 @@ interface Dictionary {
 
 const en: Dictionary = {
   meta: {
-    titleSuffix: "Independent Product Studio",
+    titleSuffix: "Indie Developer",
     description:
-      "A one-person studio that builds fast, private, browser-native tools and products. Files stay on your device — no servers, no uploads.",
+      "Indie developer building AI tools and experiments. Small products shipped in public, with browser-native tools that keep your files on your device.",
   },
   nav: {
     work: "Work",
-    approach: "Approach",
+    approach: "Focus",
     about: "About",
     contact: "Contact",
     cta: "Start a project",
@@ -151,18 +153,20 @@ const en: Dictionary = {
     site: "Site",
     contact: "Contact",
     buildNotes: "Build notes",
+    followX: "Follow on X",
     privacy: "Privacy",
     terms: "Terms",
     location: "Wujiang, Suzhou · remote-friendly",
     builtWith: "built local-first · Astro · Cloudflare",
   },
   hero: {
-    eyebrow: "Independent product studio",
+    eyebrow: "Indie developer",
     title: "I build fast, private tools for the web.",
     summary:
-      "A one-person studio shipping browser-native products that run where your files are.",
-    explore: "Explore the tools",
+      "AI tools and experiments, shipped small and built in public. Most of them run right in your browser.",
+    explore: "Try the tools",
     startProject: "Start a project",
+    follow: "Follow the build",
     playgroundTitle: "Local Playground",
     playgroundSub: "Try the idea, then open the real tool",
     chooseTool: "Choose a local tool",
@@ -193,9 +197,9 @@ const en: Dictionary = {
     text: "Your files never leave your device. Every tool here runs in the browser tab you already have open, so there is nothing to upload and no server to trust.",
   },
   approach: {
-    label: "Approach",
-    title: "What I can build for you",
-    lede: "Small, sharp scopes shipped end to end — from the data model to the pixels — with a bias toward tools that are fast, private, and genuinely useful.",
+    label: "Focus",
+    title: "What I'm building",
+    lede: "Small, sharp products shipped end to end, from the data model to the pixels. I write about what works and what breaks as I go.",
   },
   work: {
     label: "Selected work",
@@ -236,13 +240,13 @@ const en: Dictionary = {
 
 const zh: Dictionary = {
   meta: {
-    titleSuffix: "独立产品工作室",
+    titleSuffix: "独立开发者",
     description:
-      "一人工作室，打造快速、私密、在浏览器里原生运行的工具与产品。文件留在你的设备上 —— 不经服务器，无需上传。",
+      "独立开发者，做 AI 工具和实验。小产品公开发布，浏览器原生运行的工具让文件留在你的设备上。",
   },
   nav: {
     work: "作品",
-    approach: "服务",
+    approach: "方向",
     about: "关于",
     contact: "联系",
     cta: "开始合作",
@@ -258,18 +262,20 @@ const zh: Dictionary = {
     site: "站点",
     contact: "联系",
     buildNotes: "开发笔记",
+    followX: "在 X 上关注",
     privacy: "隐私政策",
     terms: "服务条款",
     location: "苏州吴江 · 支持远程合作",
     builtWith: "本地优先构建 · Astro · Cloudflare",
   },
   hero: {
-    eyebrow: "独立产品工作室",
+    eyebrow: "独立开发者",
     title: "我为 Web 打造快速、私密的工具。",
     summary:
-      "一人工作室，交付在浏览器里原生运行的产品 —— 文件在哪里，工具就在哪里运行。",
-    explore: "体验工具",
+      "AI 工具和小实验，小步发布，公开分享过程。大多数直接在浏览器里运行。",
+    explore: "试试这些工具",
     startProject: "开始合作",
+    follow: "关注开发过程",
     playgroundTitle: "本地演示台",
     playgroundSub: "先体验思路，再打开真正的工具",
     chooseTool: "选择一个本地工具",
@@ -299,9 +305,9 @@ const zh: Dictionary = {
     text: "你的文件从不离开设备。这里的每个工具都在你已经打开的浏览器标签页里运行，不需要上传，也不必信任任何服务器。",
   },
   approach: {
-    label: "服务",
-    title: "我能为你打造什么",
-    lede: "小而精的范围，端到端交付 —— 从数据模型到像素细节 —— 偏爱快速、私密、真正有用的工具。",
+    label: "方向",
+    title: "我在做什么",
+    lede: "小而精的产品，从数据模型到像素细节端到端交付。做的过程中，哪些行得通、哪些翻了车，我都会写出来。",
   },
   work: {
     label: "精选作品",

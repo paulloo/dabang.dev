@@ -1,5 +1,6 @@
 ---
 import { DEFAULT_LOCALE, getDictionary, type Locale } from "@/lib/i18n";
+import { X_URL } from "@/lib/social";
 
 interface Props {
   subscriptionCount?: number;
@@ -7,7 +8,8 @@ interface Props {
 }
 
 const { subscriptionCount = 0, locale = DEFAULT_LOCALE } = Astro.props;
-const t = getDictionary(locale).subscribe;
+const dict = getDictionary(locale);
+const t = dict.subscribe;
 // Empty in production (API_ORIGIN unset at build) → the client posts to the
 // same-origin relative path, which the edge worker proxies to the API.
 const apiUrl = import.meta.env.API_ORIGIN || process.env.API_ORIGIN || "";
@@ -52,10 +54,28 @@ const formattedCount =
         <button type="submit">{t.button}</button>
       </div>
       <p class="sub-status" data-status role="status" aria-live="polite"></p>
+      {
+        X_URL && (
+          <a class="sub-x" href={X_URL} rel="me noopener" target="_blank">
+            {dict.footer.followX}
+          </a>
+        )
+      }
     </form>
   </div>
 
   <style>
+    .sub-x {
+      display: inline-block;
+      margin-top: 0.75rem;
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--forest);
+      text-decoration: none;
+    }
+    .sub-x:hover {
+      color: var(--forest-deep);
+    }
     .subscribe {
       padding: 1rem 0 5.5rem;
     }

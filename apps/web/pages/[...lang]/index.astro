@@ -24,7 +24,7 @@ const { companyProfile: profile, focusAreas, projects } = data;
 const useCms = locale === DEFAULT_LOCALE;
 const companyName = profile.name || "dabang.dev";
 const heroTitle = (useCms && profile.mission) || t.hero.title;
-const heroSummary = (useCms && profile.vision) || t.hero.summary;
+const heroSummary = t.hero.summary;
 const founderBio = (useCms && profile.founderBio) || t.about.bio;
 
 // Only surface areas that are live to a prospective client.
