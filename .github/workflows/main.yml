@@ -10,8 +10,6 @@ on:
       - "v*"
   pull_request:
     branches: [main]
-  schedule:
-    - cron: "0 7 * * *"
   workflow_dispatch:
     inputs:
       environment:
@@ -38,6 +36,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
       # Configure Bun and install dependencies
       - uses: oven-sh/setup-bun@v2
         with:
@@ -45,14 +45,19 @@ jobs:
       - run: bun install
 
       # Analyze code for potential problems
-      - run: bun prettier --check .
+      - run: bun .github/scripts/check-quality.mjs format
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         if: ${{ github.event_name == 'pull_request' }}
-      - run: bun lint
+      - run: bun .github/scripts/check-quality.mjs lint
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         if: ${{ github.event_name == 'pull_request' }}
 
       # Type checking
       - run: bun email:build # Build email templates first
       - run: bun tsc --build
+      - run: bun run test --run apps/studio/routes/models.test.tsx
 
       # Testing (commented out - enable as needed)
       # - run: bun --filter @repo/web test
