@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { z } from "zod";
 import {
   inboxApi as api,
   RequestError,
@@ -272,7 +273,7 @@ export default function ShopInbox({ locale }: { locale: "zh" | "en" }) {
       await checkSubscription(value, signal);
     });
   }
-  async function initialize() {
+  async function initialize(refresh = false) {
     setData(undefined);
     setShop("");
     setConversation("");
@@ -282,11 +283,21 @@ export default function ShopInbox({ locale }: { locale: "zh" | "en" }) {
     setNextConversation(null);
     setSubscribed(null);
     await run(async (signal) => {
-      const result = await api(
-        "/api/shop-assistant/shops",
-        signal,
-        shopsResponseSchema,
-      );
+      const load = () =>
+        api("/api/shop-assistant/shops", signal, shopsResponseSchema);
+      let result = await load();
+      if (
+        (refresh || result.shops.length === 0) &&
+        !signal.aborted
+      ) {
+        await api(
+          "/api/shop-assistant/shops/sync",
+          signal,
+          z.object({ shops: z.array(z.unknown()) }).passthrough(),
+          "POST",
+        );
+        result = await load();
+      }
       if (signal.aborted) return;
       setData(result);
       setNeedsLogin(false);
@@ -345,14 +356,14 @@ export default function ShopInbox({ locale }: { locale: "zh" | "en" }) {
             ))}
           </select>
         </label>
-        <button disabled={busy} onClick={() => void initialize()}>
+        <button disabled={busy} onClick={() => void initialize(true)}>
           {t.refresh}
         </button>
       </div>
       {error && (
         <div className="inbox-error" role="alert">
           <p>{error}</p>
-          <button disabled={busy} onClick={() => void initialize()}>
+          <button disabled={busy} onClick={() => void initialize(true)}>
             {t.retry}
           </button>
           {needsLogin ? (

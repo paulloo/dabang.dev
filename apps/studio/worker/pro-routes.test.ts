@@ -36,7 +36,7 @@ function setup(route: Route, envPatch: Partial<WorkerEnv> = {}) {
     const reply = route(url, init?.body ? JSON.parse(String(init.body)) : undefined);
     return new Response(JSON.stringify(reply.body), { status: reply.status ?? 200 });
   });
-  const app = createProRoutes({ fetchImpl: fetchImpl as typeof fetch, now: () => NOW });
+  const app = createProRoutes({ fetchImpl: fetchImpl as typeof fetch, now: () => NOW, rateLimit: "off" });
   const post = (path: string, body: unknown, headers: Record<string, string> = {}) =>
     app.request(path, { method: "POST", body: JSON.stringify(body), headers: { "content-type": "application/json", ...headers } }, { ...env, ...envPatch });
   return { post, fetchImpl };

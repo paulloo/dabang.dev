@@ -130,7 +130,7 @@ export function createShopMessagesRouter(deps: Dependencies = defaults) {
   };
   app.get("/api/shop-assistant/shops", async (c) => {
     const { service, userId, repo } = await context(c);
-    const data = await service.sync(userId);
+    const data = await service.catalog(userId);
     if (c.env.TIKTOK_SHOP_WEBHOOK_ENABLED === "true") await wake(c, [userId]);
     const feishu = getFeishuConfig(c.env);
     return c.json({
@@ -167,6 +167,11 @@ export function createShopMessagesRouter(deps: Dependencies = defaults) {
       webhookEnabled: c.env.TIKTOK_SHOP_WEBHOOK_ENABLED === "true",
       mergeSeconds: notificationMergeSeconds(c.env),
     });
+  });
+  app.post("/api/shop-assistant/shops/sync", async (c) => {
+    const { service, userId } = await context(c);
+    if (c.env.TIKTOK_SHOP_WEBHOOK_ENABLED === "true") await wake(c, [userId]);
+    return c.json(await service.sync(userId));
   });
   app.post(
     "/api/shop-assistant/shops/:shopId/notification-preferences",

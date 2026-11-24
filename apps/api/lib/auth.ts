@@ -218,8 +218,7 @@ export function isSuperAdmin(env: Pick<Env, "SUPER_ADMIN_EMAILS">, email?: strin
   const raw =
     env.SUPER_ADMIN_EMAILS?.trim() ??
     (typeof process !== "undefined" ? process.env.SUPER_ADMIN_EMAILS?.trim() : undefined);
-  console.log("isSuperAdmin raw: ", raw)
   if (!raw) return false;
   const allowed = raw.split(",").map((item) => item.trim().toLowerCase());
-  return allowed.includes(email.toLowerCase());
+  return allowed.includes(email.trim().toLowerCase());
 }
