@@ -15,7 +15,7 @@ import { checkLicense, mapCreemFailure, maskKey } from "./license-rules";
 import { fail, ok } from "./respond";
 
 type ProEnv = { Bindings: WorkerEnv; Variables: { config: ProConfig; creem: CreemClient } };
-type Deps = { fetchImpl?: typeof fetch; now?: () => number };
+type Deps = { fetchImpl?: typeof fetch; now?: () => number; rateLimit?: "required" | "off" };
 
 async function readBody<T>(c: Context, schema: ZodType<T>): Promise<T | null> {
   const raw: unknown = await c.req.json().catch(() => null);
@@ -27,14 +27,19 @@ function logFailure(route: string, failure: CreemFailure, key?: string) {
   console.error("[pro]", route, { status: failure.status, traceId: failure.traceId, key: key ? maskKey(key) : undefined });
 }
 
-const rateLimit: MiddlewareHandler<ProEnv> = async (c, next) => {
-  const limiter = c.env.PRO_RATE_LIMITER;
-  if (limiter) {
+function rateLimit(mode: "required" | "off"): MiddlewareHandler<ProEnv> {
+  return async (c, next) => {
+    if (mode === "off") {
+      await next();
+      return;
+    }
+    const limiter = c.env.PRO_RATE_LIMITER;
+    if (!limiter) return fail(c, "server_misconfigured");
     const { success } = await limiter.limit({ key: c.req.header("cf-connecting-ip") ?? "unknown" });
     if (!success) return fail(c, "rate_limited");
-  }
-  await next();
-};
+    await next();
+  };
+}
 
 export function createProRoutes(deps: Deps = {}) {
   const now = deps.now ?? Date.now;
@@ -47,7 +52,7 @@ export function createProRoutes(deps: Deps = {}) {
 
   app.notFound((c) => fail(c, "not_found"));
 
-  app.use("*", rateLimit);
+  app.use("*", rateLimit(deps.rateLimit ?? "required"));
   app.use("*", async (c, next) => {
     const config = parseProConfig(c.env);
     if (!config) return fail(c, "server_misconfigured");

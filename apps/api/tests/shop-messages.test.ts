@@ -334,6 +334,11 @@ describe("authenticated real API adapters", () => {
     expect(fetcher).not.toHaveBeenCalled();
   });
   it("persists encrypted ciphers and exposes only owned shop metadata", async () => {
+    const synced = await request("/shops/sync", {
+      method: "POST",
+      headers: { Origin: "https://dabang.dev" },
+    });
+    expect(synced.status).toBe(200);
     const response = await request("/shops");
     expect(response.status).toBe(200);
     const result = (await response.json()) as {

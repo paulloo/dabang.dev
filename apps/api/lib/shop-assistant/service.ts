@@ -89,6 +89,30 @@ export function createMessagingService(
   return {
     tokens,
     access,
+    async catalog(userId: string) {
+      const connections = await repo.connections(userId);
+      if (!connections.length)
+        throw new IntegrationError("reauthorize_required");
+      let customerServiceGranted = false;
+      for (const row of connections) {
+        const owner = JSON.stringify([row.userId, row.sellerOpenId]);
+        const saved = sellerTokenSchema.parse(
+          await decryptTokens(row.encryptedTokens, config.encryptionKey, owner),
+        );
+        if (!saved.granted_scopes?.includes("seller.authorization.info"))
+          throw new IntegrationError("authorization_scope_missing");
+        customerServiceGranted ||=
+          saved.granted_scopes?.includes(customerServiceScope) ?? false;
+      }
+      return {
+        customerServiceGranted,
+        shops: (await repo.shops(userId)).map((s) => ({
+          id: s.shopId,
+          name: s.name,
+          region: s.region,
+        })),
+      };
+    },
     async sync(userId: string) {
       const connections = await repo.connections(userId);
       if (!connections.length)

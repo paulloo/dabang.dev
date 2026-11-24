@@ -31,9 +31,11 @@ node_modules/
 /coverage
 *.lcov
 
-# Environment variables
-.env.*.local
-.env.local
+# Environment variables. Examples stay tracked; real env files do not.
+.env
+.env.*
+!.env.example
+!.env.*.example
 
 # Visual Studio Code
 # https://github.com/github/gitignore/blob/master/Global/VisualStudioCode.gitignore

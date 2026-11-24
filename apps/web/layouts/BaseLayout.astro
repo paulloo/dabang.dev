@@ -1,6 +1,7 @@
 ---
 import "@/styles/globals.css";
 import LogoMark from "@/components/LogoMark.astro";
+import { X_URL } from "@/lib/social";
 import {
   DEFAULT_LOCALE,
   HTML_LANG,
@@ -177,6 +178,7 @@ const nav = [
           <p class="footer-label">{t.footer.contact}</p>
           <a href="mailto:hello@dabang.dev">hello@dabang.dev</a>
           <a href={`${localizePath("/", locale)}#subscribe`}>{t.footer.buildNotes}</a>
+          {X_URL && <a href={X_URL} rel="me noopener" target="_blank">{t.footer.followX}</a>}
           <a href={localizePath("/privacy", locale)}>{t.footer.privacy}</a>
           <a href={localizePath("/terms", locale)}>{t.footer.terms}</a>
           <span class="footer-note">{t.footer.location}</span>
