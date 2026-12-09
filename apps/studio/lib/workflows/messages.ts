@@ -1,0 +1,215 @@
+import { defineMessages } from "@repo/i18n";
+import type { ItemStatus, WorkflowErrorCode } from "@repo/workflow-core";
+
+export type WorkflowCapabilityId =
+  | "image.decode"
+  | "image.remove-background"
+  | "image.fit"
+  | "image.resize"
+  | "image.encode";
+
+export const workflowMessages = defineMessages<{
+  listTitle: string;
+  listLead: string;
+  open: string;
+  comingSoon: string;
+  pdfKnowledgeBase: string;
+  pdfNote: string;
+  stepNames: Record<WorkflowCapabilityId, string>;
+  stepDetails: {
+    crop: string;
+    margin: (pct: number) => string;
+    white: string;
+    transparent: string;
+    longSide: (px: number) => string;
+    quality: (pct: number) => string;
+    maxMb: (mb: string) => string;
+    maxKb: (kb: number) => string;
+  };
+  errors: Record<WorkflowErrorCode, string>;
+  back: string;
+  notFound: string;
+  steps: string;
+  removeBackground: string;
+  removeBackgroundHint: string;
+  modelConsent: (sizeMb: number) => string;
+  downloadModel: string;
+  cancelDownload: string;
+  modelChecking: string;
+  modelReady: string;
+  modelDownloading: (pct: number | null) => string;
+  modelUnsupported: string;
+  modelError: string;
+  dropTitle: string;
+  dropHint: string;
+  choose: string;
+  addMore: string;
+  skippedFiles: (files: string) => string;
+  start: string;
+  cancel: string;
+  downloadAll: string;
+  download: string;
+  retry: string;
+  remove: string;
+  clear: string;
+  status: Record<ItemStatus, string>;
+  stepProgress: (step: number, count: number) => string;
+  notUpscaled: string;
+  duplicateEdit: string;
+  proSuffix: string;
+  comingIn019: string;
+}>({
+  en: {
+    listTitle: "Workflow templates",
+    listLead:
+      "One-click image pipelines tuned for real platforms. Everything runs locally in your browser.",
+    open: "Open",
+    comingSoon: "Coming soon",
+    pdfKnowledgeBase: "PDF knowledge base",
+    pdfNote: "Extract text and chunks from PDFs for AI retrieval.",
+    stepNames: {
+      "image.decode": "Read image",
+      "image.remove-background": "Remove background",
+      "image.fit": "Fit to ratio",
+      "image.resize": "Resize",
+      "image.encode": "Export",
+    },
+    stepDetails: {
+      crop: "crop",
+      margin: (pct) => `${pct}% margin`,
+      white: "white",
+      transparent: "transparent",
+      longSide: (px) => `long side ${px}px`,
+      quality: (pct) => `quality ${pct}%`,
+      maxMb: (mb) => `≤ ${mb} MB`,
+      maxKb: (kb) => `≤ ${kb} KB`,
+    },
+    errors: {
+      decode_failed: "Couldn't decode this image. Try JPEG, PNG, or WebP.",
+      model_not_ready: "Background removal model isn't loaded",
+      size_limit_unreachable:
+        "Couldn't get under the size limit even at the lowest quality",
+      invalid_workflow: "This workflow configuration is invalid.",
+      unknown_capability: "This workflow contains an unsupported step.",
+      cancelled: "Cancelled",
+      internal_error:
+        "Something went wrong while processing. Please try again.",
+    },
+    back: "Back to templates",
+    notFound: "Template not found",
+    steps: "Steps",
+    removeBackground: "Remove background",
+    removeBackgroundHint:
+      "Cut out the subject before filling the background color.",
+    modelConsent: (sizeMb) =>
+      `Needs a one-time ${sizeMb} MB model download to this device's browser cache.`,
+    downloadModel: "Download & enable",
+    cancelDownload: "Cancel download",
+    modelChecking: "Checking local model cache…",
+    modelReady: "Model ready on this device",
+    modelDownloading: (pct) =>
+      pct === null ? "Downloading model…" : `Downloading model (${pct}%)`,
+    modelUnsupported: "This browser can't run local background removal.",
+    modelError:
+      "Couldn't download the background removal model. Check your connection and try again.",
+    dropTitle: "Drop or choose images",
+    dropHint: "JPEG · PNG · WebP · stays on this device",
+    choose: "Choose images",
+    addMore: "Add more",
+    skippedFiles: (files) => `Skipped unsupported file(s): ${files}`,
+    start: "Start",
+    cancel: "Cancel",
+    downloadAll: "Download all",
+    download: "Download",
+    retry: "Retry",
+    remove: "Remove",
+    clear: "Clear",
+    status: {
+      pending: "Pending",
+      running: "Processing",
+      done: "Done",
+      failed: "Failed",
+      cancelled: "Cancelled",
+    },
+    stepProgress: (step, count) => `Step ${step} / ${count}`,
+    notUpscaled: "Source smaller than recommended — kept original size",
+    duplicateEdit: "Duplicate & edit",
+    proSuffix: "Pro",
+    comingIn019: "Coming soon (019)",
+  },
+  zh: {
+    listTitle: "场景模板",
+    listLead: "针对真实平台调好的一键图片流水线，全程在本地浏览器运行。",
+    open: "打开",
+    comingSoon: "即将推出",
+    pdfKnowledgeBase: "PDF 知识库",
+    pdfNote: "从 PDF 提取正文并切分为可检索的知识片段。",
+    stepNames: {
+      "image.decode": "读取图片",
+      "image.remove-background": "去背景",
+      "image.fit": "适配比例",
+      "image.resize": "缩放",
+      "image.encode": "导出",
+    },
+    stepDetails: {
+      crop: "裁剪",
+      margin: (pct) => `留边 ${pct}%`,
+      white: "白底",
+      transparent: "透明",
+      longSide: (px) => `长边 ${px}px`,
+      quality: (pct) => `质量 ${pct}%`,
+      maxMb: (mb) => `≤ ${mb} MB`,
+      maxKb: (kb) => `≤ ${kb} KB`,
+    },
+    errors: {
+      decode_failed: "无法解码这张图片，请尝试 JPEG、PNG 或 WebP。",
+      model_not_ready: "去背景模型尚未就绪",
+      size_limit_unreachable: "降到最低质量仍超过体积上限",
+      invalid_workflow: "工作流配置无效。",
+      unknown_capability: "工作流包含不支持的步骤。",
+      cancelled: "已取消",
+      internal_error: "处理过程中出现错误，请重试。",
+    },
+    back: "返回模板列表",
+    notFound: "未找到模板",
+    steps: "处理步骤",
+    removeBackground: "去背景",
+    removeBackgroundHint: "先抠出主体，再填充目标背景色。",
+    modelConsent: (sizeMb) =>
+      `首次启用需下载约 ${sizeMb} MB 模型到本机浏览器缓存，之后可离线使用。`,
+    downloadModel: "下载并启用",
+    cancelDownload: "取消下载",
+    modelChecking: "正在检查本机模型缓存…",
+    modelReady: "模型已在本机就绪",
+    modelDownloading: (pct) =>
+      pct === null ? "正在下载模型…" : `正在下载模型（${pct}%）`,
+    modelUnsupported: "当前浏览器不支持本地去背景推理。",
+    modelError: "去背景模型下载失败，请检查网络后重试。",
+    dropTitle: "拖入或选择图片",
+    dropHint: "JPEG · PNG · WebP · 仅在本机处理",
+    choose: "选择图片",
+    addMore: "继续添加",
+    skippedFiles: (files) => `已跳过不支持的文件：${files}`,
+    start: "开始",
+    cancel: "取消",
+    downloadAll: "全部下载",
+    download: "下载",
+    retry: "重试",
+    remove: "移除",
+    clear: "清空",
+    status: {
+      pending: "待处理",
+      running: "处理中",
+      done: "已完成",
+      failed: "失败",
+      cancelled: "已取消",
+    },
+    stepProgress: (step, count) => `第 ${step} / ${count} 步`,
+    notUpscaled: "源图小于推荐尺寸，未放大",
+    duplicateEdit: "复制并编辑",
+    proSuffix: "Pro",
+    comingIn019: "即将推出（019）",
+  },
+});
+
+export type WorkflowMessages = (typeof workflowMessages)["en"];

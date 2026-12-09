@@ -1,4 +1,4 @@
-import { BG_ERRORS } from "../errors";
+import { BG_ERRORS } from "./errors";
 
 export type Background =
   | { kind: "transparent" }

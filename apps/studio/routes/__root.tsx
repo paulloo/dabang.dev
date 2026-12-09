@@ -3,12 +3,15 @@ import { useMessages } from "@repo/i18n";
 import { initAnalytics, isAnalyticsEnabled } from "@repo/plugin-sdk";
 import { createRootRoute, Link, Outlet } from "@tanstack/react-router";
 import { useEffect } from "react";
-import { AnalyticsNotice, AnalyticsToggle } from "@/components/AnalyticsNotice";
-import { EntitlementBridge } from "@/components/pro/EntitlementBridge";
-import { ProNavLink } from "@/components/pro/ProNavLink";
-import { LocaleSwitcher } from "@/components/LocaleSwitcher";
-import { shellMessages } from "@/lib/messages";
-import { ProLicenseProvider } from "@/lib/pro/pro-license";
+import {
+  AnalyticsNotice,
+  AnalyticsToggle,
+} from "../components/AnalyticsNotice";
+import { EntitlementBridge } from "../components/pro/EntitlementBridge";
+import { ProNavLink } from "../components/pro/ProNavLink";
+import { LocaleSwitcher } from "../components/LocaleSwitcher";
+import { shellMessages } from "../lib/messages";
+import { ProLicenseProvider } from "../lib/pro/pro-license";
 
 export const Route = createRootRoute({
   component: RootLayout,
@@ -49,13 +52,23 @@ function RootLayout() {
               </Link>
 
               <nav className="studio-tool-nav" aria-label={m.toolNav}>
-                <Link to="/image-optimize" activeProps={{ "aria-current": "page" }}>
+                <Link
+                  to="/image-optimize"
+                  activeProps={{ "aria-current": "page" }}
+                >
                   <ToolIcon type="image" />
                   <span>{m.image}</span>
                 </Link>
-                <Link to="/video-compress" activeProps={{ "aria-current": "page" }}>
+                <Link
+                  to="/video-compress"
+                  activeProps={{ "aria-current": "page" }}
+                >
                   <ToolIcon type="video" />
                   <span>{m.video}</span>
+                </Link>
+                <Link to="/workflows" activeProps={{ "aria-current": "page" }}>
+                  <ToolIcon type="workflows" />
+                  <span>{m.workflows}</span>
                 </Link>
                 <Link to="/ai-chat" activeProps={{ "aria-current": "page" }}>
                   <ToolIcon type="ai" />
@@ -85,7 +98,7 @@ function RootLayout() {
   );
 }
 
-function ToolIcon({ type }: { type: "image" | "video" | "ai" }) {
+function ToolIcon({ type }: { type: "image" | "video" | "workflows" | "ai" }) {
   if (type === "image") {
     return (
       <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -100,6 +113,16 @@ function ToolIcon({ type }: { type: "image" | "video" | "ai" }) {
       <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
         <rect x="3.5" y="5" width="17" height="14" rx="2.5" />
         <path d="m10 9 5 3-5 3V9Z" />
+      </svg>
+    );
+  }
+  if (type === "workflows") {
+    return (
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <rect x="3.5" y="4.5" width="6.5" height="6.5" rx="1.5" />
+        <rect x="14" y="4.5" width="6.5" height="6.5" rx="1.5" />
+        <rect x="8.75" y="13.5" width="6.5" height="6.5" rx="1.5" />
+        <path d="M10 7.75h4M12 11v2.5" />
       </svg>
     );
   }

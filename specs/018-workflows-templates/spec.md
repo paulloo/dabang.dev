@@ -2,7 +2,7 @@
 
 **Feature Branch**: `018-workflows-templates`
 **Created**: 2026-10-01
-**Status**: Draft（设计已与用户确认，待审阅 spec）
+**Status**: In Progress（代码与单测/组件测试完成，待 T029 多浏览器验证）
 **Depends on**: `017-pro-license`（Entitlement、预设与 zod 参数契约）、`009-background-remover`（抠图模型与推理）、`016-i18n`
 **Followed by**: `019`（自定义工作流编辑器，Pro）
 **Input**: 「首页写着工作流和模板即将推出，付费内容应该是工作流而不是单个工具的预设。继续完善。」
@@ -331,13 +331,13 @@ happy-dom 不支持 `OffscreenCanvas` 与 `createImageBitmap` 的真实编解码
 
 ## Success Criteria
 
-- [ ] `bun run test` 中本切片新增与改动的测试全部通过（预先存在的 `routes/models.test.tsx` 失败不计）
-- [ ] 各包 typecheck 无新增错误
-- [ ] 5 个模板端到端输出符合 FR-016 表中的尺寸、格式与体积要求
-- [ ] 输出不含 EXIF
-- [ ] 不开去背景时 Network 面板无任何请求；开启时只请求一次模型
-- [ ] background-remover 插件行为不变，测试全绿
-- [ ] 首页入口可用，PDF 知识库仍为"即将推出"
+- [x] `bun run test` 中本切片新增与改动的测试全部通过（预先存在的 `routes/models.test.tsx` 失败不计；当前 `models.test.tsx` 亦已通过）
+- [x] 各包 typecheck 无新增错误
+- [x] 5 个模板端到端输出符合 FR-016 表中的尺寸、格式与体积要求（运行器与编解码 mock 测试已覆盖；真实浏览器画布编解码待 T029 实测）
+- [ ] 输出不含 EXIF（编码路径已从像素重编码；待 T029 用带 EXIF 固件图在真实浏览器实测）
+- [ ] 不开去背景时 Network 面板无任何请求；开启时只请求一次模型（待 T029 真实浏览器 Network 面板确认）
+- [x] background-remover 插件行为不变，测试全绿
+- [x] 首页入口可用，PDF 知识库仍为"即将推出"
 - [ ] FR-016 表中"复核"列全部完成
 
 ## Open Questions

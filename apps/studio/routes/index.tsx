@@ -1,12 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Fragment, useMemo, useState } from "react";
 import { useLocale, useMessages, type Locale } from "@repo/i18n";
-import { catalogMessages, homeMessages } from "@/lib/messages";
+import { WORKFLOW_TEMPLATES } from "@repo/workflow-core";
+import { catalogMessages, homeMessages } from "../lib/messages";
 import {
   describeNetwork,
   pluginRegistry,
   pluginRoutes,
-} from "@/lib/plugin-registry";
+} from "../lib/plugin-registry";
 import {
   buildCatalog,
   filterCatalog,
@@ -16,13 +17,14 @@ import {
   presentCategories,
   type CatalogEntry,
   type ToolCategory,
-} from "@/lib/tool-catalog";
+} from "../lib/tool-catalog";
 
 export const Route = createFileRoute("/")({
   component: StudioHome,
 });
 
 function StudioHome() {
+  const locale: Locale = useLocale();
   const m = useMessages(homeMessages);
   const labels = useMessages(catalogMessages);
   const catalog = useMemo(() => buildCatalog(pluginRegistry, pluginRoutes), []);
@@ -159,10 +161,14 @@ function StudioHome() {
       </section>
 
       <section className="studio-next" aria-label={m.nextLabel}>
-        <article className="studio-scaffold">
+        <article className="studio-scaffold studio-scaffold-live">
           <header>
-            <span className="studio-tag-soon">{m.coming}</span>
-            <h3>{m.workflowsTitle}</h3>
+            <Link className="studio-scaffold-link" to="/workflows">
+              <h3>{m.workflowsTitle}</h3>
+            </Link>
+            <span className="studio-scaffold-open" aria-hidden="true">
+              {m.open} <i>→</i>
+            </span>
           </header>
           <p>{m.workflowsBody}</p>
           <div className="studio-flow" aria-hidden="true">
@@ -177,16 +183,29 @@ function StudioHome() {
 
         <article className="studio-scaffold">
           <header>
-            <span className="studio-tag-soon">{m.coming}</span>
             <h3>{m.templatesTitle}</h3>
           </header>
           <p>{m.templatesBody}</p>
-          {/* Real-scenario templates the platform will ship (strategy §6, layer 3),
-              shown as a scaffold so the vision is legible before the engine exists. */}
           <ul className="studio-template-list">
-            {m.templates.map((scenario) => (
-              <li key={scenario}>{scenario}</li>
+            {WORKFLOW_TEMPLATES.map((template) => (
+              <li key={template.id}>
+                <Link
+                  to="/workflows/$templateId"
+                  params={{ templateId: template.id }}
+                  className="studio-template-chip"
+                >
+                  {template.name[locale]}
+                </Link>
+              </li>
             ))}
+            <li
+              key="pdf-knowledge-base"
+              className="studio-template-chip is-soon"
+              aria-disabled="true"
+            >
+              <span>{m.pdfKnowledgeBase}</span>
+              <span className="studio-tag-soon">{m.coming}</span>
+            </li>
           </ul>
         </article>
       </section>

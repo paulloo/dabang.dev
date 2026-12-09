@@ -88,6 +88,7 @@ export const shellMessages = defineMessages({
     toolNav: "Local tools",
     image: "Image",
     video: "Video",
+    workflows: "Workflows",
     ai: "Local AI",
     trust: "Local processing",
     language: "Language",
@@ -98,6 +99,7 @@ export const shellMessages = defineMessages({
     toolNav: "本地工具",
     image: "图片",
     video: "视频",
+    workflows: "工作流",
     ai: "本地 AI",
     trust: "本地处理",
     language: "语言",
@@ -126,8 +128,8 @@ export const homeMessages = defineMessages({
     all: "All",
     noMatch: (query: string) => `No tools match “${query}”.`,
     clearSearch: "Clear search",
-    nextLabel: "Coming to the workspace",
-    coming: "Coming",
+    nextLabel: "Workflows and templates",
+    coming: "Coming soon",
     workflowsTitle: "Workflows",
     workflowsBody:
       "Chain tools into one repeatable flow — import → resize → convert → clean → export — and run it in a single pass.",
@@ -135,14 +137,7 @@ export const homeMessages = defineMessages({
     templatesTitle: "Templates",
     templatesBody:
       "One-click presets tuned for real scenarios, so the right settings are already chosen for you.",
-    templates: [
-      "TikTok Shop product images",
-      "Amazon listing images",
-      "Shopify product photos",
-      "Xiaohongshu post images",
-      "YouTube thumbnails",
-      "PDF knowledge base",
-    ],
+    pdfKnowledgeBase: "PDF knowledge base",
     stripLabel: "Why local-first",
     strip: [
       ["No upload", "Files are processed on this device."],
@@ -175,7 +170,7 @@ export const homeMessages = defineMessages({
     all: "全部",
     noMatch: (query: string) => `没有匹配“${query}”的工具。`,
     clearSearch: "清除搜索",
-    nextLabel: "即将加入工作台",
+    nextLabel: "工作流与模板",
     coming: "即将推出",
     workflowsTitle: "工作流",
     workflowsBody:
@@ -183,14 +178,7 @@ export const homeMessages = defineMessages({
     flowSteps: ["导入", "缩放", "WebP", "清除 EXIF", "ZIP"],
     templatesTitle: "模板",
     templatesBody: "针对真实场景调好的一键预设，合适的参数已经替你选好。",
-    templates: [
-      "TikTok Shop 商品图",
-      "亚马逊商品详情图",
-      "Shopify 商品照片",
-      "小红书笔记配图",
-      "YouTube 缩略图",
-      "PDF 知识库",
-    ],
+    pdfKnowledgeBase: "PDF 知识库",
     stripLabel: "为什么本地优先",
     strip: [
       ["无需上传", "文件就在这台设备上处理。"],

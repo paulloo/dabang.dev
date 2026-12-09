@@ -2,7 +2,7 @@
 
 **Feature Branch**: `010-analytics`
 **Created**: 2026-08-05
-**Status**: Draft
+**Status**: Shipped
 **Input**: 战略文档《Dabang.dev 产品战略与执行规划》第十六章已定义核心指标（北极星 = Weekly Successful Local Jobs），但代码库目前**零埋点**，这些指标一个都算不出来。本切片建立能真实测出这些指标的统计管线，且不违背 local-first 的隐私承诺。
 
 ## Overview

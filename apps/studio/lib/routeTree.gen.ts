@@ -21,7 +21,9 @@ import { Route as ImageAdjustRouteImport } from './../routes/image-adjust'
 import { Route as BackgroundRemoverRouteImport } from './../routes/background-remover'
 import { Route as AiChatRouteImport } from './../routes/ai-chat'
 import { Route as IndexRouteImport } from './../routes/index'
+import { Route as WorkflowsIndexRouteImport } from './../routes/workflows/index'
 import { Route as ProIndexRouteImport } from './../routes/pro/index'
+import { Route as WorkflowsTemplateIdRouteImport } from './../routes/workflows/$templateId'
 import { Route as ProSuccessRouteImport } from './../routes/pro/success'
 
 const VideoResizeRoute = VideoResizeRouteImport.update({
@@ -84,9 +86,19 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const WorkflowsIndexRoute = WorkflowsIndexRouteImport.update({
+  id: '/workflows/',
+  path: '/workflows/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProIndexRoute = ProIndexRouteImport.update({
   id: '/pro/',
   path: '/pro/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WorkflowsTemplateIdRoute = WorkflowsTemplateIdRouteImport.update({
+  id: '/workflows/$templateId',
+  path: '/workflows/$templateId',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ProSuccessRoute = ProSuccessRouteImport.update({
@@ -109,7 +121,9 @@ export interface FileRoutesByFullPath {
   '/video-compress': typeof VideoCompressRoute
   '/video-resize': typeof VideoResizeRoute
   '/pro/success': typeof ProSuccessRoute
+  '/workflows/$templateId': typeof WorkflowsTemplateIdRoute
   '/pro/': typeof ProIndexRoute
+  '/workflows/': typeof WorkflowsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -125,7 +139,9 @@ export interface FileRoutesByTo {
   '/video-compress': typeof VideoCompressRoute
   '/video-resize': typeof VideoResizeRoute
   '/pro/success': typeof ProSuccessRoute
+  '/workflows/$templateId': typeof WorkflowsTemplateIdRoute
   '/pro': typeof ProIndexRoute
+  '/workflows': typeof WorkflowsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -142,7 +158,9 @@ export interface FileRoutesById {
   '/video-compress': typeof VideoCompressRoute
   '/video-resize': typeof VideoResizeRoute
   '/pro/success': typeof ProSuccessRoute
+  '/workflows/$templateId': typeof WorkflowsTemplateIdRoute
   '/pro/': typeof ProIndexRoute
+  '/workflows/': typeof WorkflowsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -160,7 +178,9 @@ export interface FileRouteTypes {
     | '/video-compress'
     | '/video-resize'
     | '/pro/success'
+    | '/workflows/$templateId'
     | '/pro/'
+    | '/workflows/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -176,7 +196,9 @@ export interface FileRouteTypes {
     | '/video-compress'
     | '/video-resize'
     | '/pro/success'
+    | '/workflows/$templateId'
     | '/pro'
+    | '/workflows'
   id:
     | '__root__'
     | '/'
@@ -192,7 +214,9 @@ export interface FileRouteTypes {
     | '/video-compress'
     | '/video-resize'
     | '/pro/success'
+    | '/workflows/$templateId'
     | '/pro/'
+    | '/workflows/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -209,7 +233,9 @@ export interface RootRouteChildren {
   VideoCompressRoute: typeof VideoCompressRoute
   VideoResizeRoute: typeof VideoResizeRoute
   ProSuccessRoute: typeof ProSuccessRoute
+  WorkflowsTemplateIdRoute: typeof WorkflowsTemplateIdRoute
   ProIndexRoute: typeof ProIndexRoute
+  WorkflowsIndexRoute: typeof WorkflowsIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -298,11 +324,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/workflows/': {
+      id: '/workflows/'
+      path: '/workflows'
+      fullPath: '/workflows/'
+      preLoaderRoute: typeof WorkflowsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/pro/': {
       id: '/pro/'
       path: '/pro'
       fullPath: '/pro/'
       preLoaderRoute: typeof ProIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/workflows/$templateId': {
+      id: '/workflows/$templateId'
+      path: '/workflows/$templateId'
+      fullPath: '/workflows/$templateId'
+      preLoaderRoute: typeof WorkflowsTemplateIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/pro/success': {
@@ -329,7 +369,9 @@ const rootRouteChildren: RootRouteChildren = {
   VideoCompressRoute: VideoCompressRoute,
   VideoResizeRoute: VideoResizeRoute,
   ProSuccessRoute: ProSuccessRoute,
+  WorkflowsTemplateIdRoute: WorkflowsTemplateIdRoute,
   ProIndexRoute: ProIndexRoute,
+  WorkflowsIndexRoute: WorkflowsIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

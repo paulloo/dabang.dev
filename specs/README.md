@@ -35,7 +35,7 @@
 | 007 | video-crop-canvas | Shipped | 004, 006 | ✅ | ✅ | 2026-07-29 | 2026-07-30 |
 | 008 | pdf-toolkit | Shipped | 004 | ❌ | — | 2026-08-03 | 2026-08-03 |
 | 009 | background-remover | Shipped | 004 | ❌ | — | 2026-08-03 | 2026-08-03 |
-| 010 | analytics | **In Review** | 004 | ❌ | — | 2026-08-05 | 2026-08-05 |
+| 010 | analytics | Shipped | 004 | ✅ | — | 2026-08-05 | 2026-12-09 |
 | 011 | image-adjust | Shipped | 005 | ❌ | — | 2026-08-12 | 2026-08-12 |
 | 012 | image-mosaic | Shipped | 005 | ✅ | ✅ | 2026-09-05 | 2026-09-05 |
 | 013 | image-watermark | Shipped | 005 | ✅ | ✅ | 2026-09-05 | 2026-09-08 |
@@ -43,19 +43,17 @@
 | 015 | pdf-watermark-page-numbers | Verified | 013, 014 | ❌ | ✅ | 2026-09-17 | 2026-09-17 |
 | 016 | i18n | **Shipped（档案缺失）** | 004 | ❌ | ❌ | 2026-09-25 | 2026-09-25 |
 | 017 | pro-license | Verified | 004, 013/015, 016 | ❌ | ✅ | 2026-09-29 | 2026-09-30 |
-| 018 | workflows-templates | **In Review（规格未实现）** | 017, 009, 016 | ✅ | ❌ | 2026-10-01 | 2026-10-12 |
+| 018 | workflows-templates | **In Progress**（代码与单测完成，待 T029 浏览器验证） | 017, 009, 016 | ✅ | ❌ | 2026-10-01 | 2026-12-09 |
 
 ---
 
 ## 3. 三个必须知晓的严重问题
 
-### 🔴 P0 — 018 声明完成，实为未实现
+### 🟡 P0（代码已实现，待 T029 浏览器验证）— 018 原误判已纠正并完成代码实现
 
-- **事实**：`specs/018-workflows-templates/` 承诺新包 `packages/workflow-core` 与 `packages/segment-core`，含 FR-001～FR-021 共 21 条功能需求、5 个内置模板、2 条新路由。
-- **核实结果**：上述两个包在 git 全历史中**从未被创建**；`apps/studio` 下无任何 workflow 路由与组件；无 `browser-verification.md`。
-- **成因**：2026-10-12 的合并提交 `2abb7f16` 标题为 `Merge branch '018-workflows-templates'`，但其实际内容是 **shop-assistant 功能的 21 个文件**。分支名与内容不符，合并被误当作 018 的交付。
-- **影响**：路线图中"让能力可组合"的核心目标尚未落地；首页"工作流/模板即将推出"的承诺仍未兑现；018 的 3 个 Open Questions 悬空未决。
-- **处置**：状态回退为 `In Review`，见 `specs/018-workflows-templates/tasks.md` 的重新排期。
+- **背景**：2026-10-18 审计发现 2026-10-12 提交 `2abb7f16`（`Merge branch '018-workflows-templates'`）实为 shop-assistant 改动，当时 018 尚未实现，已回退为 `In Review` 并按 `tasks.md` 重新排期。
+- **进展（2026-12-09）**：已完成 `packages/segment-core`、`packages/workflow-core`、`apps/studio/workers/workflow.worker.ts`、5 个内置图片模板、`apps/studio/routes/workflows/`、首页入口及对应单元测试与组件测试（`npx tsc -b`、全量构建与 Vitest 全绿）；同时 Shop Assistant 已抽离至独立仓库 `dabang-shop-assistant`。
+- **当前门禁**：状态现为 **`In Progress`**。尚待 **T029 真实多浏览器验证（Chrome / Firefox / Safari，并产出 `browser-verification.md`）**、**T002（OQ-001~003 实测定稿）** 与 **T022（FR-016 官方卖家规范复核）**；上述完成前不得标为 `Shipped`。
 
 ### 🟠 P1 — 依赖断裂：016-i18n 目录不存在
 
@@ -92,7 +90,7 @@
 | 020 | MCP 接口（本地） | 018 + 019 | 复用工作流数据 |
 | — | PDF 知识库模板 | 需 OCR 与文本提取 | 首页仍显示"即将推出" |
 
-> 010-analytics 处于 `In Review`，是 019/020 之前应优先关闭的前置项 —— 没有数据就无法判断 018 的模板是否真的被使用。
+> 010-analytics 已于 2026-12-09 完成 Studio 埋点、`/e` 采集管线与可观测性接入（`767be81`）并标记为 `Shipped`，解除 019/020 前置阻塞。
 
 ---
 
@@ -119,9 +117,9 @@
 | 007-video-crop-canvas | Draft | Shipped |
 | 008-pdf-toolkit | Draft | Shipped |
 | 009-background-remover | Draft | Shipped |
-| 010-analytics | Draft | In Review（管线未闭环） |
+| 010-analytics | Shipped（已于 2026-12-09 同步） | Shipped |
 | 014-pdf-page-tools | Draft | Shipped |
-| 018-workflows-templates | Draft（待审阅） | In Review（实现未开始） |
+| 018-workflows-templates | In Progress（已于 2026-12-09 同步） | In Progress（代码与单测完成，待 T029 浏览器验证） |
 
 **为何未直接改**：本工作区位于 WSL 挂载盘（`//wsl.localhost/...`），当前工具链对**已有文件的原地覆盖**受限
 （`sed -i` 的 rename、`Edit` 的备份写入、脚本直写均被拒绝），仅支持创建新文件。
@@ -139,10 +137,10 @@
 
 | # | 事项 | 建议动作 | 优先级 |
 |---|---|---|---|
-| 1 | 018 实现未启动 | 按 `tasks.md` 排期，独占一个迭代（8–12 天） | 🔴 P0 |
-| 2 | 11 个 spec 状态失真 | 按第 7 节人工修正 | 🔴 P0 |
+| 1 | 018 待多浏览器验证 | 代码与单测/组件测试已完成，待执行 T029（Chrome/Firefox/Safari 实测与 `browser-verification.md`）、T002、T022 后升为 `Shipped` | 🟠 P1 |
+| 2 | 其余历史 spec 状态字段失真 | 按第 7 节人工修正（010、018 已同步） | 🟠 P1 |
 | 3 | 003 为空模板 | 补写或归档 | 🟠 P1 |
 | 4 | 016 档案 | ✅ 已于 2026-10-18 补写 | ✅ 完成 |
-| 5 | 010-analytics 未闭环 | 排入下一迭代（019 的前置） | 🟠 P1 |
+| 5 | 010-analytics 闭环 | ✅ 已于 2026-12-09 完成 Studio 埋点与 `/e` 采集管线（`767be81`） | ✅ 完成 |
 | 6 | 验证覆盖率 33% | DoD 强制浏览器验证 | 🟠 P1 |
 | 7 | 003 的 `Created: [DATE]` 占位符 | 回填 2026-01-13 | 🟡 P2 |
