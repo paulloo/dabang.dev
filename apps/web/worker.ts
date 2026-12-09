@@ -8,6 +8,11 @@
  * See docs/adr/001-auth-hint-cookie.md
  */
 
+import {
+  createStructuredLogger,
+  redactUrlPath,
+  serializeError,
+} from "@repo/core";
 import { Hono } from "hono";
 import { getCookie } from "hono/cookie";
 import {
@@ -25,9 +30,49 @@ interface Env {
   API_SERVICE: Fetcher;
   // Shared secret used to derive/verify per-client demo access tokens.
   DEMO_ACCESS_SECRET: string;
+  ENVIRONMENT?: string;
 }
 
 const app = new Hono<{ Bindings: Env }>();
+
+type CloudflareRequest = Request & {
+  cf?: { colo?: string; country?: string };
+};
+
+app.use(async (c, next) => {
+  const start = Date.now();
+  await next();
+  const cf = (c.req.raw as CloudflareRequest).cf;
+  const logger = createStructuredLogger({
+    service: "dabang-dev-web",
+    env: c.env?.ENVIRONMENT,
+  });
+  logger.logRequest({
+    requestId: c.req.header("cf-ray"),
+    method: c.req.method,
+    url: c.req.url,
+    status: c.res.status,
+    durationMs: Date.now() - start,
+    ...(typeof cf?.colo === "string" ? { colo: cf.colo } : {}),
+    ...(typeof cf?.country === "string" ? { country: cf.country } : {}),
+  });
+});
+
+app.onError((err, c) => {
+  const logger = createStructuredLogger({
+    service: "dabang-dev-web",
+    env: c.env?.ENVIRONMENT,
+  });
+  logger.error({
+    event: "unhandled_exception",
+    requestId: c.req.header("cf-ray"),
+    method: c.req.method,
+    path: redactUrlPath(c.req.url),
+    status: 500,
+    error: serializeError(err),
+  });
+  return c.text("Internal Server Error", 500);
+});
 
 // Token-gated client demo bundles served at /<slug>/demos.
 // Requires a valid signed cookie or ?token=; otherwise 401. Only effective because

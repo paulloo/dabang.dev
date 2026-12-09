@@ -6,10 +6,20 @@
   "compatibility_date": "2025-08-15",
   "compatibility_flags": [],
   "workers_dev": false,
+  "upload_source_maps": true,
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "logs": {
+      "enabled": true,
+      "invocation_logs": true,
+      "persist": true
+    }
+  },
 
   // [WORKER]
-  // Only /api/* runs this script (run_worker_first); all other paths are
-  // served directly from assets, same pattern as apps/web/worker.ts.
+  // Only /api/* and /e reach this script (run_worker_first); all other paths
+  // are served directly from assets, same pattern as apps/web/worker.ts.
   "main": "./worker/index.ts",
 
   // [ASSETS]
@@ -19,8 +29,14 @@
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": ["/api/*", "/e"]
   },
+
+  // [ANALYTICS]
+  // Privacy-first local tool job telemetry (see specs/010-analytics/spec.md).
+  "analytics_engine_datasets": [
+    { "binding": "STUDIO_EVENTS", "dataset": "dabang_studio_events" }
+  ],
 
   // [PRO] Non-secret config. Secrets: `wrangler secret put CREEM_API_KEY`
   // and `wrangler secret put PRO_SIGNING_JWK`. Empty product id makes

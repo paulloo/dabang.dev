@@ -5,7 +5,6 @@
  */
 
 import { Hono } from "hono";
-import { logger } from "hono/logger";
 import { requestId } from "hono/request-id";
 import { secureHeaders } from "hono/secure-headers";
 import { parseArgs } from "node:util";
@@ -15,7 +14,11 @@ import { createAuth } from "./lib/auth.js";
 import type { AppContext } from "./lib/context.js";
 import { createDb } from "./lib/db.js";
 import type { Env } from "./lib/env.js";
-import { errorHandler, notFoundHandler } from "./lib/middleware.js";
+import {
+  errorHandler,
+  notFoundHandler,
+  structuredRequestLogger,
+} from "./lib/middleware.js";
 
 const { values: args } = parseArgs({
   args: Bun.argv.slice(2),
@@ -38,14 +41,7 @@ app.notFound(notFoundHandler);
 // Standard middleware
 app.use(secureHeaders());
 app.use(requestId());
-app.use(async (c, next) => {
-  if (
-    c.req.path === "/tiktok/callback" ||
-    c.req.path.startsWith("/api/shop-assistant/")
-  )
-    return next();
-  return logger()(c, next);
-});
+app.use(structuredRequestLogger("dabang-dev-api-dev"));
 
 // persist:true maintains state across restarts in .wrangler directory
 const cf = await getPlatformProxy<CloudflareEnv>({

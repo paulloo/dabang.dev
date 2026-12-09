@@ -7,6 +7,15 @@
   "compatibility_date": "2025-08-15",
   "compatibility_flags": [],
   "workers_dev": false,
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "logs": {
+      "enabled": true,
+      "invocation_logs": true,
+      "persist": true
+    }
+  },
 
   // [ASSETS]
   // Serves bundled JavaScript, CSS, images, and other static assets.

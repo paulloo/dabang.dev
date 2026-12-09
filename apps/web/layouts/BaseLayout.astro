@@ -49,6 +49,9 @@ const structuredData = {
   description,
 };
 
+const cfAnalyticsToken =
+  import.meta.env.PUBLIC_CF_WEB_ANALYTICS_TOKEN?.trim() || "";
+
 const nav = [
   { label: t.nav.work, href: `${path === "/" ? "" : localizePath("/", locale)}#work` },
   { label: "Shop Assistant", href: localizePath("/shop-assistant", locale) },
@@ -103,6 +106,23 @@ const nav = [
     <meta property="twitter:description" content={description} />
     <meta property="twitter:image" content={new URL(image, Astro.url)} />
     <script type="application/ld+json" set:html={JSON.stringify(structuredData)} />
+    {
+      cfAnalyticsToken && (
+        <script
+          defer
+          src="https://static.cloudflareinsights.com/beacon.min.js"
+          data-cf-beacon={JSON.stringify({ token: cfAnalyticsToken })}
+        />
+      )
+    }
+    <script>
+      import { createClientErrorReporter } from "@repo/core";
+      const reporter = createClientErrorReporter({
+        app: "web",
+        endpoint: "/api/client-logs",
+      });
+      reporter.installGlobalHandlers();
+    </script>
   </head>
   <body>
     <div class="scroll-progress" data-scroll-progress aria-hidden="true"></div>

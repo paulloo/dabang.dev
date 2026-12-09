@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useRef } from "react";
+import { usePluginId } from "./analytics/context";
+import { WORKER_TERMINATED_MESSAGE } from "./analytics/events";
+import { trackJobEnd, trackJobStart } from "./analytics/track";
 import type { PluginWorkerRequest, PluginWorkerResponse } from "./worker-protocol";
 
 type ProgressHandler = (progress: number, message?: string) => void;
@@ -20,6 +23,10 @@ export function usePluginWorker(createWorker: () => Worker) {
   const createWorkerRef = useRef(createWorker);
   createWorkerRef.current = createWorker;
 
+  const pluginId = usePluginId();
+  const pluginIdRef = useRef(pluginId);
+  pluginIdRef.current = pluginId;
+
   useEffect(() => {
     const pendingRejects = pendingRejectsRef.current;
     return () => {
@@ -27,7 +34,7 @@ export function usePluginWorker(createWorker: () => Worker) {
       // the worker is about to be terminated, so no "done"/"error" message will
       // ever arrive to resolve/reject their promise. Reject them explicitly first.
       for (const reject of pendingRejects.values()) {
-        reject(new Error("Worker terminated before request completed"));
+        reject(new Error(WORKER_TERMINATED_MESSAGE));
       }
       pendingRejects.clear();
       workerRef.current?.terminate();
@@ -76,8 +83,43 @@ export function usePluginWorker(createWorker: () => Worker) {
   ): Promise<TResult> {
     const worker = ensureWorker();
     const requestId = crypto.randomUUID();
+    const activePluginId = pluginIdRef.current;
+    const startedAt = activePluginId
+      ? trackJobStart({ pluginId: activePluginId, jobType: type })
+      : Date.now();
 
     return new Promise<TResult>((resolve, reject) => {
+      let settled = false;
+
+      const finishSuccess = (result: TResult): void => {
+        if (settled) return;
+        settled = true;
+        if (activePluginId) {
+          trackJobEnd({
+            pluginId: activePluginId,
+            jobType: type,
+            outcome: "done",
+            durationMs: Date.now() - startedAt,
+          });
+        }
+        resolve(result);
+      };
+
+      const finishError = (reason: unknown): void => {
+        if (settled) return;
+        settled = true;
+        if (activePluginId) {
+          trackJobEnd({
+            pluginId: activePluginId,
+            jobType: type,
+            outcome: "error",
+            durationMs: Date.now() - startedAt,
+            error: reason,
+          });
+        }
+        reject(reason);
+      };
+
       function handleMessage(event: MessageEvent<PluginWorkerResponse<TResult>>) {
         const message = event.data;
         if (message.requestId !== requestId) return;
@@ -88,12 +130,12 @@ export function usePluginWorker(createWorker: () => Worker) {
         worker.removeEventListener("message", handleMessage);
         pendingRejectsRef.current.delete(requestId);
         if (message.status === "done") {
-          resolve(message.result);
+          finishSuccess(message.result);
         } else {
-          reject(new Error(message.message));
+          finishError(new Error(message.message));
         }
       }
-      pendingRejectsRef.current.set(requestId, reject);
+      pendingRejectsRef.current.set(requestId, finishError);
       worker.addEventListener("message", handleMessage);
       const request: PluginWorkerRequest<TPayload> = { requestId, type, payload };
       worker.postMessage(request, { transfer });

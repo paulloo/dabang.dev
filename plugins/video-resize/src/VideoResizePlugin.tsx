@@ -1,4 +1,9 @@
 import { useMessages } from "@repo/i18n";
+import {
+  trackJobEnd,
+  trackJobStart,
+  usePluginId,
+} from "@repo/plugin-sdk";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   BatchSummaryPanel,
@@ -118,6 +123,7 @@ function LabeledSelect<T extends string | number>({
 
 export function VideoResizePlugin() {
   const m = useMessages(resizeMessages);
+  const pluginId = usePluginId() ?? "video-resize";
   const coreMessages = useMessages(videoCoreMessages);
   const [mode, setMode] = useState<FrameSettings["mode"]>("ratio");
   const [ratio, setRatio] = useState<Ratio>("9:16");
@@ -161,55 +167,88 @@ export function VideoResizePlugin() {
       file: File,
       callbacks: ConvertCallbacks,
     ): Promise<ConversionOutput> => {
-      const source = await probeVideo(file);
-      if (!source.canDecode) throw new Error(describeUndecodable(source));
+      const jobType = settings.mode === "scale" ? "scale" : "resize";
+      const batchSize = Math.max(1, queueRef.current.length);
+      const startedAt = trackJobStart({
+        pluginId,
+        jobType,
+        sizeBytes: file.size,
+        batchSize,
+      });
 
-      const frameSize = resolveFrame(settings, source);
+      try {
+        const source = await probeVideo(file);
+        if (!source.canDecode) throw new Error(describeUndecodable(source));
 
-      // Scale mode always outputs the full source frame (spec: 「百分比模式按源
-      // 比例整幅输出，无需取景」) — a stored ratio-mode `views` entry must NOT be
-      // applied here, or switching modes would silently re-crop the export
-      // even though the canvas shows (and its disabled hint promises) a full
-      // frame. Omitting `crop` entirely is also cheaper than passing a
-      // no-op full-frame rectangle through mediabunny.
-      if (settings.mode === "scale") {
-        const request = toConversionRequest(settings, output, quality, source);
-        const { plan } = await pickOutputPlan(request, source, file.name);
-        callbacks.onLog?.(
-          m.log.scaled(
-            file.name,
-            `${source.width}×${source.height}`,
-            `${frameSize.width}×${frameSize.height}`,
-          ),
-        );
-        return convertVideo(file, plan, callbacks);
+        const frameSize = resolveFrame(settings, source);
+
+        // Scale mode always outputs the full source frame (spec: 「百分比模式按源
+        // 比例整幅输出，无需取景」) — a stored ratio-mode `views` entry must NOT be
+        // applied here, or switching modes would silently re-crop the export
+        // even though the canvas shows (and its disabled hint promises) a full
+        // frame. Omitting `crop` entirely is also cheaper than passing a
+        // no-op full-frame rectangle through mediabunny.
+        let result: ConversionOutput;
+        if (settings.mode === "scale") {
+          const request = toConversionRequest(settings, output, quality, source);
+          const { plan } = await pickOutputPlan(request, source, file.name);
+          callbacks.onLog?.(
+            m.log.scaled(
+              file.name,
+              `${source.width}×${source.height}`,
+              `${frameSize.width}×${frameSize.height}`,
+            ),
+          );
+          result = await convertVideo(file, plan, callbacks);
+        } else {
+          const item = queueRef.current.find((entry) => entry.file === file);
+          const view = item
+            ? (views[item.id] ?? DEFAULT_CROP_VIEW)
+            : DEFAULT_CROP_VIEW;
+          const crop = viewToCrop(view, frameSize, source);
+
+          const request = toConversionRequest(
+            settings,
+            output,
+            quality,
+            source,
+            crop,
+          );
+          const { plan } = await pickOutputPlan(request, source, file.name);
+          callbacks.onLog?.(
+            m.log.cropped(
+              file.name,
+              `${source.width}×${source.height}`,
+              `${crop.width}×${crop.height}`,
+              `${frameSize.width}×${frameSize.height}`,
+            ),
+          );
+          result = await convertVideo(file, plan, callbacks);
+        }
+
+        trackJobEnd({
+          pluginId,
+          jobType,
+          sizeBytes: file.size,
+          batchSize,
+          outcome: "done",
+          durationMs: Date.now() - startedAt,
+        });
+        return result;
+      } catch (error) {
+        trackJobEnd({
+          pluginId,
+          jobType,
+          sizeBytes: file.size,
+          batchSize,
+          outcome: "error",
+          durationMs: Date.now() - startedAt,
+          error,
+        });
+        throw error;
       }
-
-      const item = queueRef.current.find((entry) => entry.file === file);
-      const view = item
-        ? (views[item.id] ?? DEFAULT_CROP_VIEW)
-        : DEFAULT_CROP_VIEW;
-      const crop = viewToCrop(view, frameSize, source);
-
-      const request = toConversionRequest(
-        settings,
-        output,
-        quality,
-        source,
-        crop,
-      );
-      const { plan } = await pickOutputPlan(request, source, file.name);
-      callbacks.onLog?.(
-        m.log.cropped(
-          file.name,
-          `${source.width}×${source.height}`,
-          `${crop.width}×${crop.height}`,
-          `${frameSize.width}×${frameSize.height}`,
-        ),
-      );
-      return convertVideo(file, plan, callbacks);
     },
-    [m, output, quality, settings, views],
+    [m, output, pluginId, quality, settings, views],
   );
 
   const queue = useVideoQueue({ convert, probe: probeVideo });

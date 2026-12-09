@@ -1,6 +1,11 @@
 import { useMessages } from "@repo/i18n";
+import {
+  trackJobEnd,
+  trackJobStart,
+  usePluginId,
+} from "@repo/plugin-sdk";
 import { PresetBar, usePresets } from "@repo/plugin-sdk/presets";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import {
   BatchSummaryPanel,
   BoltIcon,
@@ -50,6 +55,8 @@ type CompressMessages = (typeof compressMessages)["en"];
 
 export function VideoCompressPlugin() {
   const m = useMessages(compressMessages);
+  const pluginId = usePluginId() ?? "video-compress";
+  const batchSizeRef = useRef(1);
   const [quality, setQuality] = useState<QualityLevel>(DEFAULT_OPTIONS.quality);
   // A 720p cap is a sensible "compress for web" default. It clamps the LONGEST
   // side and never upscales, so smaller sources are untouched.
@@ -80,23 +87,53 @@ export function VideoCompressPlugin() {
       file: File,
       callbacks: ConvertCallbacks,
     ): Promise<ConversionOutput> => {
-      const source = await probeVideo(file);
-      if (!source.canDecode) throw new Error(describeUndecodable(source));
-      const request = toConversionRequest(settings, source);
-      const { plan } = await pickOutputPlan(request, source, file.name);
-      callbacks.onLog?.(
-        m.sourceLog(
-          source.width,
-          source.height,
-          source.codec ?? m.unknownCodec,
-        ),
-      );
-      return convertVideo(file, plan, callbacks);
+      const batchSize = batchSizeRef.current;
+      const startedAt = trackJobStart({
+        pluginId,
+        jobType: "compress",
+        sizeBytes: file.size,
+        batchSize,
+      });
+      try {
+        const source = await probeVideo(file);
+        if (!source.canDecode) throw new Error(describeUndecodable(source));
+        const request = toConversionRequest(settings, source);
+        const { plan } = await pickOutputPlan(request, source, file.name);
+        callbacks.onLog?.(
+          m.sourceLog(
+            source.width,
+            source.height,
+            source.codec ?? m.unknownCodec,
+          ),
+        );
+        const output = await convertVideo(file, plan, callbacks);
+        trackJobEnd({
+          pluginId,
+          jobType: "compress",
+          sizeBytes: file.size,
+          batchSize,
+          outcome: "done",
+          durationMs: Date.now() - startedAt,
+        });
+        return output;
+      } catch (error) {
+        trackJobEnd({
+          pluginId,
+          jobType: "compress",
+          sizeBytes: file.size,
+          batchSize,
+          outcome: "error",
+          durationMs: Date.now() - startedAt,
+          error,
+        });
+        throw error;
+      }
     },
-    [m, settings],
+    [m, pluginId, settings],
   );
 
   const queue = useVideoQueue({ convert, probe: probeVideo });
+  batchSizeRef.current = Math.max(1, queue.items.length);
 
   const start = useCallback(async () => {
     const invalid = settingsError(settings);

@@ -5,7 +5,6 @@
  */
 
 import { Hono } from "hono";
-import { logger } from "hono/logger";
 import { requestId } from "hono/request-id";
 import { secureHeaders } from "hono/secure-headers";
 export { ShopMessageScheduler } from "./lib/shop-assistant/scheduler";
@@ -19,6 +18,7 @@ import {
   errorHandler,
   notFoundHandler,
   requestIdGenerator,
+  structuredRequestLogger,
 } from "./lib/middleware.js";
 
 type CloudflareEnv = Cloudflare.Env & Env;
@@ -35,15 +35,8 @@ worker.notFound(notFoundHandler);
 // Standard middleware
 worker.use(secureHeaders());
 worker.use(requestId({ generator: requestIdGenerator }));
-// Hono's default logger includes query strings; OAuth codes/state must be redacted.
-worker.use(async (c, next) => {
-  if (
-    c.req.path === "/tiktok/callback" ||
-    c.req.path.startsWith("/api/shop-assistant/")
-  )
-    return next();
-  return logger()(c, next);
-});
+// Structured JSON request logger (redacts query strings automatically for all routes).
+worker.use(structuredRequestLogger("dabang-dev-api"));
 
 // Initialize shared context for all requests
 worker.use(async (c, next) => {

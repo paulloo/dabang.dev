@@ -1,10 +1,13 @@
 import { z } from "zod";
+import type { AnalyticsEngineDataPoint } from "../lib/analytics-datapoint";
 import { PRO_MODES, type ProMode, type PublicJwk } from "../lib/pro/token-core";
 
 // Minimal structural types instead of @cloudflare/workers-types, so this file
 // type-checks under the Studio's DOM tsconfig.
 export type WorkerEnv = {
   ASSETS: { fetch(request: Request): Promise<Response> };
+  STUDIO_EVENTS?: { writeDataPoint(point: AnalyticsEngineDataPoint): void };
+  ENVIRONMENT?: string;
   PRO_RATE_LIMITER?: { limit(options: { key: string }): Promise<{ success: boolean }> };
   CREEM_API_KEY?: string;
   PRO_SIGNING_JWK?: string;

@@ -13,6 +13,7 @@ interface ImportMetaEnv {
   readonly VITE_GA_MEASUREMENT_ID: string;
   readonly VITE_LANDING_WS_ENABLED?: string;
   readonly VITE_LANDING_WS_URL?: string;
+  readonly VITE_CF_WEB_ANALYTICS_TOKEN?: string;
 }
 
 declare module "relay-runtime" {

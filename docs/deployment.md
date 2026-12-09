@@ -489,3 +489,21 @@ After deployment:
 - [Wrangler CLI Reference](https://developers.cloudflare.com/workers/wrangler/)
 - [Hyperdrive Documentation](https://developers.cloudflare.com/hyperdrive/)
 - [Better Auth Deployment](https://www.better-auth.com/docs/deployment)
+
+## Analytics & Observability
+
+### Analytics
+
+- **dabang.dev (`apps/web`) & `apps/app`**: Cloudflare Web Analytics (cookieless page traffic).
+  - **Recommended (zero-code)**: In Cloudflare Dashboard → **Analytics & Logs → Web Analytics → Add a site**, add `dabang.dev` and enable **Automatic setup** (Cloudflare proxies the domain and injects the beacon automatically). Leave `PUBLIC_CF_WEB_ANALYTICS_TOKEN` / `VITE_CF_WEB_ANALYTICS_TOKEN` blank to avoid double-counting.
+  - **Alternative (manual token)**: Set `PUBLIC_CF_WEB_ANALYTICS_TOKEN` in `apps/web` (or `VITE_CF_WEB_ANALYTICS_TOKEN` in `apps/app`) at build time if automatic injection is disabled.
+- **app.dabang.dev (`apps/studio`)**: Privacy-first self-hosted event pipeline (`specs/010-analytics/spec.md`).
+  - SDK (`@repo/plugin-sdk`) buffers allowlisted events (`session_start`, `job_start`, `job_done`, `job_error`) and posts batches to same-origin `POST /e`.
+  - Studio Worker validates payloads via Zod and writes to Cloudflare Analytics Engine dataset `dabang_studio_events` (binding `STUDIO_EVENTS` in `apps/studio/wrangler.jsonc`).
+  - Users can opt out anytime via the header **Stats** toggle or first-visit notice; DNT/GPC disables telemetry by default.
+
+### Production Log Collection (Cloudflare Workers Logs)
+
+- All four Workers (`apps/web`, `apps/studio`, `apps/api`, `apps/app`) have `observability.logs.enabled = true`, `invocation_logs = true`, and `persist = true` configured in `wrangler.jsonc`, with `upload_source_maps = true` on script Workers.
+- Server requests, tRPC errors, unhandled exceptions, and sanitized browser runtime errors (`POST /api/client-logs`) emit single-line structured JSON via `@repo/core` (`createStructuredLogger`). Query strings, emails, bearer tokens, local file paths, and user filenames are redacted, and client IP addresses are never logged.
+- Query logs in **Cloudflare Dashboard → Workers & Pages → Observability** (filter by `service`, `level`, `event`, `requestId`, `path`), or stream live logs with `bun web:logs` / `bun api:logs` / `bun --cwd apps/studio run logs`.

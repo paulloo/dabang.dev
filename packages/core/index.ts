@@ -6,6 +6,7 @@
 
 export * from "./landing";
 export { createLandingClient } from "./landing-client";
+export * from "./observability";
 
 const core = {};
 

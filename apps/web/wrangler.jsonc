@@ -8,6 +8,16 @@
   "compatibility_date": "2025-08-15",
   "compatibility_flags": [],
   "workers_dev": false,
+  "upload_source_maps": true,
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "logs": {
+      "enabled": true,
+      "invocation_logs": true,
+      "persist": true
+    }
+  },
 
   // [ASSETS]
   // Serves bundled JavaScript, CSS, images, and other static assets.
@@ -25,7 +35,7 @@
       "/yinrui/demos",
       "/yinrui/demos/*",
       "/tiktok/callback",
-      "/api/shop-assistant/*",
+      "/api/*",
       "/shop-assistant/inbox",
       "/zh/shop-assistant/inbox"
     ]

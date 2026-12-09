@@ -1,4 +1,5 @@
 import { LOGIN_PATH } from "@/lib/config";
+import { reportAppError } from "@/lib/error-reporter";
 import { sessionQueryKey } from "@/lib/queries/session";
 import { queryClient } from "@/lib/query";
 import { Button } from "@repo/ui";
@@ -129,6 +130,8 @@ export function AuthErrorBoundary({ children }: AuthErrorBoundaryProps) {
         // the exact query key used by useSession() hook to prevent stale auth state
         if (isAuthError(error)) {
           queryClient.removeQueries({ queryKey: sessionQueryKey });
+        } else {
+          reportAppError(error, "error_boundary");
         }
       }}
     >

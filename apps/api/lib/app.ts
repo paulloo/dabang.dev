@@ -4,6 +4,12 @@
  * Combines authentication, tRPC, and health check endpoints into a single HTTP router.
  */
 
+import {
+  createStructuredLogger,
+  MAX_CLIENT_LOG_BODY_BYTES,
+  parseClientErrorReport,
+  serializeError,
+} from "@repo/core";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import { Hono } from "hono";
 import type { AppContext } from "./context.js";
@@ -49,6 +55,44 @@ app.get("/api", (c) => {
 // Health check endpoint
 app.get("/health", (c) => {
   return c.json({ status: "healthy", timestamp: new Date().toISOString() });
+});
+
+// Privacy-preserving frontend error ingestion endpoint.
+// Validates strict allowlist fields, strips PII/filenames, writes to Workers Logs,
+// and always responds 204 without leaking validation details or logging client IP.
+app.post("/api/client-logs", async (c) => {
+  try {
+    const raw = await c.req.text();
+    if (!raw || raw.length > MAX_CLIENT_LOG_BODY_BYTES) {
+      return c.body(null, 204);
+    }
+    const parsed = parseClientErrorReport(JSON.parse(raw) as unknown);
+    if (!parsed) {
+      return c.body(null, 204);
+    }
+    const logger = createStructuredLogger({
+      service: `dabang-dev-${parsed.app}`,
+      env: c.env?.ENVIRONMENT,
+    });
+    logger.error({
+      event: "client_error",
+      requestId: c.get("requestId") ?? c.req.header("cf-ray"),
+      path: parsed.route,
+      message: parsed.message,
+      error: {
+        name: parsed.name,
+        message: parsed.message,
+        ...(parsed.stack ? { stack: parsed.stack } : {}),
+      },
+      meta: {
+        source: parsed.source,
+        ...(parsed.appVersion ? { appVersion: parsed.appVersion } : {}),
+      },
+    });
+  } catch {
+    // Silent 204: malformed client logs must never fail noisily.
+  }
+  return c.body(null, 204);
 });
 
 // Authentication routes
@@ -113,7 +157,17 @@ app.use("/api/trpc/*", (c) => {
       enabled: true,
     },
     onError({ error, path }) {
-      console.error("tRPC error on path", path, ":", error);
+      const logger = createStructuredLogger({
+        service: "dabang-dev-api",
+        env: c.env?.ENVIRONMENT,
+      });
+      logger.error({
+        event: "trpc_error",
+        requestId: c.get("requestId") ?? c.req.header("cf-ray"),
+        path: path ? `/api/trpc/${path}` : "/api/trpc",
+        error: serializeError(error),
+        meta: { code: error.code },
+      });
     },
   });
 });

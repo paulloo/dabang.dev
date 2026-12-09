@@ -6,6 +6,11 @@ import type {
   WebWorkerMLCEngine,
 } from "@mlc-ai/web-llm";
 import { useMessages } from "@repo/i18n";
+import {
+  trackJobEnd,
+  trackJobStart,
+  usePluginId,
+} from "@repo/plugin-sdk";
 import { MODEL_ID, MODEL_LABEL, MODEL_VRAM_GB } from "./config";
 import {
   formatElapsed,
@@ -47,6 +52,7 @@ const createId = () => `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
 export function AiChatPlugin() {
   const m = useMessages(aiChatMessages);
+  const pluginId = usePluginId() ?? "ai-chat";
   const [status, setStatus] = useState<EngineStatus>("checking");
   const [cacheStatus, setCacheStatus] = useState<CacheStatus>("checking");
   const [device, setDevice] = useState<DeviceInfo | null>(null);
@@ -141,6 +147,7 @@ export function AiChatPlugin() {
       setLoadSeconds(report.timeElapsed);
       setLoadNote({ stage: report.text });
     };
+    const startedAt = trackJobStart({ pluginId, jobType: "model_load" });
     try {
       const { CreateWebWorkerMLCEngine } = await import("@mlc-ai/web-llm");
       const engine = await CreateWebWorkerMLCEngine(worker, MODEL_ID, {
@@ -152,8 +159,21 @@ export function AiChatPlugin() {
       setStatus("loaded");
       setCacheStatus("cached");
       setLoadNote({ key: "ready" });
+      trackJobEnd({
+        pluginId,
+        jobType: "model_load",
+        outcome: "done",
+        durationMs: Date.now() - startedAt,
+      });
       window.setTimeout(() => inputRef.current?.focus(), 0);
     } catch (error) {
+      trackJobEnd({
+        pluginId,
+        jobType: "model_load",
+        outcome: "error",
+        durationMs: Date.now() - startedAt,
+        error,
+      });
       worker.terminate();
       workerRef.current = null;
       engineRef.current = null;
@@ -189,6 +209,7 @@ export function AiChatPlugin() {
         content: message.content,
       })),
     ];
+    const startedAt = trackJobStart({ pluginId, jobType: "chat_completion" });
     try {
       const chunks = await engine.chat.completions.create({
         messages: apiMessages,
@@ -223,7 +244,20 @@ export function AiChatPlugin() {
         );
       }
       setRuntimeStats(await engine.runtimeStatsText());
+      trackJobEnd({
+        pluginId,
+        jobType: "chat_completion",
+        outcome: "done",
+        durationMs: Date.now() - startedAt,
+      });
     } catch (error) {
+      trackJobEnd({
+        pluginId,
+        jobType: "chat_completion",
+        outcome: "error",
+        durationMs: Date.now() - startedAt,
+        error,
+      });
       const message = friendlyError(error, m);
       setErrorState({ error });
       setMessages((current) =>

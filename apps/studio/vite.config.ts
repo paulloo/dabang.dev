@@ -8,10 +8,21 @@ import { defineProject } from "vitest/config";
 export default defineProject({
   cacheDir: fileURLToPath(new URL("../../.cache/vite-studio", import.meta.url)),
 
-  // /api/pro/* is served by the Studio Worker; run `bun studio:worker:dev`
+  // /api/* and /e are served by the Studio Worker; run `bun studio:worker:dev`
   // alongside `bun studio:dev`.
   server: {
-    proxy: { "/api": "http://localhost:8788" },
+    proxy: {
+      "/api": "http://localhost:8788",
+      "/e": "http://localhost:8788",
+    },
+  },
+
+  define: {
+    __APP_VERSION__: JSON.stringify(
+      process.env.CF_PAGES_COMMIT_SHA?.slice(0, 7) ||
+        process.env.GITHUB_SHA?.slice(0, 7) ||
+        new Date().toISOString().slice(0, 10),
+    ),
   },
 
   build: {

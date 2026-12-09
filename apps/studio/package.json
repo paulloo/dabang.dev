@@ -15,6 +15,7 @@
     "pro:keys": "bun scripts/gen-pro-keys.ts"
   },
   "dependencies": {
+    "@repo/core": "workspace:*",
     "@repo/i18n": "workspace:*",
     "@repo/image-core": "workspace:*",
     "@repo/model-core": "workspace:*",

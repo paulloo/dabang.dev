@@ -1,5 +1,9 @@
+import { createClientErrorReporter } from "@repo/core";
 import { useMessages } from "@repo/i18n";
+import { initAnalytics, isAnalyticsEnabled } from "@repo/plugin-sdk";
 import { createRootRoute, Link, Outlet } from "@tanstack/react-router";
+import { useEffect } from "react";
+import { AnalyticsNotice, AnalyticsToggle } from "@/components/AnalyticsNotice";
 import { EntitlementBridge } from "@/components/pro/EntitlementBridge";
 import { ProNavLink } from "@/components/pro/ProNavLink";
 import { LocaleSwitcher } from "@/components/LocaleSwitcher";
@@ -12,6 +16,24 @@ export const Route = createRootRoute({
 
 function RootLayout() {
   const m = useMessages(shellMessages);
+
+  useEffect(() => {
+    const appVersion =
+      typeof __APP_VERSION__ === "string" ? __APP_VERSION__ : "0.0.0";
+    const disposeAnalytics = initAnalytics({ appVersion, endpoint: "/e" });
+    const errorReporter = createClientErrorReporter({
+      app: "studio",
+      endpoint: "/api/client-logs",
+      appVersion,
+      isEnabled: isAnalyticsEnabled,
+    });
+    const disposeErrors = errorReporter.installGlobalHandlers();
+    return () => {
+      disposeErrors();
+      disposeAnalytics();
+    };
+  }, []);
+
   return (
     <ProLicenseProvider>
       <EntitlementBridge>
@@ -47,6 +69,7 @@ function RootLayout() {
                   {m.trust}
                 </div>
                 <ProNavLink />
+                <AnalyticsToggle />
                 <LocaleSwitcher />
               </div>
             </div>
@@ -55,6 +78,7 @@ function RootLayout() {
           <div id="studio-content">
             <Outlet />
           </div>
+          <AnalyticsNotice />
         </div>
       </EntitlementBridge>
     </ProLicenseProvider>
