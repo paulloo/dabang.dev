@@ -26,11 +26,45 @@ export function translateLoadStatus(text: string, m: AiChatMessages): string {
   return stage ? m.stages[stage] : text.trim();
 }
 
+export type ReasoningSplit = {
+  thinking: string;
+  answer: string;
+  isThinking: boolean;
+};
+
+/**
+ * Separates Qwen3 `<think>...</think>` reasoning blocks from the visible answer,
+ * preserving streaming state when a `<think>` tag has opened without closing.
+ */
+export function splitReasoning(text: string): ReasoningSplit {
+  const thinkingParts: string[] = [];
+  let remainder = text.replace(
+    /<think>([\s\S]*?)<\/think>\s*/gi,
+    (_match, inner: string) => {
+      const trimmed = inner.trim();
+      if (trimmed) thinkingParts.push(trimmed);
+      return "";
+    },
+  );
+
+  let isThinking = false;
+  const openMatch = /<think>([\s\S]*)$/i.exec(remainder);
+  if (openMatch) {
+    isThinking = true;
+    const trimmed = openMatch[1].trim();
+    if (trimmed) thinkingParts.push(trimmed);
+    remainder = remainder.slice(0, openMatch.index);
+  }
+
+  return {
+    thinking: thinkingParts.join("\n\n"),
+    answer: remainder.trimStart(),
+    isThinking,
+  };
+}
+
 export function stripReasoning(text: string): string {
-  return text
-    .replace(/<think>[\s\S]*?<\/think>\s*/gi, "")
-    .replace(/<think>[\s\S]*$/gi, "")
-    .trimStart();
+  return splitReasoning(text).answer;
 }
 
 /** Classifies a runtime error; null means the raw message is shown as-is. */

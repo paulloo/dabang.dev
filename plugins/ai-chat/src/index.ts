@@ -1,3 +1,3 @@
 import "./styles.css";
 
-export { AiChatPlugin } from "./AiChatPlugin";
+export { AiChatPlugin, type AiChatPluginProps } from "./AiChatPlugin";

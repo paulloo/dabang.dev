@@ -2284,3 +2284,9 @@ a.studio-template-chip:hover {
     padding: 1.1rem;
   }
 }
+
+@media (max-width: 440px) {
+  .studio-trust {
+    display: none;
+  }
+}

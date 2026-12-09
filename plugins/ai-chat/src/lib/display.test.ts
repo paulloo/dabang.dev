@@ -6,6 +6,7 @@ import {
   formatElapsed,
   friendlyError,
   loadStageOf,
+  splitReasoning,
   stripReasoning,
   translateLoadStatus,
 } from "./display";
@@ -34,6 +35,40 @@ describe("display helpers", () => {
   it("keeps internal reasoning out of the visible answer", () => {
     expect(stripReasoning("<think>内部分析</think> 最终回答")).toBe("最终回答");
     expect(stripReasoning("<think>仍在分析")).toBe("");
+  });
+  it("splits Qwen3 reasoning blocks for collapsible disclosure", () => {
+    expect(splitReasoning("<think>内部分析</think> 最终回答")).toEqual({
+      thinking: "内部分析",
+      answer: "最终回答",
+      isThinking: false,
+    });
+    expect(splitReasoning("<think>仍在分析")).toEqual({
+      thinking: "仍在分析",
+      answer: "",
+      isThinking: true,
+    });
+    expect(splitReasoning("<think>   ")).toEqual({
+      thinking: "",
+      answer: "",
+      isThinking: true,
+    });
+    expect(splitReasoning("<think>\n\n</think>\n\nHello!")).toEqual({
+      thinking: "",
+      answer: "Hello!",
+      isThinking: false,
+    });
+    expect(splitReasoning("Regular answer")).toEqual({
+      thinking: "",
+      answer: "Regular answer",
+      isThinking: false,
+    });
+    expect(
+      splitReasoning("<THINK>Step 1</THINK>\nFirst <think>Step 2"),
+    ).toEqual({
+      thinking: "Step 1\n\nStep 2",
+      answer: "First ",
+      isThinking: true,
+    });
   });
   it("turns common runtime errors into actionable messages", () => {
     expect(errorKindOf(new Error("WebGPU adapter missing"))).toBe("webgpu");
