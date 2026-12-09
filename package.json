@@ -23,6 +23,7 @@
     "build": "bun --filter @repo/email --filter @repo/web --filter @repo/api --filter @repo/app --filter @repo/studio build",
     "generate:types": "bun wrangler types --config apps/api/wrangler.jsonc --include-runtime=false apps/api/types/cloudflare-env.d.ts && bun prettier --write apps/api/types/*-env.d.ts",
     "prepare": "husky",
+    "analytics:report": "bun scripts/analytics-report.ts",
     "docs:dev": "vitepress dev docs",
     "docs:build": "vitepress build docs",
     "docs:preview": "vitepress preview docs",
