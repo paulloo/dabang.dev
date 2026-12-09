@@ -60,9 +60,10 @@ describe("buildQueries", () => {
 
     expect(queries.returningUsers).toContain("INTERVAL '14' DAY");
     expect(queries.returningUsers).toContain("INTERVAL '7' DAY");
-    expect(queries.returningUsers).toContain(
-      "prior_7d > 0 AND users.current_7d > 0",
-    );
+    expect(queries.returningUsers).toContain("prior_7d > 0 AND current_7d > 0");
+    expect(queries.returningUsers).not.toMatch(/\)\s+AS\s+\w+\s*$/i);
+    expect(queries.activation).not.toMatch(/\)\s+AS\s+\w+\s*$/i);
+    expect(queries.workflowAdoption).not.toMatch(/\)\s+AS\s+\w+\s*$/i);
 
     expect(queries.activation).toContain("min(double3)");
     expect(queries.activation).toContain("<= 60000");

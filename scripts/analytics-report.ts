@@ -267,9 +267,9 @@ WHERE ${windowFilter}
   AND index1 != ''`,
 
     returningUsers: `SELECT
-  countIf(users.prior_7d > 0 AND users.current_7d > 0) AS returning_users,
-  countIf(users.prior_7d > 0) AS prior_7d_users,
-  countIf(users.current_7d > 0) AS current_7d_users
+  countIf(prior_7d > 0 AND current_7d > 0) AS returning_users,
+  countIf(prior_7d > 0) AS prior_7d_users,
+  countIf(current_7d > 0) AS current_7d_users
 FROM (
   SELECT
     index1 AS anon_id,
@@ -280,11 +280,11 @@ FROM (
     AND ${activeEvents}
     AND index1 != ''
   GROUP BY anon_id
-) AS users`,
+)`,
 
     activation: `SELECT
   COUNT() AS job_done_users,
-  countIf(user_first_job.min_ms <= ${ACTIVATION_THRESHOLD_MS}) AS activated_users
+  countIf(min_ms <= ${ACTIVATION_THRESHOLD_MS}) AS activated_users
 FROM (
   SELECT
     index1 AS anon_id,
@@ -295,11 +295,11 @@ FROM (
     AND blob3 != 'prepare'
     AND index1 != ''
   GROUP BY anon_id
-) AS user_first_job`,
+)`,
 
     workflowAdoption: `SELECT
   COUNT() AS total_active_job_users,
-  countIf(job_users.workflow_jobs > 0) AS workflow_users
+  countIf(workflow_jobs > 0) AS workflow_users
 FROM (
   SELECT
     index1 AS anon_id,
@@ -310,7 +310,7 @@ FROM (
     AND blob3 != 'prepare'
     AND index1 != ''
   GROUP BY anon_id
-) AS job_users`,
+)`,
 
     pluginBreakdown: `SELECT
   blob2 AS plugin_id,
