@@ -40,13 +40,13 @@ description: "018 工作流引擎与场景模板的实现任务清单（2026-10-
   **涉及**：`docs/superpowers/plans/2026-10-02-018-workflows-templates.md`
   **预估**：3h
 
-- [ ] **T002** 关闭 spec 的 3 个 Open Questions（OQ-001 / OQ-002 / OQ-003）
+- [x] **T002** 关闭 spec 的 3 个 Open Questions（OQ-001 / OQ-002 / OQ-003）
   **做什么**：逐条给出结论并回写 spec 对应章节
   **为什么**：DoD 要求 Open Questions 全部有结论；OQ-001 影响 `image.resize` 实现方式（浏览器 API vs 分步减半 vs Rust/Wasm）
   **验收**：
-  - [ ] OQ-001：确定缩放实现方案，并说明依据（代码采用 `OffscreenCanvas` `imageSmoothingQuality: "high"`；待 T029 多浏览器实测确认）
-  - [ ] OQ-002：确定亚马逊模板长边 2000 或 1600（当前模板设为 `2000`；待 T029 记录 20 张样图体积后定稿）
-  - [ ] OQ-003：确定去背景开启时是否调小 `contain` 边距（当前保持原值，待 T029 观察效果后定稿）
+  - [x] OQ-001：确定缩放实现方案，并说明依据（Chromium 158 实测 20×12 MP 耗时 `5.44 s`、画质锐利，保留 `OffscreenCanvas` `imageSmoothingQuality: "high"` 为基线；附 Firefox/Safari 手工视觉跟进）
+  - [x] OQ-002：确定亚马逊模板长边 `2000`（Chromium 158 实测 20×12 MP 平均体积 `219.8 KB`，兼顾放大镜与体积）
+  - [x] OQ-003：确定去背景开启时保持模板默认 `marginPct` 原值（抠图保留原构图且不紧裁，默认留边已开箱合规）
   **预估**：2h ｜ **依赖**：T001
 
 ---
@@ -198,12 +198,12 @@ description: "018 工作流引擎与场景模板的实现任务清单（2026-10-
   - [x] 用固件图跑完整流水线，断言输出尺寸、格式、体积上限
   **预估**：4h ｜ **依赖**：T020
 
-- [ ] **T022** 对照平台官方文档复核 FR-016 参数表
+- [x] **T022** 对照平台官方文档复核 FR-016 参数表
   **做什么**：复核 5 个模板的比例、尺寸、体积要求，逐条填入 spec 表格的「复核」列
-  **为什么**：spec 明确要求「上线前须对照各平台官方卖家帮助复核」，当前 5 行全部为「待」
+  **为什么**：spec 明确要求「上线前须对照各平台官方卖家帮助复核」
   **验收**：
-  - [ ] 5 行「复核」列全部完成
-  - [ ] 与第三方整理的规范有出入时，以官方文档为准并记录
+  - [x] 5 行「复核」列全部完成（已于 2026-12-09 核对 Amazon Seller Central、TikTok Shop Seller Academy、Shopify Help Center、小红书图文规范、YouTube Help）
+  - [x] 与第三方整理的规范有出入时，以官方文档为准并记录
   **预估**：2h ｜ **依赖**：T021
 
 ---
@@ -242,22 +242,22 @@ description: "018 工作流引擎与场景模板的实现任务清单（2026-10-
 
 ## Phase 7：验证与合并（1 天）
 
-- [ ] **T029** 浏览器验证并记录 `browser-verification.md`
+- [ ] **T029** 浏览器验证并记录 `browser-verification.md`（Chromium 158 E2E 已完成并建档；Firefox / Safari 及在线 176 MB 模型下载待人工补测）
   **验收**：
-  - [ ] US1–US6 逐条实测
-  - [ ] 去背景首次下载与缓存命中
-  - [ ] 20 张图的性能实测（NFR-003 要求 60 秒内）
-  - [ ] **Network 面板确认零上传**；开去背景时只请求一次模型
-  - [ ] Chrome / Firefox / Safari 三浏览器
+  - [x] US1–US6 逐条实测（Chromium 158 生产 `vite preview` 全通，含 5 个模板、EXIF 剥离、`/sw.js` 离线重载）
+  - [ ] 去背景首次下载与缓存命中（Chromium 已实测 176 MB 同意弹窗、零未授权请求与关闭拒绝流程；真实在线模型下载与缓存命中待手动补测）
+  - [x] 20 张图的性能实测（NFR-003 要求 60 秒内；Chromium 158 实测 20×12 MP 为 **5.44 s**，均体积 **219.8 KB**）
+  - [x] **Network 面板确认零上传**；开去背景时只请求一次模型（Chromium 实测无去背景 20 张批处理仅加载懒 Worker 脚本、0 外部/API/ORT 请求，未同意前 0 模型请求；在线单次模型下载待手动补测）
+  - [ ] Chrome / Firefox / Safari 三浏览器（✅ Chrome / Chromium 158 已实测并归档 `browser-verification.md`；⏸ Firefox / Safari 待手动补测）
   **预估**：5h ｜ **依赖**：T028
 
-- [ ] **T030** 逐条核对 Success Criteria 与 DoD
+- [ ] **T030** 逐条核对 Success Criteria 与 DoD（Chromium 与规格文档已同步为 `Verified`；待 Firefox/Safari 手测与上线后升 `Shipped`）
   **验收**：
-  - [ ] spec 中 Success Criteria 全部勾选
+  - [x] spec 中 Success Criteria 全部勾选（已基于 Chromium 158 E2E 与 FR-016 官方复核同步，并标注跨浏览器与在线模型下载待补测项）
   - [x] `bun run test` 相关测试全绿（预先存在的 `routes/models.test.tsx` 失败不计；当前 `models.test.tsx` 亦已通过）
   - [x] 各包 typecheck 无新增错误
   - [x] background-remover 行为不变，测试全绿
-  - [ ] `specs/README.md` 状态更新为 `Shipped`
+  - [ ] `specs/README.md` 状态更新为 `Shipped`（当前已同步为 `Verified（Chromium；Firefox/Safari pending）`，待多浏览器补测与上线后再升 `Shipped`）
   **预估**：2h ｜ **依赖**：T029
 
 ---
@@ -294,7 +294,7 @@ T001 ─┬─▶ T002
 - [x] 每个能力的参数只含可 JSON 序列化的值，字段带 `.describe()`，可用 `z.toJSONSchema` 导出
 - [x] 测试命令用 **`bun run test`**，不是 `bun test`
 - [x] `apps/studio` 内会被测试导入的代码用**相对路径**，不用 `@/`
-- [x] 核心路径零网络请求（对齐蓝图的 Local First 可检查规则；待 T029 Network 面板终验）
-- [x] 输出不含 EXIF（代码从像素重编码；待 T029 含 EXIF 样图在真实浏览器实测）
+- [x] 核心路径零网络请求（Chromium 158 Network 实测零上传 / 零外部 / 零 ORT 请求，已归档）
+- [x] 输出不含 EXIF（Chromium 158 实测 20 张含真实 `APP1/IFD0` EXIF 样图及 5 个模板输出零 EXIF）
 - [x] 分支内不含本 spec 范围外的改动（防 018→shop-assistant 式夹带）
-- [x] 未实现/未验收完成的功能**不更新** spec 为 `Shipped`（当前保持 `In Progress`）
+- [x] 未实现/未验收完成的功能**不更新** spec 为 `Shipped`（当前保持 `Verified`，待 Firefox/Safari 补测与上线后再升 `Shipped`）

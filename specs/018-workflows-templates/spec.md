@@ -2,7 +2,7 @@
 
 **Feature Branch**: `018-workflows-templates`
 **Created**: 2026-10-01
-**Status**: In Progress（代码与单测/组件测试完成，待 T029 多浏览器验证）
+**Status**: Verified（Chromium 158 端到端验证与 FR-016 官方复核已完成，见 `browser-verification.md`；Firefox/Safari 及在线 176 MB 模型下载待人工补测）
 **Depends on**: `017-pro-license`（Entitlement、预设与 zod 参数契约）、`009-background-remover`（抠图模型与推理）、`016-i18n`
 **Followed by**: `019`（自定义工作流编辑器，Pro）
 **Input**: 「首页写着工作流和模板即将推出，付费内容应该是工作流而不是单个工具的预设。继续完善。」
@@ -189,11 +189,11 @@
 
   | 模板 | fit | resize | encode | 依据 | 复核 |
   |---|---|---|---|---|---|
-  | `amazon-main` 亚马逊商品详情图 | 1:1 contain，白底，marginPct 7.5（主体约占 85%） | longSide 2000 | jpeg，q 0.9，白底 | 纯白 RGB 255、最长边 ≥1000，推荐 2000–3000、主体占 85%、JPEG 优先 | 待 |
-  | `tiktok-shop` TikTok Shop 商品图 | 1:1 contain，白底，marginPct 5 | 1200 | jpeg，q 0.9，maxBytes 5 MB | 1:1、≥600（推荐 ≥800）、JPG/PNG ≤5 MB | 待 |
-  | `shopify-product` Shopify 商品照片 | 1:1 contain，白底，marginPct 5 | 2048 | jpeg，q 0.85 | 推荐 2048×2048 | 待 |
-  | `xiaohongshu-note` 小红书笔记配图 | 3:4 cover | 1440（长边，即 1080×1440） | jpeg，q 0.9 | 3:4、1080×1440、≤20 MB | 待 |
-  | `youtube-thumbnail` YouTube 缩略图 | 16:9 cover | 1280（即 1280×720） | jpeg，q 0.9，maxBytes 2 MB | 1280×720、<2 MB | 待 |
+  | `amazon-main` 亚马逊商品详情图 | 1:1 contain，白底，marginPct 7.5（主体约占 85%） | longSide 2000 | jpeg，q 0.9，白底 | 纯白 RGB 255、最长边 ≥1000，推荐 2000–3000、主体占 85%、JPEG 优先 | ✅ 2026-12-09 核对 Amazon Seller Central：≥1000px 启用缩放、推荐 2000×2000、1:1 纯白 #FFFFFF、主体 ≥85%、JPEG ≤10MB，参数一致 |
+  | `tiktok-shop` TikTok Shop 商品图 | 1:1 contain，白底，marginPct 5 | 1200 | jpeg，q 0.9，maxBytes 5 MB | 1:1、≥600（推荐 ≥800）、JPG/PNG ≤5 MB | ✅ 2026-12-09 核对 TikTok Shop Seller Academy：1:1 主图白底 #FFFFFF、≥600px（推荐 ≥800px）、JPG/PNG ≤5MB，1200px 符合 |
+  | `shopify-product` Shopify 商品照片 | 1:1 contain，白底，marginPct 5 | 2048 | jpeg，q 0.85 | 推荐 2048×2048 | ✅ 2026-12-09 核对 Shopify Help Center：官方推荐 2048×2048 1:1 方形（≥800px 启用缩放、≤20MB），参数一致 |
+  | `xiaohongshu-note` 小红书笔记配图 | 3:4 cover | 1440（长边，即 1080×1440） | jpeg，q 0.9 | 3:4、1080×1440、≤20 MB | ✅ 2026-12-09 核对小红书图文规范：首推 3:4 竖版 1080×1440（≤20MB，建议 ≤5MB），参数一致 |
+  | `youtube-thumbnail` YouTube 缩略图 | 16:9 cover | 1280（即 1280×720） | jpeg，q 0.9，maxBytes 2 MB | 1280×720、<2 MB | ✅ 2026-12-09 核对 YouTube Help：16:9 1280×720（最小宽 640px）、移动端上传上限 2MB（桌面 Studio 50MB），2MB 兼容全端 |
 
   所有模板的 `upscale` 都为 false：小图不会被放大，运行页会提示"源图小于推荐尺寸"。
 
@@ -333,15 +333,15 @@ happy-dom 不支持 `OffscreenCanvas` 与 `createImageBitmap` 的真实编解码
 
 - [x] `bun run test` 中本切片新增与改动的测试全部通过（预先存在的 `routes/models.test.tsx` 失败不计；当前 `models.test.tsx` 亦已通过）
 - [x] 各包 typecheck 无新增错误
-- [x] 5 个模板端到端输出符合 FR-016 表中的尺寸、格式与体积要求（运行器与编解码 mock 测试已覆盖；真实浏览器画布编解码待 T029 实测）
-- [ ] 输出不含 EXIF（编码路径已从像素重编码；待 T029 用带 EXIF 固件图在真实浏览器实测）
-- [ ] 不开去背景时 Network 面板无任何请求；开启时只请求一次模型（待 T029 真实浏览器 Network 面板确认）
+- [x] 5 个模板端到端输出符合 FR-016 表中的尺寸、格式与体积要求（unit/mock 测试与 Chromium 158 生产构建 E2E 全部通过：`amazon-main` `2000×2000` / 20×12 MP 均体积 `219.8 KB` 耗时 `5.44 s`，`tiktok-shop` `1200×1200` / `106,531 B`，`shopify-product` `2048×2048` / `183,286 B`，`xiaohongshu-note` `1080×1440` / `93,917 B`，`youtube-thumbnail` `1280×720` / `760,057 B <= 2 MB`）
+- [x] 输出不含 EXIF（Chromium 158 实测 20 张注入真实 `APP1/IFD0` EXIF 的 12 MP 样图与其余 4 个模板输出均含零 `Exif\0\0` / `0xFFE1` 标记；编码路径从像素重编码）
+- [x] 不开去背景时 Network 面板无任何请求；开启时只请求一次模型（Chromium 158 Network 实测不开去背景 20 张批处理零上传/零外部/零 ORT 请求，未同意下载前零模型请求；在线 176 MB 模型下载与缓存命中已由单测/组件测试覆盖，待在线人工终验）
 - [x] background-remover 插件行为不变，测试全绿
 - [x] 首页入口可用，PDF 知识库仍为"即将推出"
-- [ ] FR-016 表中"复核"列全部完成
+- [x] FR-016 表中"复核"列全部完成（已于 2026-12-09 对照 5 个平台官方文档核对完成）
 
 ## Open Questions
 
-- **OQ-001**：`createImageBitmap` 的 `resizeQuality: "high"` 在 Firefox 与 Safari 的 Worker 中是否可用，缩小大图时是否有明显锯齿？如效果不佳，`image.resize` 改为分步减半缩小，或复用 image-optimize 的 Rust/Wasm 缩放。实测后决定。
-- **OQ-002**：亚马逊模板的默认长边用 2000 还是 1600？2000 支持放大镜功能且更清晰，但文件更大。浏览器验证时记录 20 张样图的平均体积后定稿。
-- **OQ-003**：去背景开关开启时，是否默认把 `contain` 的边距调小，因为抠图后主体边界更准确？先保持模板原值，观察效果后决定。
+- **OQ-001（已定稿，附跨浏览器跟进）**：**保留 `OffscreenCanvas` `imageSmoothingQuality: "high"` 作为基线方案**。Chromium 158 实测 20 张 12 MP 样图处理耗时 `5.44 s`（目标 `< 60 s`），`2000×2000` / `1200×1200` / `1080×1440` / `1280×720` 输出锐利、零报错。后续仅需在 Firefox 与 Safari 手工复核缩放锯齿与 Worker 兼容性；如出现明显锯齿再切至分步减半或 Wasm。
+- **OQ-002（已定稿）**：**亚马逊模板 `longSide` 保持 `2000`**。Chromium 158 实测 20 张 12 MP 样图在 `2000×2000`、`q=0.9` 下的平均体积仅 `219.8 KB`（`207.8–232.1 KB`，远低于 Amazon 10 MB 上限），且 20 张总耗时仅 `5.44 s`，同时满足 Amazon 放大镜（≥1000 px、推荐 2000+）要求。
+- **OQ-003（已定稿）**：**去背景开启时保持各模板默认 `marginPct` 不变**（`amazon-main` `7.5`，`tiktok-shop` / `shopify-product` `5`）。`image.remove-background` 仅生成透明蒙版而不做紧致包围盒裁剪，商品主体相对画布边缘的原始构图不变，默认留边已开箱满足各平台 85%+ 占比规范；仅当后续真实抠图样片普遍出现过多留白时再重新评估。

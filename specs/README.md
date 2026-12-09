@@ -43,17 +43,17 @@
 | 015 | pdf-watermark-page-numbers | Verified | 013, 014 | ❌ | ✅ | 2026-09-17 | 2026-09-17 |
 | 016 | i18n | **Shipped（档案缺失）** | 004 | ❌ | ❌ | 2026-09-25 | 2026-09-25 |
 | 017 | pro-license | Verified | 004, 013/015, 016 | ❌ | ✅ | 2026-09-29 | 2026-09-30 |
-| 018 | workflows-templates | **In Progress**（代码与单测完成，待 T029 浏览器验证） | 017, 009, 016 | ✅ | ❌ | 2026-10-01 | 2026-12-09 |
+| 018 | workflows-templates | **Verified**（Chromium 158 已实测；Firefox/Safari 待补测） | 017, 009, 016 | ✅ | ✅ | 2026-10-01 | 2026-12-09 |
 
 ---
 
 ## 3. 三个必须知晓的严重问题
 
-### 🟡 P0（代码已实现，待 T029 浏览器验证）— 018 原误判已纠正并完成代码实现
+### 🟢 P0（Chromium 158 端到端验证通过；Firefox/Safari 待补测）— 018 已进入 `Verified`
 
 - **背景**：2026-10-18 审计发现 2026-10-12 提交 `2abb7f16`（`Merge branch '018-workflows-templates'`）实为 shop-assistant 改动，当时 018 尚未实现，已回退为 `In Review` 并按 `tasks.md` 重新排期。
-- **进展（2026-12-09）**：已完成 `packages/segment-core`、`packages/workflow-core`、`apps/studio/workers/workflow.worker.ts`、5 个内置图片模板、`apps/studio/routes/workflows/`、首页入口及对应单元测试与组件测试（`npx tsc -b`、全量构建与 Vitest 全绿）；同时 Shop Assistant 已抽离至独立仓库 `dabang-shop-assistant`。
-- **当前门禁**：状态现为 **`In Progress`**。尚待 **T029 真实多浏览器验证（Chrome / Firefox / Safari，并产出 `browser-verification.md`）**、**T002（OQ-001~003 实测定稿）** 与 **T022（FR-016 官方卖家规范复核）**；上述完成前不得标为 `Shipped`。
+- **进展（2026-12-09）**：已完成全部实现、Shop Assistant 独立抽离、NFR-004 Studio 首屏 ORT 剥离（`@repo/segment-core/config`，根入口 JS `-113.2 KB` / 零 `onnxruntime`）、`T022`（FR-016 五平台官方规范复核）、`T002`（OQ-001~003 定稿），并完成 **Chromium 158 生产构建端到端实测**（US1–US6、5 模板、20×12 MP 耗时 `5.44 s`、零 EXIF、零上传、`/sw.js` 离线重载全通，见 `018-workflows-templates/browser-verification.md`）。
+- **当前门禁**：状态已同步为 **`Verified`**（Chromium 158 已实测；Firefox / Safari 与在线 176 MB ISNet 模型首次下载/缓存命中待人工补测）。完成补测并上线稳定后升为 `Shipped`。
 
 ### 🟠 P1 — 依赖断裂：016-i18n 目录不存在
 
@@ -119,7 +119,7 @@
 | 009-background-remover | Draft | Shipped |
 | 010-analytics | Shipped（已于 2026-12-09 同步） | Shipped |
 | 014-pdf-page-tools | Draft | Shipped |
-| 018-workflows-templates | In Progress（已于 2026-12-09 同步） | In Progress（代码与单测完成，待 T029 浏览器验证） |
+| 018-workflows-templates | Verified（已于 2026-12-09 同步） | Verified（Chromium 158 已实测；Firefox/Safari 待补测） |
 
 **为何未直接改**：本工作区位于 WSL 挂载盘（`//wsl.localhost/...`），当前工具链对**已有文件的原地覆盖**受限
 （`sed -i` 的 rename、`Edit` 的备份写入、脚本直写均被拒绝），仅支持创建新文件。
@@ -137,7 +137,7 @@
 
 | # | 事项 | 建议动作 | 优先级 |
 |---|---|---|---|
-| 1 | 018 待多浏览器验证 | 代码与单测/组件测试已完成，待执行 T029（Chrome/Firefox/Safari 实测与 `browser-verification.md`）、T002、T022 后升为 `Shipped` | 🟠 P1 |
+| 1 | 018 待 Firefox/Safari 与在线模型下载补测 | 代码、单测、FR-016 复核、OQ 定稿及 Chromium 158 E2E 已完成（状态 `Verified`）；待 Firefox/Safari 手测与上线回归后升为 `Shipped` | 🟡 P2 |
 | 2 | 其余历史 spec 状态字段失真 | 按第 7 节人工修正（010、018 已同步） | 🟠 P1 |
 | 3 | 003 为空模板 | 补写或归档 | 🟠 P1 |
 | 4 | 016 档案 | ✅ 已于 2026-10-18 补写 | ✅ 完成 |
