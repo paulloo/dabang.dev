@@ -45,8 +45,14 @@ export type RunContext = {
   resources: Resources;
 };
 
+export type CapabilityRuntime = "any" | "browser-only" | "native-only";
+export type EngineId = "ffmpeg" | "whisper-cpp" | "ollama-compat";
+
 export type Capability<I extends Kind, O extends Kind, Opt> = {
   id: string;
+  description?: string;
+  runtime?: CapabilityRuntime;
+  requiredEngines?: readonly EngineId[];
   input: I;
   output: O;
   optionsSchema: ZodType<Opt>;
@@ -59,6 +65,9 @@ export type Capability<I extends Kind, O extends Kind, Opt> = {
 
 export type AnyCapability = {
   id: string;
+  description?: string;
+  runtime?: CapabilityRuntime;
+  requiredEngines?: readonly EngineId[];
   input: Kind;
   output: Kind;
   optionsSchema: ZodType<unknown>;

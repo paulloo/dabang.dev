@@ -89,8 +89,10 @@ export const shellMessages = defineMessages({
     image: "Image",
     video: "Video",
     workflows: "Workflows",
+    engines: "Engines",
     ai: "Local AI",
     trust: "Local processing",
+    trustLocalRuntime: "Local Runtime connected",
     language: "Language",
   },
   zh: {
@@ -100,8 +102,10 @@ export const shellMessages = defineMessages({
     image: "图片",
     video: "视频",
     workflows: "工作流",
+    engines: "本地引擎",
     ai: "本地 AI",
     trust: "本地处理",
+    trustLocalRuntime: "Local Runtime 已连接",
     language: "语言",
   },
 });

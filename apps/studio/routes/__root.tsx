@@ -13,6 +13,10 @@ import { ProNavLink } from "../components/pro/ProNavLink";
 import { LocaleSwitcher } from "../components/LocaleSwitcher";
 import { shellMessages } from "../lib/messages";
 import { ProLicenseProvider } from "../lib/pro/pro-license";
+import {
+  bootstrapLocalSessionToken,
+  isLocalRuntimeHosted,
+} from "../lib/runtime-client";
 
 export const Route = createRootRoute({
   component: RootLayout,
@@ -20,8 +24,12 @@ export const Route = createRootRoute({
 
 function RootLayout() {
   const m = useMessages(shellMessages);
+  const localHosted = isLocalRuntimeHosted();
 
   useEffect(() => {
+    if (localHosted) {
+      bootstrapLocalSessionToken();
+    }
     const appVersion =
       typeof __APP_VERSION__ === "string" ? __APP_VERSION__ : "0.0.0";
     const disposeAnalytics = initAnalytics({ appVersion, endpoint: "/e" });
@@ -36,7 +44,7 @@ function RootLayout() {
       disposeErrors();
       disposeAnalytics();
     };
-  }, []);
+  }, [localHosted]);
 
   return (
     <ProLicenseProvider>
@@ -71,6 +79,10 @@ function RootLayout() {
                   <ToolIcon type="workflows" />
                   <span>{m.workflows}</span>
                 </Link>
+                <Link to="/engines" activeProps={{ "aria-current": "page" }}>
+                  <ToolIcon type="engines" />
+                  <span>{m.engines}</span>
+                </Link>
                 <Link to="/ai-chat" activeProps={{ "aria-current": "page" }}>
                   <ToolIcon type="ai" />
                   <span>{m.ai}</span>
@@ -80,7 +92,7 @@ function RootLayout() {
               <div className="studio-topbar-end">
                 <div className="studio-trust">
                   <span className="studio-trust-dot" aria-hidden="true" />
-                  {m.trust}
+                  {localHosted ? m.trustLocalRuntime : m.trust}
                 </div>
                 <ProNavLink />
                 <AnalyticsToggle />
@@ -100,7 +112,11 @@ function RootLayout() {
   );
 }
 
-function ToolIcon({ type }: { type: "image" | "video" | "workflows" | "ai" }) {
+function ToolIcon({
+  type,
+}: {
+  type: "image" | "video" | "workflows" | "engines" | "ai";
+}) {
   if (type === "image") {
     return (
       <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -125,6 +141,16 @@ function ToolIcon({ type }: { type: "image" | "video" | "workflows" | "ai" }) {
         <rect x="14" y="4.5" width="6.5" height="6.5" rx="1.5" />
         <rect x="8.75" y="13.5" width="6.5" height="6.5" rx="1.5" />
         <path d="M10 7.75h4M12 11v2.5" />
+      </svg>
+    );
+  }
+  if (type === "engines") {
+    return (
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <rect x="4" y="4" width="16" height="6" rx="1.5" />
+        <rect x="4" y="14" width="16" height="6" rx="1.5" />
+        <circle cx="8" cy="7" r="1" />
+        <circle cx="8" cy="17" r="1" />
       </svg>
     );
   }

@@ -5,6 +5,9 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./wasm": "./src/wasm/pkg/dabang_local_image_wasm.js",
+    "./wasm-binary": "./src/wasm/pkg/dabang_local_image_wasm_bg.wasm",
+    "./encode-settings": "./src/lib/encode-settings.ts",
     "./manifest.json": "./manifest.json",
     "./package.json": "./package.json"
   },

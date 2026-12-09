@@ -92,6 +92,18 @@ export const workflowMessages = defineMessages<{
       invalid_workflow: "This workflow configuration is invalid.",
       unknown_capability: "This workflow contains an unsupported step.",
       cancelled: "Cancelled",
+      engine_missing:
+        "Required local engine is missing. Open Local Engines to check or install it.",
+      ollama_unreachable:
+        "No local Ollama or LM Studio server detected. Start it locally or switch to the pure subtitles template.",
+      path_outside_workspace:
+        "Blocked: requested file path is outside the authorized workspace directory.",
+      process_failed:
+        "Local engine process exited with an error. Check the input file and engine status.",
+      checksum_mismatch:
+        "Download verification failed (SHA-256 mismatch). The partial file was removed.",
+      unsupported_runtime:
+        "This template requires Dabang Local Runtime on your device.",
       internal_error:
         "Something went wrong while processing. Please try again.",
     },
@@ -168,6 +180,13 @@ export const workflowMessages = defineMessages<{
       invalid_workflow: "工作流配置无效。",
       unknown_capability: "工作流包含不支持的步骤。",
       cancelled: "已取消",
+      engine_missing: "缺少所需的本机引擎，请前往「本地引擎」查看或按需安装。",
+      ollama_unreachable:
+        "未检测到运行中的本机 Ollama / LM Studio，请启动服务或改用纯本地字幕模板。",
+      path_outside_workspace: "已拦截：请求路径超出已授权的工作目录白名单。",
+      process_failed: "本机引擎执行失败，请检查输入文件与引擎状态。",
+      checksum_mismatch: "下载校验失败（SHA-256 不匹配），临时文件已自动删除。",
+      unsupported_runtime: "该模板需要在本机运行 Dabang Local Runtime。",
       internal_error: "处理过程中出现错误，请重试。",
     },
     back: "返回模板列表",

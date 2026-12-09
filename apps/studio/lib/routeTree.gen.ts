@@ -18,6 +18,7 @@ import { Route as ImagePrivacyRouteImport } from './../routes/image-privacy'
 import { Route as ImageOptimizeRouteImport } from './../routes/image-optimize'
 import { Route as ImageMosaicRouteImport } from './../routes/image-mosaic'
 import { Route as ImageAdjustRouteImport } from './../routes/image-adjust'
+import { Route as EnginesRouteImport } from './../routes/engines'
 import { Route as BackgroundRemoverRouteImport } from './../routes/background-remover'
 import { Route as AiChatRouteImport } from './../routes/ai-chat'
 import { Route as IndexRouteImport } from './../routes/index'
@@ -71,6 +72,11 @@ const ImageAdjustRoute = ImageAdjustRouteImport.update({
   path: '/image-adjust',
   getParentRoute: () => rootRouteImport,
 } as any)
+const EnginesRoute = EnginesRouteImport.update({
+  id: '/engines',
+  path: '/engines',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const BackgroundRemoverRoute = BackgroundRemoverRouteImport.update({
   id: '/background-remover',
   path: '/background-remover',
@@ -111,6 +117,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/ai-chat': typeof AiChatRoute
   '/background-remover': typeof BackgroundRemoverRoute
+  '/engines': typeof EnginesRoute
   '/image-adjust': typeof ImageAdjustRoute
   '/image-mosaic': typeof ImageMosaicRoute
   '/image-optimize': typeof ImageOptimizeRoute
@@ -129,6 +136,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/ai-chat': typeof AiChatRoute
   '/background-remover': typeof BackgroundRemoverRoute
+  '/engines': typeof EnginesRoute
   '/image-adjust': typeof ImageAdjustRoute
   '/image-mosaic': typeof ImageMosaicRoute
   '/image-optimize': typeof ImageOptimizeRoute
@@ -148,6 +156,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/ai-chat': typeof AiChatRoute
   '/background-remover': typeof BackgroundRemoverRoute
+  '/engines': typeof EnginesRoute
   '/image-adjust': typeof ImageAdjustRoute
   '/image-mosaic': typeof ImageMosaicRoute
   '/image-optimize': typeof ImageOptimizeRoute
@@ -168,6 +177,7 @@ export interface FileRouteTypes {
     | '/'
     | '/ai-chat'
     | '/background-remover'
+    | '/engines'
     | '/image-adjust'
     | '/image-mosaic'
     | '/image-optimize'
@@ -186,6 +196,7 @@ export interface FileRouteTypes {
     | '/'
     | '/ai-chat'
     | '/background-remover'
+    | '/engines'
     | '/image-adjust'
     | '/image-mosaic'
     | '/image-optimize'
@@ -204,6 +215,7 @@ export interface FileRouteTypes {
     | '/'
     | '/ai-chat'
     | '/background-remover'
+    | '/engines'
     | '/image-adjust'
     | '/image-mosaic'
     | '/image-optimize'
@@ -223,6 +235,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AiChatRoute: typeof AiChatRoute
   BackgroundRemoverRoute: typeof BackgroundRemoverRoute
+  EnginesRoute: typeof EnginesRoute
   ImageAdjustRoute: typeof ImageAdjustRoute
   ImageMosaicRoute: typeof ImageMosaicRoute
   ImageOptimizeRoute: typeof ImageOptimizeRoute
@@ -303,6 +316,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ImageAdjustRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/engines': {
+      id: '/engines'
+      path: '/engines'
+      fullPath: '/engines'
+      preLoaderRoute: typeof EnginesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/background-remover': {
       id: '/background-remover'
       path: '/background-remover'
@@ -359,6 +379,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AiChatRoute: AiChatRoute,
   BackgroundRemoverRoute: BackgroundRemoverRoute,
+  EnginesRoute: EnginesRoute,
   ImageAdjustRoute: ImageAdjustRoute,
   ImageMosaicRoute: ImageMosaicRoute,
   ImageOptimizeRoute: ImageOptimizeRoute,

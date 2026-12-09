@@ -10,12 +10,15 @@ import { useEntitlement } from "@repo/plugin-sdk";
 import {
   codeOf,
   effectiveWorkflow,
-  findTemplate,
+  findAnyTemplate,
   type WorkflowErrorCode,
   type WorkflowTemplate,
 } from "@repo/workflow-core";
 import { Link } from "@tanstack/react-router";
+import { isLocalRuntimeHosted } from "../../lib/runtime-client";
 import { workflowMessages } from "../../lib/workflows/messages";
+import { NativeOnlyBanner } from "../local-runtime/NativeOnlyBanner";
+import { NativeWorkflowRunner } from "../local-runtime/NativeWorkflowRunner";
 import { useWorkflowModel } from "../../lib/workflows/use-workflow-model";
 import {
   useWorkflowRun,
@@ -227,8 +230,9 @@ function WorkflowRunView({ template }: { template: WorkflowTemplate }) {
  * localized not-found state with a back link when the id is unknown.
  */
 export function WorkflowRunPage({ templateId }: { templateId: string }) {
+  const locale = useLocale();
   const m = useMessages(workflowMessages);
-  const template = findTemplate(templateId);
+  const template = findAnyTemplate(templateId);
 
   if (!template) {
     return (
@@ -237,6 +241,25 @@ export function WorkflowRunPage({ templateId }: { templateId: string }) {
         <Link className="wf-back-link" to="/workflows">
           {m.back}
         </Link>
+      </main>
+    );
+  }
+
+  if (template.runtime === "native-only") {
+    return (
+      <main className="wf-page" style={{ display: "grid", gap: "1rem" }}>
+        <div>
+          <Link className="wf-back-link" to="/workflows">
+            ← {m.back}
+          </Link>
+          <h1 style={{ marginTop: "0.5rem" }}>{template.name[locale]}</h1>
+          <p className="wf-lead">{template.description[locale]}</p>
+        </div>
+        {isLocalRuntimeHosted() ? (
+          <NativeWorkflowRunner key={template.id} template={template} />
+        ) : (
+          <NativeOnlyBanner title={template.name[locale]} />
+        )}
       </main>
     );
   }

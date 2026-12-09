@@ -1,0 +1,227 @@
+import { lstat, mkdir, readdir, realpath, stat } from "node:fs/promises";
+import path from "node:path";
+import { failure } from "@repo/workflow-core";
+
+export type WorkspaceRootInfo = {
+  id: string;
+  label: string;
+  /** Canonical absolute path on the host (never serialized to untrusted remotes if omitted). */
+  realPath: string;
+};
+
+export type WorkspaceFileEntry = {
+  rootId: string;
+  relPath: string;
+  name: string;
+  isDirectory: boolean;
+  mime: string;
+  size: number;
+  mtimeMs: number;
+};
+
+const MIME_BY_EXT: Record<string, string> = {
+  ".mp4": "video/mp4",
+  ".mov": "video/quicktime",
+  ".mkv": "video/x-matroska",
+  ".webm": "video/webm",
+  ".m4a": "audio/mp4",
+  ".mp3": "audio/mpeg",
+  ".wav": "audio/wav",
+  ".flac": "audio/flac",
+  ".srt": "application/x-subrip",
+  ".vtt": "text/vtt",
+  ".md": "text/markdown",
+  ".txt": "text/plain",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".png": "image/png",
+  ".webp": "image/webp",
+  ".pdf": "application/pdf",
+};
+
+export function guessMime(filename: string): string {
+  const ext = path.extname(filename).toLowerCase();
+  return MIME_BY_EXT[ext] ?? "application/octet-stream";
+}
+
+function assertCleanRelativePath(relPath: string): void {
+  if (relPath.includes("\0")) throw failure("path_outside_workspace");
+  if (path.isAbsolute(relPath)) throw failure("path_outside_workspace");
+  const normalized = relPath.replaceAll("\\", "/");
+  if (normalized.startsWith("/")) throw failure("path_outside_workspace");
+  const segments = normalized.split("/");
+  if (segments.some((seg) => seg === "..")) {
+    throw failure("path_outside_workspace");
+  }
+}
+
+function isInsideRoot(realRoot: string, realTarget: string): boolean {
+  if (realTarget === realRoot) return true;
+  const prefix = realRoot.endsWith(path.sep)
+    ? realRoot
+    : `${realRoot}${path.sep}`;
+  return realTarget.startsWith(prefix);
+}
+
+async function resolveNearestExistingRealPath(
+  targetPath: string,
+): Promise<string> {
+  const tail: string[] = [];
+  let cursor = targetPath;
+  while (true) {
+    try {
+      const resolved = await realpath(cursor);
+      return tail.length === 0
+        ? resolved
+        : path.join(resolved, ...tail.reverse());
+    } catch {
+      const parent = path.dirname(cursor);
+      if (parent === cursor) throw failure("path_outside_workspace");
+      tail.push(path.basename(cursor));
+      cursor = parent;
+    }
+  }
+}
+
+export class WorkspaceGuard {
+  private readonly roots: ReadonlyMap<string, WorkspaceRootInfo>;
+
+  private constructor(roots: readonly WorkspaceRootInfo[]) {
+    this.roots = new Map(roots.map((r) => [r.id, r]));
+  }
+
+  static async create(rawDirs: readonly string[]): Promise<WorkspaceGuard> {
+    if (rawDirs.length === 0) {
+      throw failure("path_outside_workspace");
+    }
+    const roots: WorkspaceRootInfo[] = [];
+    for (const [idx, raw] of rawDirs.entries()) {
+      const resolved = await realpath(path.resolve(raw));
+      const info = await stat(resolved);
+      if (!info.isDirectory()) {
+        throw new Error(`Workspace path is not a directory: ${raw}`);
+      }
+      roots.push({
+        id: idx === 0 ? "default" : `root-${idx + 1}`,
+        label: path.basename(resolved) || resolved,
+        realPath: resolved,
+      });
+    }
+    return new WorkspaceGuard(roots);
+  }
+
+  listRoots(): readonly { id: string; label: string }[] {
+    return Array.from(this.roots.values()).map(({ id, label }) => ({
+      id,
+      label,
+    }));
+  }
+
+  getRoot(rootId = "default"): WorkspaceRootInfo {
+    const root = this.roots.get(rootId);
+    if (!root) throw failure("path_outside_workspace");
+    return root;
+  }
+
+  /**
+   * Resolves an existing file or directory for reading, strictly verifying
+   * that canonical realpath (after symlink resolution) stays inside the root.
+   */
+  async resolveRead(
+    relPath: string,
+    rootId = "default",
+  ): Promise<{ absPath: string; relPath: string; rootId: string }> {
+    assertCleanRelativePath(relPath);
+    const root = this.getRoot(rootId);
+    const candidate = path.resolve(root.realPath, relPath);
+    let realTarget: string;
+    try {
+      realTarget = await realpath(candidate);
+    } catch {
+      throw failure("path_outside_workspace");
+    }
+    if (!isInsideRoot(root.realPath, realTarget)) {
+      throw failure("path_outside_workspace");
+    }
+    const canonicalRel = path
+      .relative(root.realPath, realTarget)
+      .replaceAll("\\", "/");
+    return { absPath: realTarget, relPath: canonicalRel, rootId: root.id };
+  }
+
+  /**
+   * Resolves a target output path (may not exist yet), checking the nearest
+   * existing ancestor via realpath so symlinks cannot redirect writes outside.
+   */
+  async resolveWrite(
+    relPath: string,
+    rootId = "default",
+  ): Promise<{ absPath: string; relPath: string; rootId: string }> {
+    assertCleanRelativePath(relPath);
+    const root = this.getRoot(rootId);
+    const candidate = path.resolve(root.realPath, relPath);
+    const resolved = await resolveNearestExistingRealPath(candidate);
+    if (!isInsideRoot(root.realPath, resolved)) {
+      throw failure("path_outside_workspace");
+    }
+    const canonicalRel = path
+      .relative(root.realPath, resolved)
+      .replaceAll("\\", "/");
+    return { absPath: resolved, relPath: canonicalRel, rootId: root.id };
+  }
+
+  async ensureOutputDir(
+    jobId: string,
+    rootId = "default",
+    customSubdir?: string,
+  ): Promise<{ absPath: string; relPath: string; rootId: string }> {
+    const safeJobId = jobId.replace(/[^a-zA-Z0-9_-]/g, "");
+    const rel = customSubdir
+      ? customSubdir
+      : path.posix.join("dabang-output", safeJobId);
+    const resolved = await this.resolveWrite(rel, rootId);
+    await mkdir(resolved.absPath, { recursive: true });
+    return resolved;
+  }
+
+  async listFiles(
+    subdir = "",
+    rootId = "default",
+  ): Promise<WorkspaceFileEntry[]> {
+    const target = subdir
+      ? await this.resolveRead(subdir, rootId)
+      : { absPath: this.getRoot(rootId).realPath, relPath: "", rootId };
+
+    const entries = await readdir(target.absPath, { withFileTypes: true });
+    const results: WorkspaceFileEntry[] = [];
+    const root = this.getRoot(rootId);
+
+    for (const entry of entries) {
+      if (entry.name.startsWith(".dabang-tmp")) continue;
+      const entryAbs = path.join(target.absPath, entry.name);
+      try {
+        const linkInfo = await lstat(entryAbs);
+        const real = await realpath(entryAbs);
+        if (!isInsideRoot(root.realPath, real)) continue;
+        const info = linkInfo.isSymbolicLink() ? await stat(real) : linkInfo;
+        const rel = path.relative(root.realPath, real).replaceAll("\\", "/");
+        results.push({
+          rootId: root.id,
+          relPath: rel,
+          name: entry.name,
+          isDirectory: info.isDirectory(),
+          mime: info.isDirectory() ? "inode/directory" : guessMime(entry.name),
+          size: info.isDirectory() ? 0 : info.size,
+          mtimeMs: info.mtimeMs,
+        });
+      } catch {
+        // Skip dangling symlinks or unreadable entries silently.
+      }
+    }
+
+    return results.sort((a, b) => {
+      if (a.isDirectory !== b.isDirectory) return a.isDirectory ? -1 : 1;
+      return a.name.localeCompare(b.name);
+    });
+  }
+}

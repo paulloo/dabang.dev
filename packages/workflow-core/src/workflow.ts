@@ -31,26 +31,36 @@ const invalid = (stepIndex: number | null): ValidationResult => ({
   stepIndex,
 });
 
+export type ValidateWorkflowOptions = {
+  inputKind?: Kind;
+  outputKinds?: readonly Kind[];
+};
+
 /** Parses the workflow and checks that every step's input kind matches the previous output. */
 export function validateWorkflow(
   input: unknown,
   registry: Registry,
+  options?: ValidateWorkflowOptions,
 ): ValidationResult {
   const parsed = workflowSchema.safeParse(input);
   if (!parsed.success) return invalid(null);
 
   const steps: ResolvedStep[] = [];
-  let expected: Kind = "bytes";
+  let expected: Kind = options?.inputKind ?? "bytes";
+  const allowedOutputs: readonly Kind[] = options?.outputKinds ?? ["bytes"];
+
   for (const [index, step] of parsed.data.steps.entries()) {
     const capability = registry.get(step.capability);
     if (!capability) {
       return { ok: false, code: "unknown_capability", stepIndex: index };
     }
     if (capability.input !== expected) return invalid(index);
-    const options = capability.optionsSchema.safeParse(step.options);
-    if (!options.success) return invalid(index);
-    steps.push({ capability, options: options.data });
+    const parsedOptions = capability.optionsSchema.safeParse(step.options);
+    if (!parsedOptions.success) return invalid(index);
+    steps.push({ capability, options: parsedOptions.data });
     expected = capability.output;
   }
-  return expected === "bytes" ? { ok: true, steps } : invalid(steps.length - 1);
+  return allowedOutputs.includes(expected)
+    ? { ok: true, steps }
+    : invalid(steps.length - 1);
 }

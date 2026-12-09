@@ -5,6 +5,12 @@ export const WORKFLOW_ERROR_CODES = [
   "invalid_workflow",
   "unknown_capability",
   "cancelled",
+  "engine_missing",
+  "ollama_unreachable",
+  "path_outside_workspace",
+  "process_failed",
+  "checksum_mismatch",
+  "unsupported_runtime",
   "internal_error",
 ] as const;
 

@@ -1,9 +1,12 @@
 export type {
   AnyValue,
   BytesValue,
+  FileRefValue,
   ImageValue,
   Kind,
   KindValue,
+  SubtitlesValue,
+  TextValue,
 } from "./src/kinds";
 export { WORKFLOW_ERROR_CODES, codeOf, failure } from "./src/errors";
 export type { WorkflowErrorCode } from "./src/errors";
@@ -11,7 +14,9 @@ export { defineCapability } from "./src/capability";
 export type {
   AnyCapability,
   Capability,
+  CapabilityRuntime,
   Codecs,
+  EngineId,
   ImageFormat,
   Raster,
   Rect,
@@ -19,10 +24,19 @@ export type {
   RunContext,
   Segmenter,
 } from "./src/capability";
+export type {
+  BackendMode,
+  ExecutionBackend,
+  JobHandle,
+  JobOutputRef,
+  JobProgressEvent,
+  RunTemplateRequest,
+} from "./src/backend";
 export { validateWorkflow, workflowSchema } from "./src/workflow";
 export type {
   Registry,
   ResolvedStep,
+  ValidateWorkflowOptions,
   ValidationResult,
   Workflow,
   WorkflowStep,
@@ -63,7 +77,13 @@ export type {
 export { FORMAT_INFO, baseName, withExtension } from "./src/filename";
 export { ASPECTS, aspectRatio, planFit, planResize } from "./src/geometry";
 export type { Aspect, FitMode, FitPlan, ResizePlan } from "./src/geometry";
-export { WORKFLOW_TEMPLATES, findTemplate } from "./src/templates/index";
+export {
+  ALL_WORKFLOW_TEMPLATES,
+  NATIVE_MEDIA_TEMPLATES,
+  WORKFLOW_TEMPLATES,
+  findAnyTemplate,
+  findTemplate,
+} from "./src/templates/index";
 export {
   REMOVE_BACKGROUND_STEP,
   effectiveWorkflow,

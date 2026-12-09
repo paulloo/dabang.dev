@@ -3,7 +3,10 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setLocale } from "@repo/i18n";
-import { WORKFLOW_TEMPLATES } from "@repo/workflow-core";
+import {
+  ALL_WORKFLOW_TEMPLATES,
+  WORKFLOW_TEMPLATES,
+} from "@repo/workflow-core";
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -66,16 +69,16 @@ async function mount(): Promise<HTMLDivElement> {
 }
 
 describe("TemplateList", () => {
-  it("renders 5 clickable template cards linking to each template run route", async () => {
+  it("renders browser and Local Runtime clickable template cards linking to each run route", async () => {
     const view = await mount();
     const links = Array.from(view.querySelectorAll("a"));
 
-    expect(links).toHaveLength(WORKFLOW_TEMPLATES.length);
+    expect(links).toHaveLength(ALL_WORKFLOW_TEMPLATES.length);
     expect(links.map((link) => link.getAttribute("href"))).toEqual(
-      WORKFLOW_TEMPLATES.map((t) => `/workflows/${t.id}`),
+      ALL_WORKFLOW_TEMPLATES.map((t) => `/workflows/${t.id}`),
     );
 
-    for (const template of WORKFLOW_TEMPLATES) {
+    for (const template of ALL_WORKFLOW_TEMPLATES) {
       expect(view.textContent).toContain(template.name.en);
       expect(view.textContent).toContain(template.platformNote.en);
       expect(view.textContent).toContain(template.summary.aspect);

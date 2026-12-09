@@ -1,0 +1,19 @@
+{
+  "extends": "../typescript-config/node.jsonc",
+  "compilerOptions": {
+    "composite": true,
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "lib": ["ES2023", "DOM"],
+    "outDir": "./dist",
+    "rootDir": "./",
+    "tsBuildInfoFile": "../../.cache/tsconfig/local-engines.tsbuildinfo",
+    "paths": {
+      "@repo/workflow-core": ["../workflow-core"],
+      "@repo/workflow-core/*": ["../workflow-core/*"]
+    }
+  },
+  "include": ["**/*.ts"],
+  "exclude": ["**/node_modules/**/*", "dist"],
+  "references": [{ "path": "../workflow-core" }]
+}
