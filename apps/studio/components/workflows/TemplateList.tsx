@@ -1,7 +1,21 @@
-import { useLocale, useMessages } from "@repo/i18n";
+import { defineMessages, useLocale, useMessages } from "@repo/i18n";
 import { WORKFLOW_TEMPLATES } from "@repo/workflow-core";
 import { Link } from "@tanstack/react-router";
 import { workflowMessages } from "../../lib/workflows/messages";
+import { FeedbackButton } from "../FeedbackDrawer";
+
+const requestPromptMessages = defineMessages({
+  en: {
+    title: "Need another platform template?",
+    body: "Tell us which platform dimensions, format limits, or workflow steps you want next.",
+    cta: "Request a template",
+  },
+  zh: {
+    title: "需要其他平台模板？",
+    body: "告诉我们你希望新增哪个平台的尺寸规范、体积限制或工作流步骤。",
+    cta: "许愿新模板",
+  },
+});
 
 /**
  * Lists the built-in image scenario workflow templates and the upcoming
@@ -10,6 +24,7 @@ import { workflowMessages } from "../../lib/workflows/messages";
 export function TemplateList() {
   const locale = useLocale();
   const m = useMessages(workflowMessages);
+  const requestPrompt = useMessages(requestPromptMessages);
 
   return (
     <main className="wf-page wf-list-page">
@@ -57,6 +72,18 @@ export function TemplateList() {
           </article>
         </li>
       </ul>
+
+      <aside className="wf-request-card" aria-label={requestPrompt.title}>
+        <div className="wf-request-copy">
+          <h2>{requestPrompt.title}</h2>
+          <p>{requestPrompt.body}</p>
+        </div>
+        <FeedbackButton
+          defaultCategory="template_request"
+          label={requestPrompt.cta}
+          className="wf-btn-secondary wf-request-btn"
+        />
+      </aside>
     </main>
   );
 }

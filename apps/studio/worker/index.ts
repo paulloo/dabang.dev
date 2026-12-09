@@ -13,6 +13,7 @@ import {
   MAX_ANALYTICS_BODY_BYTES,
 } from "@repo/plugin-sdk";
 import { Hono } from "hono";
+import { z } from "zod";
 import {
   eventToDataPoint,
   rejectedDataPoint,
@@ -20,6 +21,30 @@ import {
 import type { WorkerEnv } from "./config";
 import { createProRoutes } from "./pro-routes";
 import { fail } from "./respond";
+
+const MAX_FEEDBACK_BODY_BYTES = 4096;
+
+const feedbackPageSchema = z
+  .string()
+  .trim()
+  .refine((value) => value.startsWith("/"), {
+    message: "page must start with /",
+  })
+  .transform((value) => value.split(/[?#]/, 1)[0] ?? "/")
+  .pipe(z.string().min(1).max(120));
+
+const feedbackSchema = z.object({
+  category: z.enum(["template_request", "bug", "idea"]),
+  message: z.string().trim().min(5).max(500),
+  page: feedbackPageSchema,
+  locale: z.enum(["en", "zh"]),
+  contact: z
+    .string()
+    .trim()
+    .max(120)
+    .optional()
+    .transform((value) => (value && value.length > 0 ? value : undefined)),
+});
 
 type CloudflareRequest = Request & {
   cf?: { colo?: string; country?: string };
@@ -149,6 +174,79 @@ app.post("/api/client-logs", async (c) => {
     // Silent 204.
   }
   return c.body(null, 204);
+});
+
+// Zero-account user feedback & template request endpoint.
+// Persists structured JSON to Workers Observability Logs and anonymous counts to Analytics Engine.
+app.post("/api/feedback", async (c) => {
+  const limiter = c.env?.PRO_RATE_LIMITER;
+  if (limiter) {
+    const { success } = await limiter.limit({
+      key: c.req.header("cf-connecting-ip") ?? "unknown",
+    });
+    if (!success) {
+      return c.json({ error: "rate_limited" }, 429);
+    }
+  }
+
+  const contentLengthHeader = c.req.header("content-length");
+  if (contentLengthHeader) {
+    const declaredBytes = Number(contentLengthHeader);
+    if (
+      Number.isFinite(declaredBytes) &&
+      declaredBytes > MAX_FEEDBACK_BODY_BYTES
+    ) {
+      return c.json({ error: "payload_too_large" }, 413);
+    }
+  }
+
+  const raw = await c.req.text();
+  if (new TextEncoder().encode(raw).byteLength > MAX_FEEDBACK_BODY_BYTES) {
+    return c.json({ error: "payload_too_large" }, 413);
+  }
+  if (!raw.trim()) {
+    return c.json({ error: "invalid_request" }, 400);
+  }
+
+  let json: unknown;
+  try {
+    json = JSON.parse(raw) as unknown;
+  } catch {
+    return c.json({ error: "invalid_request" }, 400);
+  }
+
+  const parsed = feedbackSchema.safeParse(json);
+  if (!parsed.success) {
+    return c.json({ error: "invalid_request" }, 400);
+  }
+
+  const { category, message, page, locale, contact } = parsed.data;
+  const logger = createStructuredLogger({
+    service: "dabang-dev-studio",
+    env: c.env?.ENVIRONMENT ?? c.env?.PRO_MODE,
+  });
+  logger.info({
+    event: "user_feedback",
+    requestId: c.req.header("cf-ray"),
+    path: page,
+    message,
+    meta: {
+      category,
+      locale,
+      ...(contact ? { contact } : {}),
+    },
+  });
+
+  try {
+    c.env?.STUDIO_EVENTS?.writeDataPoint({
+      blobs: ["feedback", category, page, locale],
+      doubles: [1],
+    });
+  } catch {
+    // Never fail feedback submission if Analytics Engine throws.
+  }
+
+  return c.json({ ok: true }, 201);
 });
 
 app.route("/api/pro", createProRoutes());

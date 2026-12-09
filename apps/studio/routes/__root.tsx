@@ -7,6 +7,7 @@ import {
   AnalyticsNotice,
   AnalyticsToggle,
 } from "../components/AnalyticsNotice";
+import { FeedbackButton } from "../components/FeedbackDrawer";
 import { EntitlementBridge } from "../components/pro/EntitlementBridge";
 import { ProNavLink } from "../components/pro/ProNavLink";
 import { LocaleSwitcher } from "../components/LocaleSwitcher";
@@ -83,6 +84,7 @@ function RootLayout() {
                 </div>
                 <ProNavLink />
                 <AnalyticsToggle />
+                <FeedbackButton />
                 <LocaleSwitcher />
               </div>
             </div>

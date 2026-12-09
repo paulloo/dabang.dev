@@ -120,12 +120,30 @@ describe("POST /e analytics ingestion", () => {
     expect(written).toHaveLength(3);
     expect(written[0]).toEqual({
       indexes: [VALID_UUID],
-      blobs: ["session_start", "", "", "", "", "chrome_128", "2026.12.09", "simd,opfs"],
+      blobs: [
+        "session_start",
+        "",
+        "",
+        "",
+        "",
+        "chrome_128",
+        "2026.12.09",
+        "simd,opfs",
+      ],
       doubles: [0, 0, 0],
     });
     expect(written[1]).toEqual({
       indexes: [VALID_UUID],
-      blobs: ["job_done", "image-optimize", "optimize", "", "1_10mb", "", "", ""],
+      blobs: [
+        "job_done",
+        "image-optimize",
+        "optimize",
+        "",
+        "1_10mb",
+        "",
+        "",
+        "",
+      ],
       doubles: [310, 4, 8_200],
     });
     expect(written[2]).toEqual({ blobs: ["_rejected"] });
@@ -144,7 +162,11 @@ describe("POST /e analytics ingestion", () => {
       },
     };
 
-    const bad = await app.request("/e", { method: "POST", body: "{oops" }, testEnv);
+    const bad = await app.request(
+      "/e",
+      { method: "POST", body: "{oops" },
+      testEnv,
+    );
     expect(bad.status).toBe(204);
 
     const oversized = await app.request(
@@ -158,7 +180,9 @@ describe("POST /e analytics ingestion", () => {
       "/e",
       {
         method: "POST",
-        body: JSON.stringify({ events: Array.from({ length: 51 }, () => ({})) }),
+        body: JSON.stringify({
+          events: Array.from({ length: 51 }, () => ({})),
+        }),
       },
       testEnv,
     );
@@ -204,5 +228,219 @@ describe("POST /api/client-logs in studio worker", () => {
       event: "client_error",
       path: "/video-compress",
     });
+  });
+});
+
+describe("POST /api/feedback", () => {
+  it("accepts valid submission, logs structured user_feedback, and writes low-cardinality datapoint without message or contact", async () => {
+    const infoSpy = vi.spyOn(console, "info").mockImplementation(() => {});
+    const written: AnalyticsEngineDataPoint[] = [];
+    const testEnv: WorkerEnv = {
+      ...env,
+      STUDIO_EVENTS: {
+        writeDataPoint(point) {
+          written.push(point);
+        },
+      },
+    };
+
+    const res = await app.request(
+      "/api/feedback",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "cf-connecting-ip": "198.51.100.42",
+        },
+        body: JSON.stringify({
+          category: "template_request",
+          message: "  Please add a Douyin cover template!  ",
+          page: " /workflows?utm=test#grid ",
+          locale: "zh",
+          contact: "  @creator  ",
+        }),
+      },
+      testEnv,
+    );
+
+    expect(res.status).toBe(201);
+    expect(await res.json()).toEqual({ ok: true });
+
+    const logEntries = infoSpy.mock.calls.map(
+      (call) => JSON.parse(String(call[0])) as Record<string, unknown>,
+    );
+    const feedbackLog = logEntries.find(
+      (entry) => entry.event === "user_feedback",
+    );
+    expect(feedbackLog).toMatchObject({
+      service: "dabang-dev-studio",
+      level: "info",
+      event: "user_feedback",
+      path: "/workflows",
+      message: "Please add a Douyin cover template!",
+      meta: {
+        category: "template_request",
+        locale: "zh",
+        contact: "@creator",
+      },
+    });
+    expect(JSON.stringify(feedbackLog)).not.toContain("198.51.100.42");
+    expect(JSON.stringify(feedbackLog)).not.toContain("utm=test");
+
+    expect(written).toEqual([
+      {
+        blobs: ["feedback", "template_request", "/workflows", "zh"],
+        doubles: [1],
+      },
+    ]);
+    expect(JSON.stringify(written)).not.toContain("Douyin");
+    expect(JSON.stringify(written)).not.toContain("@creator");
+  });
+
+  it("treats empty contact as omitted and fails open when PRO_RATE_LIMITER is absent", async () => {
+    const infoSpy = vi.spyOn(console, "info").mockImplementation(() => {});
+    const envWithoutLimiter: WorkerEnv = { ...env };
+    delete envWithoutLimiter.PRO_RATE_LIMITER;
+
+    const res = await app.request(
+      "/api/feedback",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          category: "idea",
+          message: "Batch rename preset would be great",
+          page: "/image-optimize",
+          locale: "en",
+          contact: "   ",
+        }),
+      },
+      envWithoutLimiter,
+    );
+
+    expect(res.status).toBe(201);
+    const logEntries = infoSpy.mock.calls.map(
+      (call) => JSON.parse(String(call[0])) as Record<string, unknown>,
+    );
+    const feedbackLog = logEntries.find(
+      (entry) => entry.event === "user_feedback",
+    );
+    expect(feedbackLog).toMatchObject({
+      event: "user_feedback",
+      path: "/image-optimize",
+      meta: {
+        category: "idea",
+        locale: "en",
+      },
+    });
+    expect(
+      (feedbackLog?.meta as Record<string, unknown>)?.contact,
+    ).toBeUndefined();
+  });
+
+  it("returns 400 for invalid payloads", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const cases = [
+      "not json",
+      JSON.stringify({}),
+      JSON.stringify({
+        category: "unknown",
+        message: "Valid length message",
+        page: "/",
+        locale: "en",
+      }),
+      JSON.stringify({
+        category: "bug",
+        message: "hi",
+        page: "/",
+        locale: "en",
+      }),
+      JSON.stringify({
+        category: "bug",
+        message: "a".repeat(501),
+        page: "/",
+        locale: "en",
+      }),
+      JSON.stringify({
+        category: "bug",
+        message: "Valid message",
+        page: "https://example.com/workflows",
+        locale: "en",
+      }),
+      JSON.stringify({
+        category: "bug",
+        message: "Valid message",
+        page: "/",
+        locale: "fr",
+      }),
+      JSON.stringify({
+        category: "bug",
+        message: "Valid message",
+        page: "/",
+        locale: "en",
+        contact: "c".repeat(121),
+      }),
+    ];
+
+    for (const body of cases) {
+      const res = await app.request(
+        "/api/feedback",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body,
+        },
+        env,
+      );
+      expect(res.status).toBe(400);
+    }
+  });
+
+  it("returns 413 when payload exceeds 4096 bytes", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const oversizedBody = JSON.stringify({
+      category: "bug",
+      message: "x".repeat(4100),
+      page: "/",
+      locale: "en",
+    });
+
+    const res = await app.request(
+      "/api/feedback",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: oversizedBody,
+      },
+      env,
+    );
+
+    expect(res.status).toBe(413);
+  });
+
+  it("returns 429 rate_limited when PRO_RATE_LIMITER rejects", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const throttledEnv: WorkerEnv = {
+      ...env,
+      PRO_RATE_LIMITER: { limit: async () => ({ success: false }) },
+    };
+
+    const res = await app.request(
+      "/api/feedback",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          category: "bug",
+          message: "Something broke on export",
+          page: "/workflows",
+          locale: "en",
+        }),
+      },
+      throttledEnv,
+    );
+
+    expect(res.status).toBe(429);
+    expect(await res.json()).toEqual({ error: "rate_limited" });
   });
 });
