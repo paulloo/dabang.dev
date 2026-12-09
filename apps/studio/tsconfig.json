@@ -34,7 +34,11 @@
       "@repo/i18n": ["../../packages/i18n"],
       "@repo/i18n/*": ["../../packages/i18n/*"],
       "@repo/ui": ["../../packages/ui"],
-      "@repo/ui/*": ["../../packages/ui/*"]
+      "@repo/ui/*": ["../../packages/ui/*"],
+      "@repo/segment-core": ["../../packages/segment-core"],
+      "@repo/segment-core/*": ["../../packages/segment-core/*"],
+      "@repo/workflow-core": ["../../packages/workflow-core"],
+      "@repo/workflow-core/*": ["../../packages/workflow-core/*"]
     }
   },
   "include": ["**/*.ts", "**/*.tsx", "**/*.json", "./global.d.ts"],
@@ -44,6 +48,8 @@
     { "path": "../../packages/i18n" },
     { "path": "../../packages/image-core" },
     { "path": "../../packages/model-core" },
-    { "path": "../../packages/ui" }
+    { "path": "../../packages/ui" },
+    { "path": "../../packages/segment-core" },
+    { "path": "../../packages/workflow-core" }
   ]
 }

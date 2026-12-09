@@ -13,7 +13,9 @@
       "@repo/image-core": ["../../packages/image-core"],
       "@repo/image-core/*": ["../../packages/image-core/*"],
       "@repo/model-core": ["../../packages/model-core"],
-      "@repo/model-core/*": ["../../packages/model-core/*"]
+      "@repo/model-core/*": ["../../packages/model-core/*"],
+      "@repo/segment-core": ["../../packages/segment-core"],
+      "@repo/segment-core/*": ["../../packages/segment-core/*"]
     }
   },
   "include": ["**/*.ts", "**/*.tsx", "manifest.json"],
@@ -22,6 +24,7 @@
     { "path": "../../packages/i18n" },
     { "path": "../../packages/plugin-sdk" },
     { "path": "../../packages/image-core" },
-    { "path": "../../packages/model-core" }
+    { "path": "../../packages/model-core" },
+    { "path": "../../packages/segment-core" }
   ]
 }

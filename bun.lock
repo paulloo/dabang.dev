@@ -168,7 +168,9 @@
         "@repo/plugin-sdk": "workspace:*",
         "@repo/plugin-video-compress": "workspace:*",
         "@repo/plugin-video-resize": "workspace:*",
+        "@repo/segment-core": "workspace:*",
         "@repo/ui": "workspace:*",
+        "@repo/workflow-core": "workspace:*",
         "@tanstack/react-router": "^1.144.0",
         "hono": "^4.11.3",
         "react": "^19.2.3",
@@ -319,6 +321,22 @@
         "react": ">=19.2.3",
       },
     },
+    "packages/segment-core": {
+      "name": "@repo/segment-core",
+      "version": "0.0.0",
+      "dependencies": {
+        "@repo/image-core": "workspace:*",
+        "@repo/model-core": "workspace:*",
+        "onnxruntime-web": "^1.23.0",
+      },
+      "devDependencies": {
+        "@repo/typescript-config": "workspace:*",
+        "@webgpu/types": "^0.1.71",
+        "happy-dom": "^20.0.11",
+        "typescript": "~6.0.2",
+        "vitest": "~4.0.16",
+      },
+    },
     "packages/typescript-config": {
       "name": "@repo/typescript-config",
       "version": "0.0.0",
@@ -396,6 +414,21 @@
         "react": ">=19.2.3",
       },
     },
+    "packages/workflow-core": {
+      "name": "@repo/workflow-core",
+      "version": "0.0.0",
+      "dependencies": {
+        "@jsquash/webp": "1.5.0",
+        "@repo/image-core": "workspace:*",
+        "zod": "^4.3.4",
+      },
+      "devDependencies": {
+        "@repo/typescript-config": "workspace:*",
+        "happy-dom": "^20.0.11",
+        "typescript": "~6.0.2",
+        "vitest": "~4.0.16",
+      },
+    },
     "packages/ws-protocol": {
       "name": "@repo/ws-protocol",
       "version": "0.0.0",
@@ -442,6 +475,7 @@
         "@repo/image-core": "workspace:*",
         "@repo/model-core": "workspace:*",
         "@repo/plugin-sdk": "workspace:*",
+        "@repo/segment-core": "workspace:*",
         "onnxruntime-web": "^1.23.0",
         "react": "^19.2.3",
         "react-dom": "^19.2.3",
@@ -1242,6 +1276,8 @@
 
     "@repo/scripts": ["@repo/scripts@workspace:scripts"],
 
+    "@repo/segment-core": ["@repo/segment-core@workspace:packages/segment-core"],
+
     "@repo/studio": ["@repo/studio@workspace:apps/studio"],
 
     "@repo/typescript-config": ["@repo/typescript-config@workspace:packages/typescript-config"],
@@ -1253,6 +1289,8 @@
     "@repo/watermark-core": ["@repo/watermark-core@workspace:packages/watermark-core"],
 
     "@repo/web": ["@repo/web@workspace:apps/web"],
+
+    "@repo/workflow-core": ["@repo/workflow-core@workspace:packages/workflow-core"],
 
     "@repo/ws-protocol": ["@repo/ws-protocol@workspace:packages/ws-protocol"],
 

@@ -1,0 +1,24 @@
+{
+  "extends": "../typescript-config/react.jsonc",
+  "compilerOptions": {
+    "composite": true,
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "outDir": "./dist",
+    "rootDir": "./",
+    "tsBuildInfoFile": "../../.cache/tsconfig/segment-core.tsbuildinfo",
+    "types": ["@webgpu/types", "vite/client"],
+    "paths": {
+      "@repo/image-core": ["../image-core"],
+      "@repo/image-core/*": ["../image-core/*"],
+      "@repo/model-core": ["../model-core"],
+      "@repo/model-core/*": ["../model-core/*"]
+    }
+  },
+  "include": ["**/*.ts", "**/*.tsx"],
+  "exclude": ["**/node_modules/**/*", "dist"],
+  "references": [
+    { "path": "../image-core" },
+    { "path": "../model-core" }
+  ]
+}
