@@ -5,7 +5,7 @@ import {
   getCacheStatus,
   type Backend,
 } from "@repo/model-core";
-import { ISNET_ASSET } from "@repo/segment-core";
+import { ISNET_ASSET } from "@repo/segment-core/config";
 import { failure } from "@repo/workflow-core";
 
 export type ModelStatus =

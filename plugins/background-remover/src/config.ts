@@ -1,1 +1,1 @@
-export { ISNET_ASSET, PREPROCESS_CONFIG } from "@repo/segment-core";
+export { ISNET_ASSET, PREPROCESS_CONFIG } from "@repo/segment-core/config";

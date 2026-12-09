@@ -1,4 +1,4 @@
-export { ISNET_ASSET, PREPROCESS_CONFIG } from "./src/config";
+export { ISNET_ASSET, PREPROCESS_CONFIG } from "./config";
 export { BG_ERRORS } from "./src/errors";
 export type { PreprocessConfig } from "./src/preprocess";
 export { toTensor } from "./src/preprocess";
