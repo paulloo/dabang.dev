@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 
 export const sidebarItems = [
-  { icon: Home, label: "Shop Assistant", to: "/" },
+  { icon: Home, label: "Dashboard", to: "/" },
   {
     icon: Building2,
     label: "Landing Company",

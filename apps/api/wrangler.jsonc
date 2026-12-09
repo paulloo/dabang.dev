@@ -23,7 +23,6 @@
   // Command: bun wrangler deploy
   "vars": {
     "ENVIRONMENT": "production",
-    "TIKTOK_SHOP_WEBHOOK_ENABLED": "true",
     "APP_NAME": "dabang.dev",
     "APP_ORIGIN": "https://dabang.dev",
     "ALLOWED_ORIGINS": "https://dabang.dev",
@@ -39,17 +38,9 @@
     { "binding": "HYPERDRIVE_DIRECT", "id": "e69d7b397a054f4ca29f1c8f4ff633b0" }
   ],
   "kv_namespaces": [],
-  "durable_objects": {
-    "bindings": [
-      { "name": "SHOP_MESSAGE_SCHEDULER", "class_name": "ShopMessageScheduler" }
-    ]
-  },
-  "migrations": [
-    {
-      "tag": "shop-messages-v1",
-      "new_sqlite_classes": ["ShopMessageScheduler"]
-    }
-  ],
+  // NOTE: ShopMessageScheduler Durable Object was extracted to dabang-shop-assistant.
+  // If Cloudflare deploy rejects removing the exported DO class, add a migration entry:
+  // { "tag": "shop-messages-v2-delete", "deleted_classes": ["ShopMessageScheduler"] }
 
   "env": {
     // [ENV:DEVELOPMENT]

@@ -34,10 +34,7 @@
       "/",
       "/yinrui/demos",
       "/yinrui/demos/*",
-      "/tiktok/callback",
-      "/api/*",
-      "/shop-assistant/inbox",
-      "/zh/shop-assistant/inbox"
+      "/api/*"
     ]
   },
 

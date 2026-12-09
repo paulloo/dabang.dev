@@ -54,7 +54,6 @@ const cfAnalyticsToken =
 
 const nav = [
   { label: t.nav.work, href: `${path === "/" ? "" : localizePath("/", locale)}#work` },
-  { label: "Shop Assistant", href: localizePath("/shop-assistant", locale) },
   { label: t.nav.approach, href: `${path === "/" ? "" : localizePath("/", locale)}#approach` },
   { label: t.nav.about, href: `${path === "/" ? "" : localizePath("/", locale)}#about` },
   { label: t.nav.contact, href: `${path === "/" ? "" : localizePath("/", locale)}#contact` },
@@ -190,7 +189,6 @@ const nav = [
         <div class="footer-links">
           <p class="footer-label">{t.footer.site}</p>
           <a href={`${localizePath("/", locale)}#work`}>{t.nav.work}</a>
-          <a href={localizePath("/shop-assistant", locale)}>Shop Assistant</a>
           <a href={`${localizePath("/", locale)}#approach`}>{t.nav.approach}</a>
           <a href={`${localizePath("/", locale)}#about`}>{t.nav.about}</a>
         </div>

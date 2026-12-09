@@ -66,12 +66,6 @@ app.use(async (c, next) => {
     "RESEND_API_KEY",
     "RESEND_EMAIL_FROM",
     "SUPER_ADMIN_EMAILS",
-    "TIKTOK_SHOP_APP_KEY",
-    "TIKTOK_SHOP_APP_SECRET",
-    "TIKTOK_SHOP_SERVICE_ID",
-    "TIKTOK_SHOP_MARKET",
-    "TIKTOK_SHOP_REDIRECT_URI",
-    "TIKTOK_SHOP_TOKEN_ENCRYPTION_KEY",
   ] as const;
 
   const env = {

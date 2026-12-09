@@ -74,8 +74,6 @@ export type TRPCContext = {
 export type AppContext = {
   Bindings: Env;
   Variables: {
-    shopUserId?: string;
-    shopScheduler?: (userIds: string[]) => Promise<void>;
     db: PostgresJsDatabase<DatabaseSchema>;
     dbDirect: PostgresJsDatabase<DatabaseSchema>;
     auth: Auth;

@@ -7,13 +7,11 @@
 import { Hono } from "hono";
 import { requestId } from "hono/request-id";
 import { secureHeaders } from "hono/secure-headers";
-export { ShopMessageScheduler } from "./lib/shop-assistant/scheduler";
 import app from "./lib/app.js";
 import { createAuth } from "./lib/auth.js";
 import type { AppContext } from "./lib/context.js";
 import { createDb } from "./lib/db.js";
 import type { Env } from "./lib/env.js";
-import { IntegrationError } from "./lib/shop-assistant/http";
 import {
   errorHandler,
   notFoundHandler,
@@ -47,12 +45,6 @@ worker.use(async (c, next) => {
   c.set("db", db);
   c.set("dbDirect", dbDirect);
   c.set("auth", auth);
-  c.set("shopScheduler", async (userIds) => {
-    const scheduler = c.env.SHOP_MESSAGE_SCHEDULER;
-    if (!scheduler) throw new IntegrationError("scheduler_unavailable");
-    for (const userId of new Set(userIds))
-      await scheduler.getByName(userId).ensure(userId);
-  });
 
   await next();
 });
