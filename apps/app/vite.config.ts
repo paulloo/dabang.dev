@@ -6,12 +6,12 @@ import { loadEnv } from "vite";
 import tsconfigPaths from "vite-tsconfig-paths";
 import { defineProject } from "vitest/config";
 
-const publicEnvVars = [
-  "APP_NAME",
-  "APP_ORIGIN",
-  "GOOGLE_CLOUD_PROJECT",
-  "GA_MEASUREMENT_ID",
-];
+const publicEnvDefaults: Record<string, string> = {
+  APP_NAME: "dabang.dev",
+  APP_ORIGIN: "https://dabang.dev",
+  GOOGLE_CLOUD_PROJECT: "",
+  GA_MEASUREMENT_ID: "",
+};
 
 /**
  * Vite configuration.
@@ -21,10 +21,10 @@ export default defineProject(({ mode }) => {
   const envDir = fileURLToPath(new URL("../..", import.meta.url));
   const env = loadEnv(mode, envDir, "");
 
-  publicEnvVars.forEach((key) => {
-    if (!env[key]) throw new Error(`Missing environment variable: ${key}`);
-    process.env[`VITE_${key}`] = env[key];
-  });
+  for (const [key, fallback] of Object.entries(publicEnvDefaults)) {
+    const value = env[key] || env[`VITE_${key}`] || fallback;
+    process.env[`VITE_${key}`] = value;
+  }
 
   return {
     cacheDir: fileURLToPath(new URL("../../.cache/vite-app", import.meta.url)),
