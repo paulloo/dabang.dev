@@ -25,7 +25,7 @@ export const catalogMessages = defineMessages<{
       Audio: "Audio",
       Documents: "Documents",
       Data: "Data",
-      AI: "AI",
+      AI: "Labs (Experimental)",
       Other: "Other",
     },
     tags: {
@@ -56,7 +56,7 @@ export const catalogMessages = defineMessages<{
       Audio: "音频",
       Documents: "文档",
       Data: "数据",
-      AI: "AI",
+      AI: "实验功能 (Labs)",
       Other: "其他",
     },
     tags: {

@@ -21,6 +21,14 @@ if (import.meta.hot) {
   import.meta.hot.dispose(() => root.unmount());
 }
 
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch(() => {
+      // Unsupported context (e.g. private browsing or insecure origin); app still runs.
+    });
+  });
+}
+
 declare module "@tanstack/react-router" {
   interface Register {
     router: typeof router;

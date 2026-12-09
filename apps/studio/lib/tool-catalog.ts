@@ -39,14 +39,15 @@ export interface CatalogGroup {
 }
 
 // Display order for grouped sections. Categories with no tools are skipped.
+// Experimental Labs ("AI") stays last so core file-processing tools always lead.
 const CATEGORY_ORDER: readonly ToolCategory[] = [
   "Images",
   "Video",
   "Audio",
   "Documents",
   "Data",
-  "AI",
   "Other",
+  "AI",
 ];
 
 /** Map a manifest to a single primary category, inferred from its inputs. */

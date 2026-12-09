@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PluginManifest } from "@repo/plugin-sdk";
+import { catalogMessages, shellMessages } from "./messages";
 import {
   buildCatalog,
   deriveCategory,
@@ -164,6 +165,26 @@ describe("localization", () => {
   it("localizes the network badge", () => {
     expect(getNetworkBadgeLabel(false, "zh")).toBe("纯本地");
   });
+  it("labels AI as Labs (Experimental) and uses Dabang Local branding", () => {
+    expect(catalogMessages.en.categories.AI).toBe("Labs (Experimental)");
+    expect(catalogMessages.zh.categories.AI).toBe("实验功能 (Labs)");
+    expect(shellMessages.en.homeLabel).toBe("Dabang Local home");
+    expect(shellMessages.zh.homeLabel).toBe("Dabang Local 首页");
+
+    const aiCatalog = buildCatalog(
+      [
+        manifest({
+          id: "ai",
+          name: "Local Chat",
+          inputs: [],
+          capabilities: ["chat"],
+        }),
+      ],
+      { ai: "/ai-chat" },
+    );
+    expect(filterCatalog(aiCatalog, "labs")).toHaveLength(1);
+    expect(filterCatalog(aiCatalog, "实验功能")).toHaveLength(1);
+  });
 });
 
 describe("grouping", () => {
@@ -184,5 +205,46 @@ describe("grouping", () => {
     const groups = groupByCategory(catalog);
     expect(groups.map((g) => g.category)).toEqual(["Images", "Video", "AI"]);
     expect(groups[0].entries).toHaveLength(2);
+  });
+  it("places AI (Labs) last after Documents, Data, and Other", () => {
+    const fullCatalog = buildCatalog(
+      [
+        manifest({
+          id: "ai",
+          name: "Chat",
+          inputs: [],
+          capabilities: ["chat"],
+        }),
+        manifest({ id: "other", name: "Misc", inputs: [], capabilities: [] }),
+        manifest({ id: "doc", name: "PDF", inputs: ["application/pdf"] }),
+        manifest({ id: "data", name: "JSON", inputs: ["application/json"] }),
+        manifest({ id: "audio", name: "Audio", inputs: ["audio/mpeg"] }),
+        manifest({ id: "vid", name: "Video", inputs: ["video/mp4"] }),
+        manifest({ id: "img", name: "Image", inputs: ["image/png"] }),
+      ],
+      {
+        ai: "/ai-chat",
+        other: "/other",
+        doc: "/pdf",
+        data: "/json",
+        audio: "/audio",
+        vid: "/video",
+        img: "/image",
+      },
+    );
+
+    const expectedOrder = [
+      "Images",
+      "Video",
+      "Audio",
+      "Documents",
+      "Data",
+      "Other",
+      "AI",
+    ];
+    expect(presentCategories(fullCatalog)).toEqual(expectedOrder);
+    expect(groupByCategory(fullCatalog).map((g) => g.category)).toEqual(
+      expectedOrder,
+    );
   });
 });

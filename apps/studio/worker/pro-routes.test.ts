@@ -18,6 +18,7 @@ beforeAll(async () => {
   privateJwk = await crypto.subtle.exportKey("jwk", pair.privateKey);
   env = {
     ASSETS: { fetch: async () => new Response("asset") },
+    PRO_RATE_LIMITER: { limit: async () => ({ success: true }) },
     CREEM_API_KEY: "k",
     PRO_SIGNING_JWK: JSON.stringify(privateJwk),
     CREEM_API_BASE: "https://test-api.creem.io",
@@ -36,7 +37,7 @@ function setup(route: Route, envPatch: Partial<WorkerEnv> = {}) {
     const reply = route(url, init?.body ? JSON.parse(String(init.body)) : undefined);
     return new Response(JSON.stringify(reply.body), { status: reply.status ?? 200 });
   });
-  const app = createProRoutes({ fetchImpl: fetchImpl as typeof fetch, now: () => NOW, rateLimit: "off" });
+  const app = createProRoutes({ fetchImpl: fetchImpl as typeof fetch, now: () => NOW });
   const post = (path: string, body: unknown, headers: Record<string, string> = {}) =>
     app.request(path, { method: "POST", body: JSON.stringify(body), headers: { "content-type": "application/json", ...headers } }, { ...env, ...envPatch });
   return { post, fetchImpl };
