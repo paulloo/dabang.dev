@@ -1,7 +1,3 @@
 # Worker runtime secrets for `wrangler dev` (apps/web edge worker).
 # Copy to `.dev.vars` (gitignored) and fill in real values for local development.
-# Production values are set with: bun wrangler secret put DEMO_ACCESS_SECRET
-#
-# Shared secret used to derive/verify per-client demo access tokens.
-# Generate a strong random value, e.g.: openssl rand -base64 32
-DEMO_ACCESS_SECRET=""
+

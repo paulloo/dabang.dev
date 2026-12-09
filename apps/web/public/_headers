@@ -24,7 +24,7 @@
 
 # Everything below is NOT content-hashed, so it must stay revalidatable.
 # (A blanket `/*.js: immutable` rule used to be here — that would have pinned
-# un-fingerprinted files like /yinrui/v1/support.js for a year.)
+# un-fingerprinted script files for a year.)
 /*.html
   Cache-Control: public, max-age=0, must-revalidate
 

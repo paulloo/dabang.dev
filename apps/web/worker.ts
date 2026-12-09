@@ -15,21 +15,11 @@ import {
 } from "@repo/core";
 import { Hono } from "hono";
 import { getCookie } from "hono/cookie";
-import {
-  buildDemoCookie,
-  demoCookieName,
-  matchGatedSlug,
-  signSlug,
-  timingSafeEqual,
-  unauthorizedResponse,
-} from "./lib/demo-gate";
 
 interface Env {
   ASSETS: Fetcher;
   APP_SERVICE: Fetcher;
   API_SERVICE: Fetcher;
-  // Shared secret used to derive/verify per-client demo access tokens.
-  DEMO_ACCESS_SECRET: string;
   ENVIRONMENT?: string;
 }
 
@@ -72,42 +62,6 @@ app.onError((err, c) => {
     error: serializeError(err),
   });
   return c.text("Internal Server Error", 500);
-});
-
-// Token-gated client demo bundles served at /<slug>/demos.
-// Requires a valid signed cookie or ?token=; otherwise 401. Only effective because
-// these paths are listed in assets.run_worker_first (see wrangler.jsonc).
-app.on(["GET", "HEAD"], ["/:slug/demos", "/:slug/demos/*"], async (c) => {
-  const url = new URL(c.req.url);
-  const slug = matchGatedSlug(url.pathname);
-
-  // Not an allow-listed demo slug — fall through to normal asset serving.
-  if (!slug) return c.env.ASSETS.fetch(c.req.raw);
-
-  const secret = c.env.DEMO_ACCESS_SECRET;
-  if (!secret) return unauthorizedResponse(); // fail closed if misconfigured
-
-  const expected = await signSlug(secret, slug);
-
-  const cookie = getCookie(c, demoCookieName(slug));
-  if (cookie && timingSafeEqual(cookie, expected)) {
-    return c.env.ASSETS.fetch(c.req.raw);
-  }
-
-  const token = url.searchParams.get("token");
-  if (token && timingSafeEqual(token, expected)) {
-    // Strip the token from the URL (keeps it out of history/referrer) and persist
-    // access in a path-scoped HttpOnly cookie.
-    url.searchParams.delete("token");
-    const headers = new Headers({
-      Location: url.pathname + url.search,
-      "Cache-Control": "private, no-store",
-    });
-    headers.append("Set-Cookie", buildDemoCookie(slug, expected));
-    return new Response(null, { status: 302, headers });
-  }
-
-  return unauthorizedResponse();
 });
 
 // API proxy

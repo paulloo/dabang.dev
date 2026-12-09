@@ -28,14 +28,7 @@
     "not_found_handling": "404-page",
     // Force worker execution before serving matching static assets:
     // - "/" enables auth-aware routing (see docs/adr/001-auth-hint-cookie.md)
-    // - "/yinrui/demos*" enables the token gate (see worker.ts / lib/demo-gate.ts);
-    //   without it Cloudflare serves the demo HTML directly and bypasses the gate.
-    "run_worker_first": [
-      "/",
-      "/yinrui/demos",
-      "/yinrui/demos/*",
-      "/api/*"
-    ]
+    "run_worker_first": ["/", "/api/*"]
   },
 
   // [SERVICE BINDINGS]
