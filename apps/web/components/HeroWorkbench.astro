@@ -9,7 +9,7 @@ export interface Props {
   locale?: Locale;
 }
 
-const { heroTitle, heroSummary, stage, locale = DEFAULT_LOCALE } = Astro.props;
+const { heroTitle: _heroTitle, heroSummary, stage, locale = DEFAULT_LOCALE } = Astro.props;
 const t = getDictionary(locale).hero;
 ---
 
@@ -18,7 +18,7 @@ const t = getDictionary(locale).hero;
   <div class="hero-glow" aria-hidden="true"></div>
   <div class="hero-intro">
     <p class="hero-eyebrow"><span></span> {t.eyebrow}</p>
-    <h1>{heroTitle}</h1>
+    <h1>{t.title}</h1>
     <p class="hero-summary">{heroSummary}</p>
     <div class="hero-actions">
       <a class="primary-action" href="https://app.dabang.dev">
@@ -63,12 +63,12 @@ const t = getDictionary(locale).hero;
           type="button"
           role="tab"
           aria-selected="false"
-          aria-controls="playground-ai"
-          id="mode-ai"
-          data-mode-tab="ai"
+          aria-controls="playground-workflow"
+          id="mode-workflow"
+          data-mode-tab="workflow"
           tabindex="-1"
         >
-          <span aria-hidden="true">✦</span> {t.tabs.ai}
+          <span aria-hidden="true">⇄</span> {t.tabs.workflow}
         </button>
       </div>
 
@@ -161,42 +161,48 @@ const t = getDictionary(locale).hero;
     </div>
 
     <div
-      class="playground-panel ai-panel"
-      id="playground-ai"
+      class="playground-panel workflow-panel"
+      id="playground-workflow"
       role="tabpanel"
-      aria-labelledby="mode-ai"
-      data-mode-panel="ai"
+      aria-labelledby="mode-workflow"
+      data-mode-panel="workflow"
       hidden
     >
       <div class="ambient ambient-one" aria-hidden="true"></div>
       <div class="ambient ambient-two" aria-hidden="true"></div>
 
-      <div class="prompt-object">
-        <small>{t.you}</small>
-        <p>{t.prompt}</p>
+      <div class="flow-object input-object">
+        <span class="object-icon workflow-pattern" aria-hidden="true">
+          <i></i><i></i><i></i>
+        </span>
+        <p><small>{t.workflowInputLabel}</small><b>{t.workflowInputTitle}</b><span>{t.workflowInputMeta}</span></p>
       </div>
 
       <div class="flow-path path-in" aria-hidden="true">
         <i></i><i></i><i></i>
       </div>
 
-      <div class="local-core ai-core" aria-label={t.aiLocally}>
+      <div class="local-core workflow-core" aria-label={t.workflowLocally}>
         <span class="orbit orbit-one"></span>
         <span class="orbit orbit-two"></span>
-        <span class="core-mark"><i></i><b>LOCAL</b><small>WEBGPU</small></span>
+        <span class="core-mark"><i></i><b>LOCAL</b><small>PIPELINE</small></span>
       </div>
 
       <div class="flow-path path-out" aria-hidden="true">
         <i></i><i></i><i></i>
       </div>
 
-      <div class="answer-object">
-        <div><span>D</span><small>{t.localAi}</small><em><i></i> {t.onDevice}</em></div>
-        <p>{t.answer}</p>
+      <div class="flow-object output-object workflow-output">
+        <div class="workflow-head">
+          <small>{t.workflowLabel}</small>
+          <span>{t.workflowOutputMeta}</span>
+        </div>
+        <p class="workflow-steps">{t.workflowSteps}</p>
+        <em><i></i> {t.zeroUploaded}</em>
       </div>
 
-      <a class="panel-link" href="https://app.dabang.dev/ai-chat">
-        {t.openAi} <span aria-hidden="true">↗</span>
+      <a class="panel-link" href="https://app.dabang.dev/workflows">
+        {t.openWorkflow} <span aria-hidden="true">↗</span>
       </a>
     </div>
 
@@ -246,7 +252,7 @@ const t = getDictionary(locale).hero;
       const panels = Array.from(
         root.querySelectorAll<HTMLElement>("[data-mode-panel]"),
       );
-      const order = ["image", "video", "ai"];
+      const order = ["image", "video", "workflow"];
       let current = 0;
       let timer = 0;
       let paused = false;
@@ -652,8 +658,6 @@ const t = getDictionary(locale).hero;
   }
 
   .flow-object,
-  .prompt-object,
-  .answer-object,
   .local-core,
   .flow-path,
   .panel-link {
@@ -740,6 +744,30 @@ const t = getDictionary(locale).hero;
 
   .video-pattern.optimized > i {
     opacity: 0.82;
+  }
+
+  .workflow-pattern {
+    padding: 0.45rem;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.22rem;
+    align-items: end;
+    background: color-mix(in srgb, var(--forest-soft) 65%, var(--panel));
+  }
+
+  .workflow-pattern > i {
+    height: 76%;
+    border: 1px solid color-mix(in srgb, var(--forest) 28%, transparent);
+    border-radius: 0.2rem;
+    background: var(--paper);
+  }
+
+  .workflow-pattern > i:nth-child(2) {
+    height: 92%;
+  }
+
+  .workflow-pattern > i:nth-child(3) {
+    height: 64%;
   }
 
   .flow-object > p {
@@ -875,79 +903,39 @@ const t = getDictionary(locale).hero;
     background: color-mix(in srgb, var(--forest-soft) 36%, var(--paper));
   }
 
-  .ai-core {
+  .workflow-core {
     background: color-mix(in srgb, var(--forest-soft) 66%, var(--paper));
   }
 
-  .prompt-object,
-  .answer-object {
-    padding: 0.85rem;
-    border: 1px solid var(--line);
-    border-radius: 0.75rem;
-    background: var(--paper);
-    box-shadow: 0 16px 34px -28px rgba(23, 32, 27, 0.55);
+  .workflow-output {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.42rem;
   }
 
-  .prompt-object {
-    transform: translate(
-      var(--pointer-x-reverse),
-      var(--pointer-y-reverse)
-    );
-  }
-
-  .prompt-object small {
-    color: var(--forest);
-    font-family: var(--brand-font-mono);
-    font-size: 0.45rem;
-    text-transform: uppercase;
-  }
-
-  .prompt-object p,
-  .answer-object > p {
-    margin: 0.38rem 0 0;
-    color: var(--ink-soft);
-    font-size: 0.62rem;
-    line-height: 1.55;
-  }
-
-  .answer-object {
-    transform: translate(var(--pointer-x), var(--pointer-y));
-  }
-
-  .answer-object > div {
+  .workflow-head {
     display: flex;
-    align-items: center;
-    gap: 0.45rem;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
   }
 
-  .answer-object > div > span {
-    display: grid;
-    width: 1.5rem;
-    height: 1.5rem;
-    place-items: center;
-    border-radius: 0.35rem;
-    color: var(--paper);
-    background: var(--forest);
-    font-family: var(--brand-font-mono);
+  .workflow-head span {
+    color: var(--brand-muted);
     font-size: 0.5rem;
+    white-space: nowrap;
   }
 
-  .answer-object > div small {
+  .workflow-steps {
+    margin: 0;
     color: var(--ink);
+    font-family: var(--brand-font-mono);
     font-size: 0.56rem;
     font-weight: 600;
+    line-height: 1.5;
   }
 
-  .answer-object > div em {
-    margin-left: auto;
-    color: var(--forest);
-    font-family: var(--brand-font-mono);
-    font-size: 0.4rem;
-    font-style: normal;
-    text-transform: uppercase;
-  }
-
-  .answer-object > div em i {
+  .workflow-output > em i {
     display: inline-block;
     width: 0.32rem;
     height: 0.32rem;
@@ -1124,9 +1112,7 @@ const t = getDictionary(locale).hero;
       padding: 1.6rem 1rem 3.7rem;
     }
 
-    .flow-object,
-    .prompt-object,
-    .answer-object {
+    .flow-object {
       width: min(100%, 18rem);
       justify-self: center;
     }

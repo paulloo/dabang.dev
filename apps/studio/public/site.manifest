@@ -1,6 +1,6 @@
 {
-  "short_name": "Dabang Studio",
-  "name": "Dabang Local Studio",
+  "short_name": "Dabang Local",
+  "name": "Dabang Local",
   "icons": [
     { "src": "favicon.svg", "type": "image/svg+xml", "sizes": "any" },
     { "src": "logo192.png", "type": "image/png", "sizes": "192x192", "purpose": "any maskable" },

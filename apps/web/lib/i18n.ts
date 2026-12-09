@@ -73,22 +73,24 @@ interface Dictionary {
     playgroundTitle: string;
     playgroundSub: string;
     chooseTool: string;
-    tabs: { image: string; video: string; ai: string };
+    tabs: { image: string; video: string; workflow: string };
     networkOff: string;
     input: string;
     ready: string;
     smaller: (pct: number) => string;
     processingLocally: string;
     encodingLocally: string;
-    aiLocally: string;
+    workflowLocally: string;
     openImage: string;
     openVideo: string;
-    openAi: string;
-    you: string;
-    prompt: string;
-    localAi: string;
-    onDevice: string;
-    answer: string;
+    openWorkflow: string;
+    workflowInputLabel: string;
+    workflowInputTitle: string;
+    workflowInputMeta: string;
+    workflowLabel: string;
+    workflowSteps: string;
+    workflowOutputMeta: string;
+    zeroUploaded: string;
     footerReady: string;
     footerFiles: string;
     independent: string;
@@ -131,9 +133,9 @@ interface Dictionary {
 
 const en: Dictionary = {
   meta: {
-    titleSuffix: "Indie Developer",
+    titleSuffix: "Dabang Local · Indie Software Studio",
     description:
-      "Indie developer building AI tools and experiments. Small products shipped in public, with browser-native tools that keep your files on your device.",
+      "Dabang Local — private, composable tools that run where your files are. Browser-native file workflows with zero uploads, built by Dabang.dev.",
   },
   nav: {
     work: "Work",
@@ -160,33 +162,34 @@ const en: Dictionary = {
     builtWith: "built local-first · Astro · Cloudflare",
   },
   hero: {
-    eyebrow: "Indie developer",
-    title: "I build fast, private tools for the web.",
+    eyebrow: "Dabang Local",
+    title: "Private, composable tools that run where your files are.",
     summary:
-      "AI tools and experiments, shipped small and built in public. Most of them run right in your browser.",
-    explore: "Try the tools",
+      "Run image tools and multi-step file workflows right in your browser. Zero uploads, offline-ready, and no account required.",
+    explore: "Open Dabang Local",
     startProject: "Start a project",
     follow: "Follow the build",
-    playgroundTitle: "Local Playground",
-    playgroundSub: "Try the idea, then open the real tool",
-    chooseTool: "Choose a local tool",
-    tabs: { image: "Image", video: "Video", ai: "Local AI" },
+    playgroundTitle: "Dabang Local",
+    playgroundSub: "Preview a capability, then open the workspace",
+    chooseTool: "Choose a local capability",
+    tabs: { image: "Image", video: "Video", workflow: "Workflow" },
     networkOff: "Network off",
     input: "Input",
     ready: "Ready",
     smaller: (pct) => `${pct}% smaller`,
     processingLocally: "Processing locally",
     encodingLocally: "Encoding locally",
-    aiLocally: "Running AI locally",
+    workflowLocally: "Running workflow locally",
     openImage: "Open Image Optimize",
     openVideo: "Open Video Compress",
-    openAi: "Open Local AI",
-    you: "You",
-    prompt: "Turn this rough idea into a clear product brief.",
-    localAi: "Local AI",
-    onDevice: "On-device",
-    answer:
-      "A focused tool that solves one job quickly, privately, and without an account.",
+    openWorkflow: "Open Workflow",
+    workflowInputLabel: "Batch input",
+    workflowInputTitle: "12 product photos",
+    workflowInputMeta: "38.4 MB · JPG / PNG",
+    workflowLabel: "Local pipeline",
+    workflowSteps: "Resize → WebP → Strip EXIF → ZIP",
+    workflowOutputMeta: "catalog-ready.zip · 7.8 MB",
+    zeroUploaded: "0 bytes uploaded",
     footerReady: "Ready",
     footerFiles: "Files never leave this device",
     independent: "Independent",
@@ -199,7 +202,7 @@ const en: Dictionary = {
   approach: {
     label: "Focus",
     title: "What I'm building",
-    lede: "Small, sharp products shipped end to end, from the data model to the pixels. I write about what works and what breaks as I go.",
+    lede: "Local-first tools, composable workflows, and focused products shipped end to end—from the runtime to the pixels.",
   },
   work: {
     label: "Selected work",
@@ -212,7 +215,7 @@ const en: Dictionary = {
   about: {
     label: "About",
     title: "One person, whole stack",
-    bio: "Independent developer exploring AI products, SaaS tools, and ecommerce.",
+    bio: "Independent software studio building Dabang Local—browser-native, local-first tools and composable file workflows.",
     based: "Based",
     basedBody: "Wujiang, Suzhou — building for a global audience.",
     workingWith: "Working with",
@@ -240,9 +243,9 @@ const en: Dictionary = {
 
 const zh: Dictionary = {
   meta: {
-    titleSuffix: "独立开发者",
+    titleSuffix: "Dabang Local · 独立软件工作室",
     description:
-      "独立开发者，做 AI 工具和实验。小产品公开发布，浏览器原生运行的工具让文件留在你的设备上。",
+      "Dabang Local —— 在本地运行的安全、可组合文件工作空间。浏览器原生处理文件与工作流，零上传，由 Dabang.dev 独立打造。",
   },
   nav: {
     work: "作品",
@@ -269,32 +272,34 @@ const zh: Dictionary = {
     builtWith: "本地优先构建 · Astro · Cloudflare",
   },
   hero: {
-    eyebrow: "独立开发者",
-    title: "我为 Web 打造快速、私密的工具。",
+    eyebrow: "Dabang Local",
+    title: "在本地运行的安全、可组合文件工作空间。",
     summary:
-      "AI 工具和小实验，小步发布，公开分享过程。大多数直接在浏览器里运行。",
-    explore: "试试这些工具",
+      "直接在浏览器中处理图片并运行多步文件工作流。零上传、支持离线、无需注册账号。",
+    explore: "打开 Dabang Local",
     startProject: "开始合作",
     follow: "关注开发过程",
-    playgroundTitle: "本地演示台",
-    playgroundSub: "先体验思路，再打开真正的工具",
-    chooseTool: "选择一个本地工具",
-    tabs: { image: "图片", video: "视频", ai: "本地 AI" },
+    playgroundTitle: "Dabang Local",
+    playgroundSub: "先预览能力，再打开工作空间",
+    chooseTool: "选择本地能力",
+    tabs: { image: "图片", video: "视频", workflow: "工作流" },
     networkOff: "已断网",
     input: "输入",
     ready: "完成",
     smaller: (pct) => `体积减小 ${pct}%`,
     processingLocally: "正在本地处理",
     encodingLocally: "正在本地编码",
-    aiLocally: "正在本地运行 AI",
+    workflowLocally: "正在本地运行工作流",
     openImage: "打开图片优化",
     openVideo: "打开视频压缩",
-    openAi: "打开本地 AI",
-    you: "你",
-    prompt: "把这个粗略的想法整理成一份清晰的产品简报。",
-    localAi: "本地 AI",
-    onDevice: "本机运行",
-    answer: "一个专注的工具：快速、私密地解决一件事，而且无需注册账号。",
+    openWorkflow: "打开工作流",
+    workflowInputLabel: "批量输入",
+    workflowInputTitle: "12 张商品原图",
+    workflowInputMeta: "38.4 MB · JPG / PNG",
+    workflowLabel: "本地工作流",
+    workflowSteps: "Resize → WebP → Strip EXIF → ZIP",
+    workflowOutputMeta: "catalog-ready.zip · 7.8 MB",
+    zeroUploaded: "0 字节上传",
     footerReady: "就绪",
     footerFiles: "文件从不离开这台设备",
     independent: "独立开发",
@@ -307,7 +312,7 @@ const zh: Dictionary = {
   approach: {
     label: "方向",
     title: "我在做什么",
-    lede: "小而精的产品，从数据模型到像素细节端到端交付。做的过程中，哪些行得通、哪些翻了车，我都会写出来。",
+    lede: "本地优先工具、可组合工作流与小而精的产品，从底层运行时到界面像素端到端交付。",
   },
   work: {
     label: "精选作品",
@@ -320,7 +325,7 @@ const zh: Dictionary = {
   about: {
     label: "关于",
     title: "一个人，全栈",
-    bio: "独立开发者，探索 AI 产品、SaaS 工具与电商。",
+    bio: "独立软件工作室，专注打造 Dabang Local —— 浏览器原生、本地优先的文件工具与可组合工作流。",
     based: "所在地",
     basedBody: "苏州吴江 —— 面向全球用户开发。",
     workingWith: "合作对象",

@@ -84,7 +84,7 @@ export const catalogMessages = defineMessages<{
 export const shellMessages = defineMessages({
   en: {
     skipLink: "Skip to main content",
-    homeLabel: "Dabang Local Studio home",
+    homeLabel: "Dabang Local home",
     toolNav: "Local tools",
     image: "Image",
     video: "Video",
@@ -95,7 +95,7 @@ export const shellMessages = defineMessages({
   },
   zh: {
     skipLink: "跳到主要内容",
-    homeLabel: "Dabang Local Studio 首页",
+    homeLabel: "Dabang Local 首页",
     toolNav: "本地工具",
     image: "图片",
     video: "视频",
