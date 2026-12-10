@@ -183,6 +183,16 @@ export type MuxSubtitlesOptions = {
   signal?: AbortSignal;
 };
 
+/** Escapes a local file path for FFmpeg's libass `subtitles=` filtergraph syntax (including Windows drive letters and spaces). */
+export function escapeFfmpegSubtitlesFilterPath(filePath: string): string {
+  return filePath
+    .replaceAll("\\", "/")
+    .replaceAll(":", "\\:")
+    .replaceAll("'", "\\'")
+    .replaceAll("[", "\\[")
+    .replaceAll("]", "\\]");
+}
+
 export async function muxSubtitlesWithFfmpeg(
   config: LocalEngineConfig,
   options: MuxSubtitlesOptions,
@@ -213,7 +223,7 @@ export async function muxSubtitlesWithFfmpeg(
           "-i",
           options.videoPath,
           "-vf",
-          `subtitles=${options.subtitlesPath.replaceAll("\\", "/").replaceAll(":", "\\:")}`,
+          `subtitles='${escapeFfmpegSubtitlesFilterPath(options.subtitlesPath)}'`,
           "-c:a",
           "copy",
           options.outputPath,

@@ -11,6 +11,7 @@ import {
   detectOllamaCompat,
   detectWhisperCpp,
   downloadVerifiedAsset,
+  escapeFfmpegSubtitlesFilterPath,
   extractAudioWithFfmpeg,
   formatSubtitles,
   isAllowlistedLlmEndpoint,
@@ -307,6 +308,11 @@ describe("ffmpeg & whisper-cpp adapters", () => {
     expect(capturedArgv).toContain("pcm_s16le");
     expect(progressValues).toContain(50);
     expect(progressValues.at(-1)).toBe(100);
+    expect(
+      escapeFfmpegSubtitlesFilterPath(
+        "D:\\videos\\Remento I How it works.translated.srt",
+      ),
+    ).toBe("D\\:/videos/Remento I How it works.translated.srt");
   });
 
   it("detects whisper-cpp Metal backend and installed ggml models", async () => {

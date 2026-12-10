@@ -181,6 +181,25 @@ export function buildWorkspaceDownloadUrl(
   return `/api/v1/workspace/download?${query.toString()}`;
 }
 
+export async function fetchWorkspaceTextPreview(
+  relPath: string,
+  rootId = "default",
+  maxChars = 4000,
+  fetchImpl: typeof fetch = fetch,
+): Promise<{ text: string; truncated: boolean }> {
+  const query = new URLSearchParams({ root: rootId, path: relPath });
+  const res = await fetchImpl(
+    `/api/v1/workspace/download?${query.toString()}`,
+    {
+      headers: authHeaders(),
+    },
+  );
+  if (!res.ok) throw new Error(`preview_failed_${res.status}`);
+  const full = await res.text();
+  if (full.length <= maxChars) return { text: full, truncated: false };
+  return { text: full.slice(0, maxChars), truncated: true };
+}
+
 /** Starts a server-managed background download (survives route/tab navigation). */
 export async function startLocalEngineDownload(
   engineId: EngineId,

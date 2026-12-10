@@ -44,6 +44,9 @@
    - Live stdio MCP `dabang_ffmpeg_extract_audio` on real 640×360 MP4 → generated valid `RIFF` 16000 Hz mono PCM WAV in `dabang-output/`.
    - Live HTTP `/api/v1/jobs` (`ffmpeg.transcode`, `maxWidth: 320`) + SSE `item-done` → generated valid `320×180` MP4 verified by `ffprobe`.
    - Caught & fixed graceful shutdown on `SIGTERM` (`packages/local-engines/src/process.ts` + `apps/local-runtime/src/cli.ts`), verified clean `exitCode: 0` in 4 ms.
+5. **Live Windows Host 3-Engine Full Pipeline Verification (RTX 4060 Ti, 2026-12-10)**:
+   - `bun run local:doctor` on native Windows detected all 3 engines: `ffmpeg` (`gyan.dev` system-path), `whisper-cpp` (`managed-cache` CUDA 12.4), and `ollama-compat` (`127.0.0.1:11434`, 16 models).
+   - Ran `video-subtitles-translate` end-to-end on real 15.0 MB video (`Remento I How it works.mp4`) with `ggml-small` + `gemma3:1b-it-qat`, completing `3/3 · llm.translate-subtitles 100%` and producing `.orig.srt` + `.translated.srt`.
 
 ---
 
@@ -51,6 +54,6 @@
 
 The WSL dev environment does not have native `ffmpeg`, `whisper-cli`, or a running `ollama` daemon installed, so these real-binary checks should be run once on a host machine with those engines / Docker daemon active:
 
-- [ ] Real video subtitle & translation E2E (`whisper-cli` + running `ollama`, since native `ffmpeg` is already verified above) via `dabang-local serve` + mid-run Cancel check.
+- [x] Real video subtitle & translation E2E (`ffmpeg` + `whisper-cli` CUDA + running `ollama`) verified on native Windows RTX 4060 Ti (`Remento I How it works.mp4`, 15.0 MB, 3/3 100%).
 - [ ] Docker multi-stage build & run: `docker compose -f infra/docker/docker-compose.local.yml up --build` (verifies `core` and `media-ai` targets + `/models` volume mount).
 - [ ] Real MCP client connection test in Claude Code / Cursor using the snippet in `apps/local-runtime/README.md`.

@@ -43,6 +43,7 @@ export type { SubtitleCue } from "./src/subtitles";
 
 export {
   detectFfmpeg,
+  escapeFfmpegSubtitlesFilterPath,
   extractAudioWithFfmpeg,
   muxSubtitlesWithFfmpeg,
   parseFfmpegTimeSeconds,
