@@ -30,7 +30,9 @@ bun run local:dev -- --dir ~/Videos/raw
 
 ### Zero-Code External Adapters & Trust Gate
 
-Drop any `*.adapter.yaml` (`cli`, `local-http`, or local `external-mcp`) into `<workspace>/.dabang/adapters/` or `~/.dabang/adapters/` (see `packages/local-engines/adapters/` for `pandoc.adapter.yaml`, `markitdown.adapter.yaml`, and `local-notes-mcp.adapter.yaml`), then review permissions and pin its SHA-256 hash once:
+5 offline open-source CLI adapters are built into `packages/local-engines/adapters/` (auto-discovered and auto-trusted, `network: none`): `pandoc`, `imagemagick`, `qpdf`, `tesseract`, and `ocrmypdf`.
+
+To add community or custom adapters (including opt-in examples in `packages/local-engines/adapters/examples/` such as `markitdown.adapter.yaml`, `local-notes-mcp.adapter.yaml`, and `yt-dlp.adapter.yaml` which declares `network: outbound`), drop any `*.adapter.yaml` (`cli`, `local-http`, or local `external-mcp`) into `<workspace>/.dabang/adapters/` or `~/.dabang/adapters/`, then review permissions and pin its SHA-256 hash once:
 
 ```bash
 bun run local:trust -- mcp:local-notes --dir ~/workspace
@@ -38,7 +40,14 @@ bun run local:trust -- mcp:local-notes --dir ~/workspace
 
 ### Official Agent Skill (Claude Code / Codex / Cursor / Orca)
 
-Install or point your Agent host at `skills/dabang-local/SKILL.md` so it automatically follows the harness loop: `adapters list` → compile `recipe.yaml` → `validate` (zero-token self-repair) → async `run` → hand back `http://127.0.0.1:4173/review/<jobId>`.
+Install `skills/dabang-local/` into your local Agent host(s) with one command (see [`skills/dabang-local/README.md`](../../skills/dabang-local/README.md) and [`skills/dabang-local/examples/`](../../skills/dabang-local/examples/)):
+
+```bash
+bun run local:skill -- install
+bun run local:skill -- status
+```
+
+Once installed, your Agent automatically follows the harness loop: `adapters list` → compile `recipe.yaml` → `validate` (zero-token self-repair) → async `run` → hand back `http://127.0.0.1:4173/review/<jobId>`.
 
 Open the printed URL containing the one-time `?token=...` — Studio stores the token in `sessionStorage`, strips it from the URL bar, and switches automatically into **Local Runtime Mode**.
 

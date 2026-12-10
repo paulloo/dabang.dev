@@ -1,0 +1,49 @@
+apiVersion: dabang.dev/adapter/v1
+id: yt-dlp
+name: yt-dlp Media Downloader (Opt-In Outbound Example)
+description: "Download video or audio from URLs listed in a local workspace `.txt` batch file into the isolated output directory. Shipped as an example (not builtin) because it requires `network: outbound` and explicit `dabang-local trust yt-dlp` approval."
+license: Unlicense
+transport: cli
+permissions:
+  filesystem: workspace-only
+  network: outbound
+
+detect:
+  envOverride: DABANG_YTDLP_PATH
+  binary: yt-dlp
+  versionArgs: ["--version"]
+  versionRegex: "([0-9]{4}\\.[0-9]{2}\\.[0-9]{2}(?:\\.[0-9]+)?)"
+  installHint: "Install via `brew install yt-dlp`, `winget install yt-dlp.yt-dlp`, or `pipx install yt-dlp`"
+
+capabilities:
+  - id: yt-dlp.download-mp4
+    description: Download the first URL from a workspace `.url.txt` file as an MP4 ready for downstream Whisper/FFmpeg steps.
+    input: file-ref
+    output: file-ref
+    outputMime: video/mp4
+    optionsSchema:
+      type: object
+      properties:
+        maxHeight:
+          type: integer
+          minimum: 240
+          maximum: 2160
+          default: 1080
+          description: Maximum video height in pixels (e.g. 720 or 1080).
+    exec:
+      argv:
+        [
+          "--batch-file",
+          "{{in.path}}",
+          "--no-playlist",
+          "--max-downloads",
+          "1",
+          "-f",
+          "bestvideo[height<={{opt.maxHeight}}][ext=mp4]+bestaudio[ext=m4a]/best[height<={{opt.maxHeight}}][ext=mp4]/best",
+          "--merge-output-format",
+          "mp4",
+          "-o",
+          "{{out.path}}",
+        ]
+      outputExt: ".mp4"
+      timeoutSec: 600

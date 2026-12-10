@@ -1,0 +1,29 @@
+version: 2
+id: docs-to-markdown-digest
+name: Private Document to Markdown + Local LLM Digest
+description: Convert local DOCX, HTML, EPUB, or RTF documents into clean GitHub-Flavored Markdown via Pandoc, then summarize offline with a local LLM.
+inputs:
+  doc:
+    kind: file-ref
+    accept: [".docx", ".html", ".htm", ".epub", ".rtf"]
+    batch: per-file
+params:
+  language:
+    type: string
+    default: "zh"
+steps:
+  - id: to_md
+    uses: pandoc.to-markdown
+    in: $input.doc
+    with:
+      wrap: none
+  - id: summarize
+    uses: llm.summarize-transcript
+    in: $steps.to_md.output
+    with:
+      language: $params.language
+      style: executive-brief
+outputs:
+  - from: $steps.to_md.output
+  - from: $steps.summarize.output
+    role: review-primary

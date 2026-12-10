@@ -1,0 +1,29 @@
+version: 2
+id: pdf-ocr-optimize
+name: Scanned PDF Offline OCR + Fast-Web Linearize
+description: Add a searchable OCR text layer to scanned PDFs via OCRmyPDF, then optimize and linearize with QPDF completely offline.
+inputs:
+  document:
+    kind: file-ref
+    accept: [".pdf"]
+    batch: per-file
+params:
+  lang:
+    type: string
+    default: "eng"
+  optimize:
+    type: number
+    default: 1
+steps:
+  - id: ocr
+    uses: ocrmypdf.add-text-layer
+    in: $input.document
+    with:
+      lang: $params.lang
+      optimize: $params.optimize
+  - id: linearize
+    uses: qpdf.linearize
+    in: $steps.ocr.output
+outputs:
+  - from: $steps.linearize.output
+    role: review-primary

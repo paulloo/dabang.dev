@@ -1,0 +1,41 @@
+version: 2
+id: image-batch-webp-watermark
+name: Batch Image Optimize + Optional Watermark (ImageMagick)
+description: Resize, strip EXIF, and convert local images to WebP via ImageMagick 7, with an optional text-watermark pass for review.
+inputs:
+  photo:
+    kind: file-ref
+    accept: [".jpg", ".jpeg", ".png", ".webp", ".tiff", ".heic"]
+    batch: per-file
+params:
+  resize:
+    type: string
+    default: "1920x1920>"
+  quality:
+    type: number
+    default: 88
+  addWatermark:
+    type: boolean
+    default: false
+  watermarkText:
+    type: string
+    default: "DRAFT"
+steps:
+  - id: convert
+    uses: imagemagick.convert
+    in: $input.photo
+    with:
+      resize: $params.resize
+      quality: $params.quality
+  - id: watermark
+    uses: imagemagick.watermark-text
+    when: $params.addWatermark
+    in: $steps.convert.output
+    with:
+      text: $params.watermarkText
+      gravity: SouthEast
+outputs:
+  - from: $steps.convert.output
+    role: review-primary
+  - from: $steps.watermark.output
+    optional: true

@@ -5,7 +5,7 @@ description: Orchestrate local-first file, media, document, and AI workflows thr
 
 # Dabang Local — AI-First Local Workflow Harness
 
-Dabang Local is a **deterministic, local-first execution harness** that lets you compose existing local open-source tools (FFmpeg, whisper.cpp, Ollama / LM Studio / Strata, Pandoc, ImageMagick, external local MCP servers, and Wasm image tools) into statically validated, zero-token-repeatable **Recipe v2 DAGs** — with strict filesystem boundaries and a local visual review UI (`/review/<jobId>`).
+Dabang Local is a **deterministic, local-first execution harness** that lets you compose existing local open-source tools (FFmpeg, whisper.cpp, Ollama / LM Studio / Strata, Pandoc, ImageMagick, QPDF, Tesseract OCR, OCRmyPDF, external local MCP servers, and Wasm image tools) into statically validated, zero-token-repeatable **Recipe v2 DAGs** — with strict filesystem boundaries and a local visual review UI (`/review/<jobId>`).
 
 ## Core Operating Loop (Follow in Order)
 
@@ -13,7 +13,7 @@ Dabang Local is a **deterministic, local-first execution harness** that lets you
    - MCP: call `dabang_list_adapters` (and `dabang_list_workspace_files` if you need to inspect input paths).
    - CLI: run `dabang-local adapters list --dir <workspace> --json`.
 2. **Compile a declarative Recipe v2 DAG (`.yaml` or `.json`)**
-   - Prefer an existing recipe/template (e.g. `video-subtitles-translate-burn`) or write a compact YAML recipe (`version: 2`) wiring `$input.<slot>` and `$steps.<id>.output`.
+   - Prefer an existing template (`video-subtitles-translate-burn`) or starter recipe in [`examples/`](./examples/) (`docs-to-markdown-digest`, `image-batch-webp-watermark`, `image-ocr-summary`, `pdf-ocr-optimize`), or author a compact YAML recipe (`version: 2`) wiring `$input.<slot>` and `$steps.<id>.output`.
    - Keep recipes strictly declarative — never write arbitrary bash/Python glue when a Recipe DAG fits.
    - See [references/recipe-syntax.md](./references/recipe-syntax.md) for the exact grammar and examples.
 3. **Statically validate BEFORE executing (0-token self-repair)**

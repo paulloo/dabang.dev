@@ -1,0 +1,49 @@
+apiVersion: dabang.dev/adapter/v1
+id: ocrmypdf
+name: OCRmyPDF Searchable PDF Builder
+description: Add an invisible, searchable OCR text layer to scanned PDFs offline using user-installed OCRmyPDF.
+license: MPL-2.0
+transport: cli
+permissions:
+  filesystem: workspace-only
+  network: none
+
+detect:
+  envOverride: DABANG_OCRMYPDF_PATH
+  binary: ocrmypdf
+  versionArgs: ["--version"]
+  versionRegex: "([0-9]+\\.[0-9]+\\.[0-9]+)"
+  installHint: "Install via `brew install ocrmypdf`, `pipx install ocrmypdf`, or `apt install ocrmypdf`"
+
+capabilities:
+  - id: ocrmypdf.add-text-layer
+    description: Run offline OCR on scanned pages of a PDF (skipping pages that already have text) and output a searchable PDF.
+    input: file-ref
+    output: file-ref
+    outputMime: application/pdf
+    optionsSchema:
+      type: object
+      properties:
+        lang:
+          type: string
+          default: "eng"
+          description: OCR language(s) installed in Tesseract, e.g. 'eng' or 'chi_sim+eng'.
+        optimize:
+          type: integer
+          minimum: 0
+          maximum: 3
+          default: 1
+          description: PDF image optimization level (0 = none, 1 = lossless, 2 = lossy, 3 = aggressive).
+    exec:
+      argv:
+        [
+          "-l",
+          "{{opt.lang}}",
+          "--skip-text",
+          "--optimize",
+          "{{opt.optimize}}",
+          "{{in.path}}",
+          "{{out.path}}",
+        ]
+      outputExt: ".pdf"
+      timeoutSec: 600

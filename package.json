@@ -45,6 +45,7 @@
     "local:plan": "bun run apps/local-runtime/src/cli.ts plan",
     "local:run": "bun run apps/local-runtime/src/cli.ts run",
     "local:trust": "bun run apps/local-runtime/src/cli.ts trust",
+    "local:skill": "bun run apps/local-runtime/src/cli.ts skill",
     "local:mcp": "bun --cwd apps/local-runtime mcp",
     "local:build": "bun --cwd apps/local-runtime build",
     "local:test": "bun --cwd apps/local-runtime test",
