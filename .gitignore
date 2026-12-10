@@ -77,6 +77,11 @@ docs/.vitepress/dist
 *.local.json
 *.local.jsonc
 *.local.ts
+.stitch/
+.workbuddy/
+scripts/_*.py
+dabang-output/
+/tmp/
 
 # macOS
 # https://github.com/github/gitignore/blob/master/Global/macOS.gitignore
