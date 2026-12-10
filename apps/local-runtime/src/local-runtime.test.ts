@@ -1,12 +1,6 @@
 import { PassThrough } from "node:stream";
-import {
-  mkdir,
-  mkdtemp,
-  readFile,
-  rm,
-  symlink,
-  writeFile,
-} from "node:fs/promises";
+import { symlinkSync } from "node:fs";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -31,9 +25,10 @@ async function makeTempDir(prefix = "dabang-rt-"): Promise<string> {
 }
 
 afterEach(async () => {
-  await Promise.all(
-    tempDirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })),
-  );
+  // Remove workspaces before their link targets instead of racing both removals.
+  for (const dir of tempDirs.splice(0)) {
+    await rm(dir, { recursive: true, force: true });
+  }
 });
 
 function makeEngineConfig(homeDir: string): LocalEngineConfig {
@@ -141,11 +136,13 @@ describe("CLI security & WorkspaceGuard", () => {
     const outsideDir = await makeTempDir("dabang-out-");
     await writeFile(path.join(wsDir, "ok.mp4"), "video");
     await writeFile(path.join(outsideDir, "secret.txt"), "top-secret");
-    await symlink(
-      path.join(outsideDir, "secret.txt"),
-      path.join(wsDir, "escape-link.txt"),
+    // Directory junctions exercise real escape detection without Windows symlink privileges.
+    // Finish fixture creation before assertions or cleanup can run.
+    symlinkSync(
+      outsideDir,
+      path.join(wsDir, "escape-dir"),
+      process.platform === "win32" ? "junction" : "dir",
     );
-    await symlink(outsideDir, path.join(wsDir, "escape-dir"));
 
     const guard = await WorkspaceGuard.create([wsDir]);
 
@@ -156,7 +153,6 @@ describe("CLI security & WorkspaceGuard", () => {
       "../secret.txt",
       "/etc/passwd",
       "ok.mp4\0.txt",
-      "escape-link.txt",
       "escape-dir/secret.txt",
     ]) {
       let caught: unknown;
@@ -181,6 +177,40 @@ describe("CLI security & WorkspaceGuard", () => {
     // Listing should hide symlink escapes outside root.
     const listed = await guard.listFiles();
     expect(listed.map((f) => f.name)).toEqual(["ok.mp4"]);
+  });
+
+  it("blocks file symlink escapes when symlink creation is permitted", async (context) => {
+    const wsDir = await makeTempDir("dabang-ws-");
+    const outsideDir = await makeTempDir("dabang-out-");
+    await writeFile(path.join(outsideDir, "secret.txt"), "top-secret");
+    try {
+      symlinkSync(
+        path.join(outsideDir, "secret.txt"),
+        path.join(wsDir, "escape-link.txt"),
+        "file",
+      );
+    } catch (err) {
+      if (
+        process.platform === "win32" &&
+        (err as NodeJS.ErrnoException).code === "EPERM"
+      ) {
+        context.skip(
+          "Windows file symlinks require Administrator or Developer Mode privileges",
+        );
+      }
+      throw err;
+    }
+
+    const guard = await WorkspaceGuard.create([wsDir]);
+    for (const resolve of [
+      () => guard.resolveRead("escape-link.txt"),
+      () => guard.resolveWrite("escape-link.txt"),
+    ]) {
+      await expect(resolve()).rejects.toSatisfy(
+        (err: unknown) => codeOf(err) === "path_outside_workspace",
+      );
+    }
+    expect(await guard.listFiles()).toEqual([]);
   });
 });
 

@@ -1,6 +1,5 @@
 import { createHash } from "node:crypto";
-import { createWriteStream } from "node:fs";
-import { chmod, mkdir, rename, unlink } from "node:fs/promises";
+import { chmod, mkdir, open, rename, unlink } from "node:fs/promises";
 import path from "node:path";
 import { failure } from "@repo/workflow-core";
 import type { DownloadProgress, ManagedAssetSpec } from "./types";
@@ -39,7 +38,7 @@ export async function downloadVerifiedAsset(
   const headerTotal = Number(response.headers.get("content-length") ?? 0);
   const totalBytes = headerTotal > 0 ? headerTotal : spec.sizeBytes;
   const hash = createHash("sha256");
-  const writer = createWriteStream(partPath);
+  const writer = await open(partPath, "w");
   let receivedBytes = 0;
 
   try {
@@ -53,14 +52,7 @@ export async function downloadVerifiedAsset(
       if (done) break;
       hash.update(value);
       receivedBytes += value.byteLength;
-      await new Promise<void>((resolve, reject) => {
-        if (writer.write(value)) {
-          resolve();
-        } else {
-          writer.once("drain", resolve);
-          writer.once("error", reject);
-        }
-      });
+      await writer.writeFile(value);
       options.onProgress?.({
         assetId: spec.id,
         receivedBytes,
@@ -73,9 +65,7 @@ export async function downloadVerifiedAsset(
       });
     }
 
-    await new Promise<void>((resolve, reject) => {
-      writer.end((err?: Error | null) => (err ? reject(err) : resolve()));
-    });
+    await writer.close();
 
     options.onProgress?.({
       assetId: spec.id,
@@ -105,7 +95,7 @@ export async function downloadVerifiedAsset(
     });
     return targetPath;
   } catch (error) {
-    writer.destroy();
+    await writer.close().catch(() => {});
     await unlink(partPath).catch(() => {});
     throw error;
   }

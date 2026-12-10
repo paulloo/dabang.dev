@@ -75,6 +75,36 @@ describe("spawnSafe & process safety", () => {
 });
 
 describe("downloadVerifiedAsset", () => {
+  it("closes the file before removing a cancelled download", async () => {
+    const dir = await makeTempDir();
+    const controller = new AbortController();
+    const spec: ManagedAssetSpec = {
+      id: "cancelled-model",
+      label: "Cancelled",
+      kind: "model",
+      url: "https://example.invalid/cancelled.bin",
+      sha256: "0".repeat(64),
+      sizeBytes: 4096,
+      filename: "cancelled.bin",
+      license: "MIT",
+    };
+    const body = new ReadableStream<Uint8Array>({
+      start(stream) {
+        stream.enqueue(new Uint8Array(1024));
+      },
+    });
+
+    await expect(
+      downloadVerifiedAsset(spec, {
+        destDir: dir,
+        signal: controller.signal,
+        fetchImpl: (async () => new Response(body)) as unknown as typeof fetch,
+        onProgress: () => controller.abort(),
+      }),
+    ).rejects.toThrow("wf:cancelled");
+    expect(await readdir(dir)).toEqual([]);
+  });
+
   it("writes target file atomically when SHA-256 matches", async () => {
     const dir = await makeTempDir();
     const payload = new TextEncoder().encode("dabang-verified-binary");

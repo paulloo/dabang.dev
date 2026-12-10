@@ -2,8 +2,8 @@
   "files": [],
   "references": [
     { "path": "./apps/app" },
-    { "path": "./apps/api" },
     { "path": "./apps/email" },
+    { "path": "./apps/api" },
     { "path": "./apps/local-runtime" },
     { "path": "./apps/studio" },
     { "path": "./apps/web" },
