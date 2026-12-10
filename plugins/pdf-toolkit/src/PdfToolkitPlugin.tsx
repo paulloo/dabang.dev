@@ -44,7 +44,11 @@ import {
 import { isDirty } from "./lib/page-edits";
 import { toSplitSelection } from "./lib/page-range";
 import { resolveSelection, toggleRangeInput } from "./lib/selection";
-import { ImageOptions, parseOptionalGridRows } from "./modes/ImageOptions";
+import {
+  ImageOptions,
+  parseGridColumns,
+  parseOptionalGridRows,
+} from "./modes/ImageOptions";
 import type { Mode } from "./modes/mode";
 import { shellMessages, type ShellMessages } from "./messages";
 import { OrganizeMode } from "./modes/OrganizeMode";
@@ -84,8 +88,9 @@ export function PdfToolkitPlugin() {
   const [outputMode, setOutputMode] = useState<ImageOutputMode>("per-page");
   const [stitchDirection, setStitchDirection] =
     useState<StitchDirection>("vertical");
-  const [stitchColumns, setStitchColumns] =
-    useState<number>(DEFAULT_GRID_COLUMNS);
+  const [stitchColumnsInput, setStitchColumnsInput] = useState(
+    String(DEFAULT_GRID_COLUMNS),
+  );
   const [stitchRowsInput, setStitchRowsInput] = useState("");
   const [stitchGap, setStitchGap] = useState<number>(DEFAULT_STITCH_GAP);
   const [dpiInput, setDpiInput] = useState(String(DEFAULT_DPI));
@@ -139,7 +144,20 @@ export function PdfToolkitPlugin() {
     if (id === active?.id && !mayLeaveActive(m.confirmRemove)) {
       return;
     }
+    const removingActive = id === active?.id;
+    const nextReady = removingActive
+      ? files.items.find(
+          (item): item is ReadyPdfItem =>
+            item.id !== id &&
+            item.status === "ready" &&
+            item.pageCount !== null,
+        )
+      : null;
     files.remove(id);
+    if (removingActive) {
+      setRangeInput(nextReady ? `1-${nextReady.pageCount}` : "");
+      setOpError(null);
+    }
   }
 
   function requireTarget(): { target: ReadyPdfItem; range: ParsedRange } {
@@ -195,7 +213,7 @@ export function PdfToolkitPlugin() {
         outputMode,
         stitchDirection,
         stitchGap,
-        stitchColumns,
+        stitchColumns: parseGridColumns(stitchColumnsInput),
         stitchRows: parseOptionalGridRows(stitchRowsInput),
         onProgress: (done, total) => setProgress({ done, total }),
       });
@@ -303,8 +321,8 @@ export function PdfToolkitPlugin() {
             onOutputMode={setOutputMode}
             stitchDirection={stitchDirection}
             onStitchDirection={setStitchDirection}
-            stitchColumns={stitchColumns}
-            onStitchColumns={setStitchColumns}
+            stitchColumnsInput={stitchColumnsInput}
+            onStitchColumnsInput={setStitchColumnsInput}
             stitchRowsInput={stitchRowsInput}
             onStitchRowsInput={setStitchRowsInput}
             stitchGap={stitchGap}

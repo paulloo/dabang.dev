@@ -19,11 +19,11 @@ export const GRID_PRESETS = [
 
 /**
  * Browser 2D canvas hard safety bounds for stitched output.
- * Most browsers return blank canvases beyond 16,384 px per side; 40 MP (~160 MB RGBA)
- * keeps peak allocation safe on both desktop and mobile.
+ * Matches `MAX_PAGE_SIDE` (10,000 px) and caps composite area at 24 MP (~96 MB RGBA)
+ * so CPU-backed canvases never hit browser tile/VRAM ceilings or silently blank out pages.
  */
-export const MAX_STITCH_SIDE = 16_000;
-export const MAX_STITCH_PIXELS = 40_000_000;
+export const MAX_STITCH_SIDE = 10_000;
+export const MAX_STITCH_PIXELS = 24_000_000;
 
 export type PageSizePt = {
   widthPt: number;

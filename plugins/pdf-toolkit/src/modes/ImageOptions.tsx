@@ -24,8 +24,8 @@ export interface ImageOptionsProps {
   onOutputMode: (value: ImageOutputMode) => void;
   stitchDirection: StitchDirection;
   onStitchDirection: (value: StitchDirection) => void;
-  stitchColumns: number;
-  onStitchColumns: (value: number) => void;
+  stitchColumnsInput: string;
+  onStitchColumnsInput: (value: string) => void;
   stitchRowsInput: string;
   onStitchRowsInput: (value: string) => void;
   stitchGap: number;
@@ -39,6 +39,14 @@ export interface ImageOptionsProps {
   onQuality: (value: number) => void;
   transparent: boolean;
   onTransparent: (value: boolean) => void;
+}
+
+export function parseGridColumns(input: string): number {
+  const trimmed = input.trim();
+  if (!trimmed || !/^\d+$/.test(trimmed)) return DEFAULT_GRID_COLUMNS;
+  const n = Number(trimmed);
+  if (n <= 0) return DEFAULT_GRID_COLUMNS;
+  return clampGridCount(n, DEFAULT_GRID_COLUMNS);
 }
 
 export function parseOptionalGridRows(input: string): number | null {
@@ -56,8 +64,8 @@ export function ImageOptions(props: ImageOptionsProps) {
     onOutputMode,
     stitchDirection,
     onStitchDirection,
-    stitchColumns,
-    onStitchColumns,
+    stitchColumnsInput,
+    onStitchColumnsInput,
     stitchRowsInput,
     onStitchRowsInput,
     stitchGap,
@@ -75,10 +83,11 @@ export function ImageOptions(props: ImageOptionsProps) {
   const m = useMessages(selectionMessages).image;
   const errors = useMessages(errorMessages);
   const formatSpec = IMAGE_FORMATS[format];
+  const parsedColumns = parseGridColumns(stitchColumnsInput);
   const parsedRows = parseOptionalGridRows(stitchRowsInput);
   const resolvedGrid = resolveGridDimensions(
     Math.max(1, selectedCount),
-    stitchColumns,
+    parsedColumns,
     parsedRows,
   );
 
@@ -145,7 +154,7 @@ export function ImageOptions(props: ImageOptionsProps) {
               <div className="pdf-dpi-presets">
                 {GRID_PRESETS.map((preset) => {
                   const active =
-                    stitchColumns === preset.columns &&
+                    parsedColumns === preset.columns &&
                     parsedRows === preset.rows;
                   return (
                     <button
@@ -153,7 +162,7 @@ export function ImageOptions(props: ImageOptionsProps) {
                       type="button"
                       className={active ? "active" : ""}
                       onClick={() => {
-                        onStitchColumns(preset.columns);
+                        onStitchColumnsInput(String(preset.columns));
                         onStitchRowsInput(String(preset.rows));
                       }}
                     >
@@ -175,15 +184,9 @@ export function ImageOptions(props: ImageOptionsProps) {
                   type="number"
                   min={1}
                   max={MAX_GRID_TRACKS}
-                  value={stitchColumns}
-                  onChange={(event) =>
-                    onStitchColumns(
-                      clampGridCount(
-                        Number(event.target.value),
-                        DEFAULT_GRID_COLUMNS,
-                      ),
-                    )
-                  }
+                  value={stitchColumnsInput}
+                  onChange={(event) => onStitchColumnsInput(event.target.value)}
+                  onBlur={() => onStitchColumnsInput(String(parsedColumns))}
                 />
               </label>
               <label>

@@ -329,4 +329,25 @@ describe("PdfToolkitPlugin shell", () => {
     expect(host.textContent).toContain("网格（几行几列）");
     expect(host.textContent).toContain("当前已选 3 页 → 排为 2 列 × 2 行");
   });
+
+  it("resets page range when removing the active PDF so the next PDF selects all pages", async () => {
+    runMock
+      .mockResolvedValueOnce({ pageCount: 2 })
+      .mockResolvedValueOnce({ pageCount: 6 });
+
+    const host = mount();
+    await dropFiles(host, [pdf("two-pages.pdf")]);
+    act(() => tab(host, "To images").click());
+    const rangeInput = () =>
+      host.querySelector<HTMLInputElement>(".pdf-selection input");
+    expect(rangeInput()?.value).toBe("1-2");
+
+    // Remove the 2-page PDF, then load a 6-page PDF: range must reset to 1-6 (not stay stuck on 1-2).
+    const removeBtn = host.querySelector<HTMLButtonElement>(
+      'button[aria-label="Remove two-pages.pdf"]',
+    );
+    act(() => removeBtn?.click());
+    await dropFiles(host, [pdf("six-pages.pdf")]);
+    expect(rangeInput()?.value).toBe("1-6");
+  });
 });

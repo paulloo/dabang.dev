@@ -182,15 +182,12 @@ export async function renderStitchedPdfPages(
     const pdf = await task.promise;
 
     // Pass 1: measure every page's native size so we can compute a single browser-safe layout.
+    // Do not call `page.cleanup()` here — `getViewport` allocates no operator list or bitmaps.
     const sizes: PageSizePt[] = [];
     for (const pageNumber of pages) {
       const page = await pdf.getPage(pageNumber);
-      try {
-        const base = page.getViewport({ scale: 1 });
-        sizes.push({ widthPt: base.width, heightPt: base.height });
-      } finally {
-        page.cleanup();
-      }
+      const base = page.getViewport({ scale: 1 });
+      sizes.push({ widthPt: base.width, heightPt: base.height });
     }
 
     const plan = planStitchLayout(sizes, {
@@ -201,18 +198,24 @@ export async function renderStitchedPdfPages(
       rows: request.rows,
     });
 
+    const allowAlpha = background === "rgba(0,0,0,0)";
     composite.width = plan.width;
     composite.height = plan.height;
-    const ctx = composite.getContext("2d");
+    // Force a CPU-backed 2D canvas (`willReadFrequently: true`) so large multi-page grids
+    // never suffer GPU VRAM eviction or deferred drawImage races when releasing pageCanvas.
+    const ctx = composite.getContext("2d", {
+      alpha: allowAlpha,
+      willReadFrequently: true,
+    });
     if (!ctx) {
       throw pdfError({ code: "noCanvas" });
     }
-    if (background !== "rgba(0,0,0,0)") {
+    if (!allowAlpha) {
       ctx.fillStyle = background;
       ctx.fillRect(0, 0, composite.width, composite.height);
     }
 
-    // Pass 2: render each page at its exact final scale, blit onto composite, free immediately.
+    // Pass 2: render each page at its exact final scale, blit synchronously onto composite, free immediately.
     for (const [index, pageNumber] of pages.entries()) {
       const slot = plan.slots[index]!;
       const page = await pdf.getPage(pageNumber);
@@ -221,10 +224,39 @@ export async function renderStitchedPdfPages(
         const pageCanvas = document.createElement("canvas");
         pageCanvas.width = slot.width;
         pageCanvas.height = slot.height;
+        const pageCtx = pageCanvas.getContext("2d", {
+          alpha: allowAlpha,
+          willReadFrequently: true,
+        });
+        if (!pageCtx) {
+          throw pdfError({ code: "noCanvas" });
+        }
         try {
-          await page.render({ canvas: pageCanvas, viewport, background })
-            .promise;
-          ctx.drawImage(pageCanvas, slot.x, slot.y, slot.width, slot.height);
+          await page.render({
+            canvas: pageCanvas,
+            canvasContext: pageCtx,
+            viewport,
+            background,
+          }).promise;
+          if (!allowAlpha) {
+            // Raw RGBA pixel transfer guarantees synchronous completion before freeing pageCanvas.
+            const pixels = pageCtx.getImageData(0, 0, slot.width, slot.height);
+            ctx.putImageData(pixels, slot.x, slot.y);
+          } else {
+            ctx.drawImage(
+              pageCanvas,
+              0,
+              0,
+              pageCanvas.width,
+              pageCanvas.height,
+              slot.x,
+              slot.y,
+              slot.width,
+              slot.height,
+            );
+            // Flush deferred canvas operations before releasing pageCanvas backing memory.
+            ctx.getImageData(slot.x, slot.y, 1, 1);
+          }
         } finally {
           pageCanvas.width = 0;
           pageCanvas.height = 0;
