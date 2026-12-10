@@ -2,7 +2,7 @@
 
 **Feature Branch**: `014-pdf-page-tools`
 **Created**: 2026-09-17
-**Status**: Draft
+**Status**: Shipped
 **Depends on**: `008-pdf-toolkit`（已上线：合并 / 拆分 / 重排 / 转图片）
 **Input**: 以 Stirling-PDF 的功能清单为路线图，把高频 PDF 能力以「纯浏览器、`network: false`」的方式补进 Studio。本切片是路线图第 1 步：**页面缩略图 + 可视化页面编辑（旋转 / 删除 / 插入空白页 / 拖拽排序）**。
 

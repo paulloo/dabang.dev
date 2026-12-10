@@ -1,7 +1,7 @@
 # Feature Specification: [FEATURE NAME]
 
 **Feature Branch**: `[###-feature-name]`  
-**Created**: [DATE]  
+**Created**: 2026-01-13  
 **Status**: Draft  
 **Input**: User description: "$ARGUMENTS"
 

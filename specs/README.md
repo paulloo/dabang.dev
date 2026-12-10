@@ -64,7 +64,7 @@
 
 - 18 个 spec 中，**9 个有 plan.md，2 个有 tasks.md，6 个有 browser-verification.md**。
 - 001/002 有完整 tasks.md 且全部勾选完成，**其余 16 个 spec 无任务分解记录**。无法回答"这个功能当初拆成了哪些任务、各自花了多久"，也就无法估算、无法复盘、无法改进。
-- 003 的 `Created` 字段仍是模板占位符 `[DATE]`，从未回填。
+- 003 的 `Created` 字段原为模板占位符 `[DATE]`，已于 2026-12-10 回填为 `2026-01-13`；该 spec 其余内容仍为空模板，补写或归档待 PM 决策。
 
 ---
 
@@ -111,27 +111,28 @@
 
 | spec 文件               | 文件内现值                       | 应为                                                   |
 | ----------------------- | -------------------------------- | ------------------------------------------------------ |
-| 001-company-website     | Draft                            | Shipped                                                |
-| 002-landingpage-admin   | Draft                            | Shipped                                                |
-| 004-dabang-local-studio | Draft                            | Shipped                                                |
-| 005-image-privacy       | Draft                            | Shipped                                                |
-| 006-video-resize        | Draft                            | Shipped                                                |
-| 007-video-crop-canvas   | Draft                            | Shipped                                                |
-| 008-pdf-toolkit         | Draft                            | Shipped                                                |
-| 009-background-remover  | Draft                            | Shipped                                                |
+| 001-company-website     | Shipped（✅ 已于 2026-12-10 同步） | Shipped                                                |
+| 002-landingpage-admin   | Shipped（✅ 已于 2026-12-10 同步） | Shipped                                                |
+| 004-dabang-local-studio | Shipped（✅ 已于 2026-12-10 同步） | Shipped                                                |
+| 005-image-privacy       | Shipped（✅ 已于 2026-12-10 同步） | Shipped                                                |
+| 006-video-resize        | Shipped（✅ 已于 2026-12-10 同步） | Shipped                                                |
+| 007-video-crop-canvas   | Shipped（✅ 已于 2026-12-10 同步） | Shipped                                                |
+| 008-pdf-toolkit         | Shipped（✅ 已于 2026-12-10 同步） | Shipped                                                |
+| 009-background-remover  | Shipped（✅ 已于 2026-12-10 同步） | Shipped                                                |
 | 010-analytics           | Shipped（已于 2026-12-09 同步）  | Shipped                                                |
-| 014-pdf-page-tools      | Draft                            | Shipped                                                |
+| 014-pdf-page-tools      | Shipped（✅ 已于 2026-12-10 同步） | Shipped                                                |
 | 018-workflows-templates | Verified（已于 2026-12-09 同步） | Verified（Chromium 158 已实测；Firefox/Safari 待补测） |
 
 **为何未直接改**：本工作区位于 WSL 挂载盘（`//wsl.localhost/...`），当前工具链对**已有文件的原地覆盖**受限
 （`sed -i` 的 rename、`Edit` 的备份写入、脚本直写均被拒绝），仅支持创建新文件。
 因此 018 的状态更正改以独立文件落盘：[`018-workflows-templates/DELIVERY-STATUS.md`](./018-workflows-templates/DELIVERY-STATUS.md)。
 
-**待人工执行**：在上表列出的 11 个 spec 文件中，把 `**Status**: Draft` 改为上表「应为」列的值。
-**在完成前，冲突一律以本文件的组合总表为准。**
-
+**执行记录（2026-12-10）**：上表 9 个仍为 `Draft` 的历史 spec（001/002/004/005/006/007/008/009/014）
+已全部把 `**Status**` 字段同步为 `Shipped`（✅ 已于 2026-12-10 同步）；010、018 此前已同步。
 **003-integrate-landingpage-admin 另需处理**：该 spec 从未被填写过，全文仍是模板占位符
-（`[FEATURE NAME]`、`[DATE]`、`$ARGUMENTS`），无任何实际内容。需决定：补写规格说明，或标记为 `Abandoned` 并归档。
+（`[FEATURE NAME]`、`[DATE]`、`$ARGUMENTS`），无任何实际内容。其 `**Created**: [DATE]` 已回填为
+`2026-01-13`（✅ 已于 2026-12-10 同步，与组合总表首次提交日期一致）；是否补写规格说明或标记为
+`Abandoned` 并归档，仍待 PM 决策，本次不擅自变更其 `Status`。
 
 ---
 
@@ -140,9 +141,9 @@
 | #   | 事项                                     | 建议动作                                                                                                                        | 优先级  |
 | --- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ------- |
 | 1   | 018 待 Firefox/Safari 与在线模型下载补测 | 代码、单测、FR-016 复核、OQ 定稿及 Chromium 158 E2E 已完成（状态 `Verified`）；待 Firefox/Safari 手测与上线回归后升为 `Shipped` | 🟡 P2   |
-| 2   | 其余历史 spec 状态字段失真               | 按第 7 节人工修正（010、018 已同步）                                                                                            | 🟠 P1   |
-| 3   | 003 为空模板                             | 补写或归档                                                                                                                      | 🟠 P1   |
+| 2   | 其余历史 spec 状态字段失真               | ✅ 已于 2026-12-10 同步：9 个历史 spec（001/002/004/005/006/007/008/009/014）已改为 `Shipped`（010、018 此前已同步）             | ✅ 完成 |
+| 3   | 003 为空模板                             | `Created` 已回填（见第 7 节）；补写规格或归档仍待 PM 决策                                                                       | 🟠 P1   |
 | 4   | 016 档案                                 | ✅ 已于 2026-10-18 补写                                                                                                         | ✅ 完成 |
 | 5   | 010-analytics 闭环                       | ✅ 已于 2026-12-09 完成 Studio 埋点与 `/e` 采集管线（`767be81`）                                                                | ✅ 完成 |
 | 6   | 验证覆盖率 33%                           | DoD 强制浏览器验证                                                                                                              | 🟠 P1   |
-| 7   | 003 的 `Created: [DATE]` 占位符          | 回填 2026-01-13                                                                                                                 | 🟡 P2   |
+| 7   | 003 的 `Created: [DATE]` 占位符          | ✅ 已于 2026-12-10 回填 2026-01-13                                                                                              | ✅ 完成 |

@@ -2,7 +2,7 @@
 
 **Feature Branch**: `005-image-privacy`
 **Created**: 2026-07-25
-**Status**: Draft
+**Status**: Shipped
 **Input**: 补齐 Dabang Local 图片场景三件套的最后一件。战略文档第七节要求 Image Optimize + Image Batch + Image Privacy；批处理已折叠进 `image-optimize`，本切片交付独立的 **Image Privacy** 插件——无损查看并剥离 JPEG/PNG/WebP 的 EXIF/GPS/相机等敏感元数据。004 spec 已把 Image Privacy 记为 documented gap，本切片填补它。
 
 ## Overview

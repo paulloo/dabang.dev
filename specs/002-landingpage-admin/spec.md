@@ -2,7 +2,7 @@
 
 **Feature Branch**: `002-landingpage-admin`  
 **Created**: 2026-01-12  
-**Status**: Draft  
+**Status**: Shipped  
 **Input**: User description: "Based on the existing landing page feature, build the admin console menus and CRUD for landing content (project, focus_area, company_profile, social_channel, project_metric, subscription), configure landing page display/interaction, reuse packages/ui, and optionally integrate ws-protocol into the frontend."
 
 ## Clarifications

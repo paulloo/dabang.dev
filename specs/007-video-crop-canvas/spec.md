@@ -2,7 +2,7 @@
 
 **Feature Branch**: `007-video-crop-canvas`
 **Created**: 2026-07-29
-**Status**: Draft
+**Status**: Shipped
 **Input**: 006 交付的 `video-resize` 用三模式表单驱动裁切，用户反馈「不太直观」。本切片把主交互换成直接操作：预览视频、拖动定位、滚轮缩放，输出框外的部分即被裁掉。
 
 ## Overview

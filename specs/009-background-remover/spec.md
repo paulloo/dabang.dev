@@ -2,7 +2,7 @@
 
 **Feature Branch**: `009-background-remover`
 **Created**: 2026-08-01
-**Status**: Draft
+**Status**: Shipped
 **Input**: 008 打通了 Documents 类目。本切片给 Images 类目加上第一个 **本地 ML** 工具：在浏览器内用 WebGPU 跑分割模型去除图片背景，输出透明 PNG 或电商白底图。模型首次从 CDN 下载并缓存，之后完全离线。
 
 ## Overview

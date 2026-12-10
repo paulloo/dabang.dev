@@ -2,7 +2,7 @@
 
 **Feature Branch**: `006-video-resize`
 **Created**: 2026-07-27
-**Status**: Draft
+**Status**: Shipped
 **Input**: 需要「调整视频尺寸」能力。现有 `video-compress` 只有等比缩小（最长边 cap、不放大、恒定输出 WebM），无法做精确宽高、画幅比例转换、裁剪/补边，也无法保持原格式。本切片先把两个视频插件的公共部分抽成 `@repo/video-core`，再在其上交付独立的 **Video Resize** 插件。
 
 ## Overview

@@ -2,7 +2,7 @@
 
 **Feature Branch**: `004-dabang-local-studio`
 **Created**: 2026-07-22
-**Status**: Draft
+**Status**: Shipped
 **Input**: User description: "根据 Dabang.dev 产品战略与执行规划.md，对当前项目做优化调整，并将 dabang-local-image 和 dabang-local-ai 两个外部原型整合进项目里，让项目更符合文档设定的能力；架构和实现都要规范化、系统化、自动化。"
 
 ## Background

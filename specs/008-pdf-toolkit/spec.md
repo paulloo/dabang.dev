@@ -2,7 +2,7 @@
 
 **Feature Branch**: `008-pdf-toolkit`
 **Created**: 2026-08-01
-**Status**: Draft
+**Status**: Shipped
 **Input**: Dabang Local Studio 目前只有图像与视频两类插件。本切片开出 **Documents** 类目的第一个工具，用纯 JS 的 pdf-lib 完成 PDF 结构操作，全程本地、无网络权限。
 
 ## Overview

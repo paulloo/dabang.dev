@@ -2,7 +2,7 @@
 
 **Feature Branch**: `001-company-website`  
 **Created**: 2026-01-12  
-**Status**: Draft  
+**Status**: Shipped  
 **Input**: User description: Build dabang.dev as the official company site to
 establish brand, communicate vision, showcase tools/apps/AI work, support
 social media and ecommerce exploration, and serve as the future business entry
