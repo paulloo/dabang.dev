@@ -20,6 +20,10 @@ export const WORKFLOW_ERROR_CODES = [
   "approval_required",
   "external_mcp_failed",
   "forbidden_network",
+  "pro_required",
+  "invalid_cron",
+  "recipe_limit_reached",
+  "automation_paused_untrusted",
   "internal_error",
 ] as const;
 

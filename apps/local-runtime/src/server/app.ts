@@ -13,8 +13,20 @@ import {
   listAvailableWhisperCatalog,
   type LocalEngineConfig,
 } from "@repo/local-engines";
-import { ALL_WORKFLOW_TEMPLATES, codeOf } from "@repo/workflow-core";
-import { parseRecipeText } from "@repo/workflow-core/recipe-yaml";
+import {
+  ALL_WORKFLOW_TEMPLATES,
+  codeOf,
+  normalizeWorkflowToRecipe,
+  recipeV2Schema,
+  videoSubtitlesTranslateBurnRecipe,
+  type RecipeV2,
+} from "@repo/workflow-core";
+import {
+  parseRecipeText,
+  stringifyRecipeYaml,
+} from "@repo/workflow-core/recipe-yaml";
+import { AutomationEngine } from "../automation/engine";
+import { automationRuleInputSchema } from "../automation/schema";
 import { EngineDownloadManager } from "../engines/download-manager";
 import {
   buildHarnessCatalog,
@@ -24,11 +36,15 @@ import {
 import { JobManager, type JobManagerDeps } from "../jobs/manager";
 import { isPathAssociatedWithJob } from "../jobs/manifest";
 import {
+  FREE_SAVED_RECIPE_LIMIT,
+  clearOfflineLicense,
   loadOfflineLicenseStatus,
+  saveOfflineLicenseToken,
   type PublicJwk,
 } from "../license/offline-verify";
 import { McpRegistryBridge } from "../mcp/registry-bridge";
 import { DabangMcpServer } from "../mcp/server";
+import { RecipeStore } from "../recipes/store";
 import {
   createAllowedHosts,
   createSecurityMiddleware,
@@ -73,6 +89,25 @@ const installEngineBodySchema = z.object({
   assetId: z.string().min(1),
 });
 
+const saveLicenseBodySchema = z.object({
+  token: z.string().min(1),
+});
+
+const saveRecipeBodySchema = z.object({
+  recipe: z.union([z.string().min(1), z.record(z.string(), z.unknown())]),
+  tags: z.array(z.string().min(1).max(32)).max(16).optional(),
+  sourceJobId: z.string().min(1).optional(),
+});
+
+const exportRecipesBodySchema = z.object({
+  ids: z.array(z.string().min(1)).optional(),
+});
+
+const importRecipesBodySchema = z.object({
+  pack: z.unknown(),
+  strategy: z.enum(["skip", "overwrite"]).default("skip"),
+});
+
 const llmChatBodySchema = z.object({
   model: z.string().min(1),
   endpoint: z.string().url().optional(),
@@ -99,8 +134,10 @@ export type CreateLocalRuntimeAppOptions = {
   studioDistDir?: string;
   presets?: ReadonlyMap<string, Record<string, unknown>>;
   proPublicKeys?: readonly PublicJwk[];
+  proExpectedMode?: "test" | "prod";
   deps?: JobManagerDeps & HarnessDeps;
   trustStore?: TrustStore;
+  recipeStore?: RecipeStore;
 };
 
 export type LocalRuntimeAppBundle = {
@@ -110,6 +147,8 @@ export type LocalRuntimeAppBundle = {
   downloads: EngineDownloadManager;
   mcpServer: DabangMcpServer;
   trustStore: TrustStore;
+  recipeStore: RecipeStore;
+  automations: AutomationEngine;
 };
 
 const STATIC_MIME: Record<string, string> = {
@@ -167,6 +206,25 @@ export function createLocalRuntimeApp(
   });
   const displayHost = options.host === "0.0.0.0" ? "127.0.0.1" : options.host;
   const reviewBaseUrl = `http://${displayHost}:${options.port}`;
+  const recipeStore =
+    options.recipeStore ?? new RecipeStore(options.engineConfig.homeDir);
+  const getLicense = () =>
+    loadOfflineLicenseStatus(
+      options.engineConfig.homeDir,
+      options.proPublicKeys,
+      options.proExpectedMode,
+    );
+  const automations = new AutomationEngine({
+    homeDir: options.engineConfig.homeDir,
+    workspace: options.workspace,
+    engineConfig: options.engineConfig,
+    trustStore,
+    recipeStore,
+    jobs,
+    getLicense,
+    getReviewBaseUrl: () => reviewBaseUrl,
+    harnessDeps: options.deps,
+  });
   const bridge = new McpRegistryBridge(
     options.workspace,
     options.engineConfig,
@@ -175,6 +233,8 @@ export function createLocalRuntimeApp(
     jobs,
     trustStore,
     reviewBaseUrl,
+    recipeStore,
+    getLicense,
   );
   const mcpServer = new DabangMcpServer(bridge, {
     name: "dabang-local",
@@ -194,15 +254,13 @@ export function createLocalRuntimeApp(
   app.use("/mcp", mcpAuth);
 
   app.get("/api/v1/runtime/info", async (c) => {
-    const license = await loadOfflineLicenseStatus(
-      options.engineConfig.homeDir,
-      options.proPublicKeys,
-    );
+    const license = await getLicense();
     return c.json({
       version: RUNTIME_VERSION,
       mode: "native-local",
       roots: options.workspace.listRoots(),
       license,
+      freeSavedRecipeLimit: FREE_SAVED_RECIPE_LIMIT,
       capabilities: NATIVE_CAPABILITY_DESCRIPTORS.map((cap) => ({
         id: cap.id,
         title: cap.title,
@@ -340,6 +398,348 @@ export function createLocalRuntimeApp(
       approveDestructive: parsed.data.approveDestructive,
     });
     return c.json(result, result.ok ? 200 : 422);
+  });
+
+  // --- Spec 021: Offline ES256 Pro License Sync ---
+  app.get("/api/v1/license", async (c) => {
+    const license = await getLicense();
+    return c.json({
+      license,
+      freeSavedRecipeLimit: FREE_SAVED_RECIPE_LIMIT,
+    });
+  });
+
+  app.post("/api/v1/license", async (c) => {
+    const body = await c.req.json().catch(() => null);
+    const parsed = saveLicenseBodySchema.safeParse(body);
+    if (!parsed.success) {
+      return c.json({ ok: false, error: "invalid_token" }, 400);
+    }
+    const saved = await saveOfflineLicenseToken(
+      options.engineConfig.homeDir,
+      parsed.data.token,
+      options.proPublicKeys,
+      options.proExpectedMode,
+    );
+    if (!saved.ok) {
+      return c.json(
+        { ok: false, error: saved.code },
+        saved.code === "verifier_unconfigured" ? 503 : 400,
+      );
+    }
+    await automations.reload();
+    return c.json({ ok: true, license: saved.status });
+  });
+
+  app.delete("/api/v1/license", async (c) => {
+    await clearOfflineLicense(options.engineConfig.homeDir);
+    await automations.reload();
+    return c.json({ ok: true, license: { tier: "free" as const } });
+  });
+
+  // --- Spec 021: Saved Recipe Library & Portable Pack v1 ---
+  const listBuiltinRecipes = (): {
+    id: string;
+    name: string;
+    description?: string;
+    stepCount: number;
+    recipe: RecipeV2;
+  }[] => {
+    const out = [
+      {
+        id: videoSubtitlesTranslateBurnRecipe.id,
+        name: videoSubtitlesTranslateBurnRecipe.name,
+        description: videoSubtitlesTranslateBurnRecipe.description,
+        stepCount: videoSubtitlesTranslateBurnRecipe.steps.length,
+        recipe: videoSubtitlesTranslateBurnRecipe,
+      },
+    ];
+    for (const tpl of ALL_WORKFLOW_TEMPLATES) {
+      const normalized = normalizeWorkflowToRecipe(tpl.workflow, {
+        inputKind: tpl.runtime === "native-only" ? "file-ref" : "bytes",
+        accept: tpl.acceptedExtensions,
+        description: tpl.description.en,
+      });
+      out.push({
+        id: tpl.id,
+        name: tpl.name.en,
+        description: tpl.description.en,
+        stepCount: normalized.steps.length,
+        recipe: normalized,
+      });
+    }
+    return out;
+  };
+
+  app.get("/api/v1/recipes", async (c) => {
+    const [saved, license] = await Promise.all([
+      recipeStore.list(),
+      getLicense(),
+    ]);
+    return c.json({
+      saved,
+      builtins: listBuiltinRecipes().map((item) => ({
+        id: item.id,
+        name: item.name,
+        description: item.description,
+        stepCount: item.stepCount,
+      })),
+      freeLimit: FREE_SAVED_RECIPE_LIMIT,
+      license,
+    });
+  });
+
+  app.post("/api/v1/recipes/export", async (c) => {
+    const body = await c.req.json().catch(() => ({}));
+    const parsed = exportRecipesBodySchema.safeParse(body);
+    if (!parsed.success) return c.json({ error: "invalid_workflow" }, 400);
+    try {
+      const license = await getLicense();
+      const pack = await recipeStore.exportPack({
+        ids: parsed.data.ids,
+        license,
+      });
+      return c.json({ ok: true, pack });
+    } catch (error) {
+      const code = codeOf(error);
+      return c.json({ error: code }, code === "pro_required" ? 402 : 400);
+    }
+  });
+
+  app.post("/api/v1/recipes/import", async (c) => {
+    const body = await c.req.json().catch(() => null);
+    const parsed = importRecipesBodySchema.safeParse(body);
+    if (!parsed.success) return c.json({ error: "invalid_workflow" }, 400);
+    try {
+      const license = await getLicense();
+      const catalog = await buildHarnessCatalog(
+        options.workspace,
+        options.engineConfig,
+        trustStore,
+        options.deps,
+      );
+      const result = await recipeStore.importPack({
+        pack: parsed.data.pack,
+        strategy: parsed.data.strategy,
+        license,
+        validate: (recipe) => validateRecipeWithHarness(recipe, catalog),
+      });
+      return c.json({ ok: true, ...result });
+    } catch (error) {
+      const code = codeOf(error);
+      return c.json({ error: code }, code === "pro_required" ? 402 : 400);
+    }
+  });
+
+  app.get("/api/v1/recipes/:id", async (c) => {
+    const id = c.req.param("id");
+    const saved = await recipeStore.get(id);
+    if (saved) {
+      return c.json({ source: "saved" as const, ...saved });
+    }
+    const builtin = listBuiltinRecipes().find((b) => b.id === id);
+    if (builtin) {
+      return c.json({
+        source: "builtin" as const,
+        id: builtin.id,
+        name: builtin.name,
+        description: builtin.description,
+        tags: ["builtin"],
+        stepCount: builtin.stepCount,
+        recipe: builtin.recipe,
+        yaml: stringifyRecipeYaml(builtin.recipe),
+      });
+    }
+    return c.json({ error: "not_found" }, 404);
+  });
+
+  app.post("/api/v1/recipes", async (c) => {
+    const body = await c.req.json().catch(() => null);
+    const parsed = saveRecipeBodySchema.safeParse(body);
+    if (!parsed.success) {
+      return c.json({ error: "invalid_workflow" }, 400);
+    }
+    let data: unknown = parsed.data.recipe;
+    if (typeof data === "string") {
+      const p = parseRecipeText(data);
+      if (!p.ok) {
+        return c.json(
+          {
+            error: "invalid_workflow",
+            diagnostics: [
+              { severity: "error", code: "invalid_workflow", hint: p.message },
+            ],
+          },
+          400,
+        );
+      }
+      data = p.data;
+    }
+
+    const catalog = await buildHarnessCatalog(
+      options.workspace,
+      options.engineConfig,
+      trustStore,
+      options.deps,
+    );
+    const validation = await validateRecipeWithHarness(data, catalog);
+    if (!validation.ok) {
+      return c.json(
+        { error: "invalid_workflow", diagnostics: validation.diagnostics },
+        422,
+      );
+    }
+
+    try {
+      const recipe = recipeV2Schema.parse(data);
+      const license = await getLicense();
+      const saved = await recipeStore.save({
+        recipe,
+        tags: parsed.data.tags,
+        sourceJobId: parsed.data.sourceJobId,
+        license,
+      });
+      return c.json({ ok: true, recipe: saved }, 201);
+    } catch (error) {
+      const code = codeOf(error);
+      return c.json(
+        { error: code },
+        code === "recipe_limit_reached" || code === "pro_required" ? 402 : 400,
+      );
+    }
+  });
+
+  app.delete("/api/v1/recipes/:id", async (c) => {
+    const removed = await recipeStore.delete(c.req.param("id"));
+    return c.json({ ok: removed }, removed ? 200 : 404);
+  });
+
+  // --- Spec 021: Watch Folder & Cron Automations ---
+  app.get("/api/v1/automations", async (c) => {
+    const [rules, history, license] = await Promise.all([
+      automations.store.list(),
+      automations.ledger.getHistory(),
+      getLicense(),
+    ]);
+    return c.json({ rules, history, license });
+  });
+
+  app.get("/api/v1/automations/events", (c) => {
+    return streamSSE(c, async (stream) => {
+      let writeChain = Promise.resolve();
+      await new Promise<void>((resolve) => {
+        const unsubscribe = automations.subscribe((event) => {
+          writeChain = writeChain.then(() =>
+            stream.writeSSE({
+              event: event.type,
+              data: JSON.stringify(event),
+            }),
+          );
+        });
+        stream.onAbort(() => {
+          unsubscribe();
+          void writeChain.finally(() => resolve());
+        });
+      });
+    });
+  });
+
+  app.post("/api/v1/automations/dry-run", async (c) => {
+    const body = await c.req.json().catch(() => null);
+    const parsed = automationRuleInputSchema.safeParse(body);
+    if (!parsed.success) return c.json({ error: "invalid_workflow" }, 400);
+    try {
+      const preview = await automations.dryRun({
+        id: parsed.data.id ?? "",
+        recipeId: parsed.data.recipeId,
+        params: parsed.data.params,
+        trigger: parsed.data.trigger,
+      });
+      return c.json({ ok: true, preview });
+    } catch (error) {
+      const code = codeOf(error);
+      return c.json(
+        { error: code },
+        code === "path_outside_workspace" ? 403 : 400,
+      );
+    }
+  });
+
+  app.post("/api/v1/automations", async (c) => {
+    const body = await c.req.json().catch(() => null);
+    const parsed = automationRuleInputSchema.safeParse(body);
+    if (!parsed.success) return c.json({ error: "invalid_workflow" }, 400);
+    try {
+      const rule = await automations.createOrUpdateRule(parsed.data);
+      return c.json({ ok: true, rule }, 201);
+    } catch (error) {
+      const code = codeOf(error);
+      const status =
+        code === "pro_required"
+          ? 402
+          : code === "path_outside_workspace"
+            ? 403
+            : 400;
+      return c.json({ error: code }, status);
+    }
+  });
+
+  app.put("/api/v1/automations/:id", async (c) => {
+    const id = c.req.param("id");
+    const body = await c.req.json().catch(() => null);
+    const parsed = automationRuleInputSchema.safeParse({
+      ...(typeof body === "object" && body !== null ? body : {}),
+      id,
+    });
+    if (!parsed.success) return c.json({ error: "invalid_workflow" }, 400);
+    try {
+      const rule = await automations.createOrUpdateRule(parsed.data);
+      return c.json({ ok: true, rule });
+    } catch (error) {
+      const code = codeOf(error);
+      const status =
+        code === "pro_required"
+          ? 402
+          : code === "path_outside_workspace"
+            ? 403
+            : 400;
+      return c.json({ error: code }, status);
+    }
+  });
+
+  app.delete("/api/v1/automations/:id", async (c) => {
+    const removed = await automations.deleteRule(c.req.param("id"));
+    return c.json({ ok: removed }, removed ? 200 : 404);
+  });
+
+  app.post("/api/v1/automations/:id/dry-run", async (c) => {
+    const rule = await automations.store.get(c.req.param("id"));
+    if (!rule) return c.json({ error: "not_found" }, 404);
+    try {
+      const preview = await automations.dryRun(rule);
+      return c.json({ ok: true, preview });
+    } catch (error) {
+      const code = codeOf(error);
+      return c.json(
+        { error: code },
+        code === "path_outside_workspace" ? 403 : 400,
+      );
+    }
+  });
+
+  app.post("/api/v1/automations/:id/trigger", async (c) => {
+    const rule = await automations.store.get(c.req.param("id"));
+    if (!rule) return c.json({ error: "not_found" }, 404);
+    try {
+      const record = await automations.runRulePass(rule.id, "manual", {
+        skipCooldown: true,
+        skipSettle: true,
+      });
+      return c.json({ ok: true, record });
+    } catch (error) {
+      const code = codeOf(error);
+      return c.json({ error: code }, code === "pro_required" ? 402 : 400);
+    }
   });
 
   app.get("/api/v1/engines/downloads/events", (c) => {
@@ -505,6 +905,15 @@ export function createLocalRuntimeApp(
       );
     }
 
+    let resolvedRecipe = parsed.data.recipe as RecipeV2 | undefined;
+    if (parsed.data.targetType === "recipe" && !resolvedRecipe) {
+      const found = await automations.resolveRecipeById(parsed.data.targetId);
+      if (!found) {
+        return c.json({ error: "invalid_workflow" }, 404);
+      }
+      resolvedRecipe = found;
+    }
+
     const { jobId, outputDirRel } = jobs.submit({
       targetType: parsed.data.targetType,
       targetId: parsed.data.targetId,
@@ -512,7 +921,7 @@ export function createLocalRuntimeApp(
       inputs: parsed.data.inputs,
       outputSubdir: parsed.data.outputSubdir,
       options: parsed.data.options,
-      recipe: parsed.data.recipe as never,
+      recipe: resolvedRecipe,
       approveDestructive: parsed.data.approveDestructive,
     });
     return c.json(
@@ -715,5 +1124,14 @@ export function createLocalRuntimeApp(
     });
   }
 
-  return { app, token, jobs, downloads, mcpServer, trustStore };
+  return {
+    app,
+    token,
+    jobs,
+    downloads,
+    mcpServer,
+    trustStore,
+    recipeStore,
+    automations,
+  };
 }

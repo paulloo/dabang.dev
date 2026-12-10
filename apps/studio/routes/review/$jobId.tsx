@@ -11,6 +11,7 @@ import {
   fetchJobReview,
   isLocalRuntimeHosted,
   rerunJobItem,
+  saveRecipeToLibrary,
   setLocalSessionToken,
   type JobReviewArtifact,
   type JobReviewManifest,
@@ -26,6 +27,17 @@ const reviewMessages = defineMessages({
     outputDir: "Output directory",
     copyPath: "Copy path",
     exportRecipe: "Export Recipe JSON",
+    saveToLibrary: "Save to Recipe Library",
+    saveModalTitle: "Save as Reusable Recipe (0-token)",
+    recipeIdLabel: "Recipe ID",
+    recipeNameLabel: "Display name",
+    recipeTagsLabel: "Tags (comma-separated)",
+    confirmSaveRecipe: "Save to Library",
+    savingRecipe: "Saving…",
+    cancel: "Cancel",
+    savedRecipeNotice: "Saved to local Recipe Library.",
+    recipeLimitError:
+      "Free library limit reached (3 saved recipes). Upgrade to Pro for unlimited saved recipes or update an existing recipe ID.",
     itemsHeading: "Processed items",
     artifactsHeading: "Outputs",
     download: "Download",
@@ -55,6 +67,18 @@ const reviewMessages = defineMessages({
     outputDir: "输出目录",
     copyPath: "复制路径",
     exportRecipe: "导出 Recipe JSON",
+    saveToLibrary: "保存到 Recipe 库",
+    saveModalTitle: "保存为可复用 Recipe（0-Token 确定性复跑）",
+    recipeIdLabel: "Recipe ID",
+    recipeNameLabel: "显示名称",
+    recipeTagsLabel: "标签（英文逗号分隔）",
+    confirmSaveRecipe: "保存到本地库",
+    savingRecipe: "保存中…",
+    cancel: "取消",
+    savedRecipeNotice:
+      "已保存至本地 Recipe 库，可在 CLI / MCP / Studio 按 ID 直接调用。",
+    recipeLimitError:
+      "免费版 Recipe 库已满 3 条上限。可覆盖已有 ID、直接运行外部 YAML，或升级 Pro 解锁无限保存。",
     itemsHeading: "处理文件",
     artifactsHeading: "产出文件",
     download: "下载",
@@ -99,6 +123,12 @@ export function JobReviewView({
   const [needsAuth, setNeedsAuth] = useState(false);
   const [tokenInput, setTokenInput] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [saveOpen, setSaveOpen] = useState(false);
+  const [saveId, setSaveId] = useState("");
+  const [saveName, setSaveName] = useState("");
+  const [saveTags, setSaveTags] = useState("");
+  const [savingRecipe, setSavingRecipe] = useState(false);
+  const [saveFeedback, setSaveFeedback] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!localHosted) {
@@ -235,6 +265,47 @@ export function JobReviewView({
     }
   };
 
+  const handleOpenSaveModal = () => {
+    if (!manifest?.recipeSnapshot) return;
+    setSaveId(manifest.recipeSnapshot.id);
+    setSaveName(manifest.recipeSnapshot.name);
+    setSaveTags("");
+    setSaveFeedback(null);
+    setSaveOpen(true);
+  };
+
+  const handleSaveToLibrary = async () => {
+    if (!manifest?.recipeSnapshot) return;
+    setSavingRecipe(true);
+    setSaveFeedback(null);
+    setError(null);
+    try {
+      const nextRecipe = {
+        ...manifest.recipeSnapshot,
+        id: saveId.trim() || manifest.recipeSnapshot.id,
+        name: saveName.trim() || manifest.recipeSnapshot.name,
+      };
+      const tags = saveTags
+        .split(",")
+        .map((t) => t.trim())
+        .filter(Boolean);
+      const res = await saveRecipeToLibrary(
+        { recipe: nextRecipe, tags, sourceJobId: manifest.jobId },
+        fetchImpl,
+      );
+      if (!res.ok) {
+        setError(
+          res.error === "recipe_limit_reached" ? m.recipeLimitError : res.error,
+        );
+        return;
+      }
+      setSaveFeedback(`${m.savedRecipeNotice} (${res.recipe.id})`);
+      setSaveOpen(false);
+    } finally {
+      setSavingRecipe(false);
+    }
+  };
+
   const handleExportRecipe = () => {
     if (!manifest.recipeSnapshot) return;
     const blob = new Blob([JSON.stringify(manifest.recipeSnapshot, null, 2)], {
@@ -291,16 +362,106 @@ export function JobReviewView({
             {m.copyPath}
           </button>
           {manifest.recipeSnapshot && (
-            <button
-              type="button"
-              className="wf-btn-secondary"
-              onClick={handleExportRecipe}
-            >
-              {m.exportRecipe}
-            </button>
+            <>
+              <button
+                type="button"
+                className="wf-btn-primary"
+                onClick={handleOpenSaveModal}
+              >
+                {m.saveToLibrary}
+              </button>
+              <button
+                type="button"
+                className="wf-btn-secondary"
+                onClick={handleExportRecipe}
+              >
+                {m.exportRecipe}
+              </button>
+            </>
           )}
         </div>
       </header>
+
+      {saveFeedback && (
+        <div
+          className="wf-panel"
+          style={{
+            padding: "0.75rem 1rem",
+            borderColor: "var(--accent, #16a34a)",
+          }}
+        >
+          <strong>{saveFeedback}</strong>
+        </div>
+      )}
+
+      {saveOpen && (
+        <section
+          className="wf-panel"
+          aria-label={m.saveModalTitle}
+          style={{ padding: "1rem", display: "grid", gap: "0.75rem" }}
+        >
+          <strong>{m.saveModalTitle}</strong>
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
+              gap: "0.75rem",
+            }}
+          >
+            <label
+              style={{ display: "grid", gap: "0.25rem", fontSize: "0.85rem" }}
+            >
+              <span>{m.recipeIdLabel}</span>
+              <input
+                type="text"
+                value={saveId}
+                onChange={(e) => setSaveId(e.target.value)}
+                aria-label={m.recipeIdLabel}
+              />
+            </label>
+            <label
+              style={{ display: "grid", gap: "0.25rem", fontSize: "0.85rem" }}
+            >
+              <span>{m.recipeNameLabel}</span>
+              <input
+                type="text"
+                value={saveName}
+                onChange={(e) => setSaveName(e.target.value)}
+                aria-label={m.recipeNameLabel}
+              />
+            </label>
+            <label
+              style={{ display: "grid", gap: "0.25rem", fontSize: "0.85rem" }}
+            >
+              <span>{m.recipeTagsLabel}</span>
+              <input
+                type="text"
+                value={saveTags}
+                placeholder="video, bilingual"
+                onChange={(e) => setSaveTags(e.target.value)}
+                aria-label={m.recipeTagsLabel}
+              />
+            </label>
+          </div>
+          <div style={{ display: "flex", gap: "0.5rem" }}>
+            <button
+              type="button"
+              className="wf-btn-primary"
+              disabled={savingRecipe}
+              onClick={() => void handleSaveToLibrary()}
+            >
+              {savingRecipe ? m.savingRecipe : m.confirmSaveRecipe}
+            </button>
+            <button
+              type="button"
+              className="wf-btn-secondary"
+              onClick={() => setSaveOpen(false)}
+            >
+              {m.cancel}
+            </button>
+          </div>
+        </section>
+      )}
 
       {error && <p role="alert">{error}</p>}
 

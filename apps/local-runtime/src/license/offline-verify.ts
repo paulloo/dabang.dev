@@ -1,5 +1,6 @@
-import { readFile } from "node:fs/promises";
+import { chmod, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { failure } from "@repo/workflow-core";
 import { z } from "zod";
 
 /**
@@ -20,13 +21,43 @@ const headerSchema = z.object({
   kid: z.string().min(1),
 });
 
+const jwksSchema = z.object({
+  keys: z
+    .array(
+      z.object({
+        kty: z.literal("EC"),
+        crv: z.literal("P-256"),
+        x: z.string().min(1),
+        y: z.string().min(1),
+        kid: z.string().min(1),
+      }),
+    )
+    .min(1),
+});
+
+export const FREE_SAVED_RECIPE_LIMIT = 3;
+
+export type ProFeature =
+  | "unlimited_recipes"
+  | "recipe_pack_sync"
+  | "watch_folder"
+  | "cron_schedule"
+  | "visual_recipe_edit";
+
 export type ProLicenseStatus = {
   tier: "free" | "pro";
   mode?: "test" | "prod";
   instanceId?: string;
+  maskedKey?: string;
+  iat?: number;
 };
 
 export type PublicJwk = JsonWebKey & { kid: string };
+
+export type ProVerifierConfig = {
+  publicKeys: readonly PublicJwk[];
+  expectedMode: "test" | "prod";
+};
 
 const KEY_ALG = { name: "ECDSA", namedCurve: "P-256" } as const;
 const SIGN_ALG = { name: "ECDSA", hash: "SHA-256" } as const;
@@ -42,12 +73,44 @@ function base64UrlDecode(text: string): Uint8Array<ArrayBuffer> {
   return copy;
 }
 
+function maskLicenseKey(raw: string): string {
+  const trimmed = raw.trim();
+  if (trimmed.length <= 8) return "****";
+  return `${trimmed.slice(0, 4)}…${trimmed.slice(-4)}`;
+}
+
+/**
+ * Resolves ES256 public verification keys from env (`DABANG_PRO_PUBLIC_JWKS` or `VITE_PRO_PUBLIC_JWKS`)
+ * using the exact same JWKS format as `apps/studio/lib/pro/pro-config.ts`.
+ */
+export function resolveProVerifierConfig(
+  env: NodeJS.ProcessEnv = process.env,
+): ProVerifierConfig {
+  const rawMode = (env.DABANG_PRO_MODE ?? env.VITE_PRO_MODE ?? "prod").trim();
+  const expectedMode: "test" | "prod" = rawMode === "test" ? "test" : "prod";
+  const rawJwks = (
+    env.DABANG_PRO_PUBLIC_JWKS ??
+    env.VITE_PRO_PUBLIC_JWKS ??
+    ""
+  ).trim();
+  if (!rawJwks) {
+    return { publicKeys: [], expectedMode };
+  }
+  try {
+    const parsed = jwksSchema.safeParse(JSON.parse(rawJwks));
+    if (!parsed.success) return { publicKeys: [], expectedMode };
+    return { publicKeys: parsed.data.keys, expectedMode };
+  } catch {
+    return { publicKeys: [], expectedMode };
+  }
+}
+
 export async function verifyOfflineProToken(
   token: string,
   publicKeys: readonly PublicJwk[],
   expectedMode: "test" | "prod" = "prod",
 ): Promise<ProLicenseStatus> {
-  const parts = token.split(".");
+  const parts = token.trim().split(".");
   if (parts.length !== 3) return { tier: "free" };
   const [headerPart, payloadPart, signaturePart] = parts as [
     string,
@@ -87,6 +150,8 @@ export async function verifyOfflineProToken(
           tier: "pro",
           mode: payload.data.mode,
           instanceId: payload.data.instanceId,
+          maskedKey: maskLicenseKey(payload.data.key),
+          iat: payload.data.iat,
         }
       : { tier: "free" };
   } catch {
@@ -94,18 +159,87 @@ export async function verifyOfflineProToken(
   }
 }
 
+export function licenseFilePath(homeDir: string): string {
+  return path.join(homeDir, "license.json");
+}
+
 export async function loadOfflineLicenseStatus(
   homeDir: string,
-  publicKeys: readonly PublicJwk[] = [],
-  expectedMode: "test" | "prod" = "prod",
+  publicKeys?: readonly PublicJwk[],
+  expectedMode?: "test" | "prod",
 ): Promise<ProLicenseStatus> {
-  if (publicKeys.length === 0) return { tier: "free" };
+  const fallback = resolveProVerifierConfig();
+  const keys = publicKeys ?? fallback.publicKeys;
+  const mode = expectedMode ?? fallback.expectedMode;
+  if (keys.length === 0) return { tier: "free" };
   try {
-    const raw = await readFile(path.join(homeDir, "license.json"), "utf8");
+    const raw = await readFile(licenseFilePath(homeDir), "utf8");
     const parsed = JSON.parse(raw) as { token?: string };
     if (typeof parsed.token !== "string") return { tier: "free" };
-    return verifyOfflineProToken(parsed.token, publicKeys, expectedMode);
+    return verifyOfflineProToken(parsed.token, keys, mode);
   } catch {
     return { tier: "free" };
+  }
+}
+
+/**
+ * Verifies a 017 ES256 Pro JWS token offline and persists it to `~/.dabang/license.json` (0600).
+ * Rejects forged, malformed, or wrong-mode tokens without touching disk.
+ */
+export async function saveOfflineLicenseToken(
+  homeDir: string,
+  token: string,
+  publicKeys?: readonly PublicJwk[],
+  expectedMode?: "test" | "prod",
+): Promise<
+  | { ok: true; status: ProLicenseStatus }
+  | { ok: false; code: "invalid_token" | "verifier_unconfigured" }
+> {
+  const fallback = resolveProVerifierConfig();
+  const keys = publicKeys ?? fallback.publicKeys;
+  const mode = expectedMode ?? fallback.expectedMode;
+  if (keys.length === 0) {
+    return { ok: false, code: "verifier_unconfigured" };
+  }
+  const status = await verifyOfflineProToken(token, keys, mode);
+  if (status.tier !== "pro") {
+    return { ok: false, code: "invalid_token" };
+  }
+  await mkdir(homeDir, { recursive: true });
+  const target = licenseFilePath(homeDir);
+  await writeFile(
+    target,
+    JSON.stringify(
+      {
+        token: token.trim(),
+        savedAt: new Date().toISOString(),
+      },
+      null,
+      2,
+    ) + "\n",
+    "utf8",
+  );
+  try {
+    await chmod(target, 0o600);
+  } catch {
+    // chmod is best-effort on Windows.
+  }
+  return { ok: true, status };
+}
+
+export async function clearOfflineLicense(homeDir: string): Promise<void> {
+  await rm(licenseFilePath(homeDir), { force: true });
+}
+
+export function isProActive(status: ProLicenseStatus): boolean {
+  return status.tier === "pro";
+}
+
+export function assertProCapability(
+  status: ProLicenseStatus,
+  feature: ProFeature,
+): void {
+  if (!isProActive(status) && feature) {
+    throw failure("pro_required");
   }
 }

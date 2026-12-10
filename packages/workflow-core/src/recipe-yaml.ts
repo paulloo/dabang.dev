@@ -1,5 +1,5 @@
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
-import { recipeV2Schema, type RecipeV2 } from "./recipe";
+import type { RecipeV2 } from "./recipe";
 
 export type ParseRecipeTextResult =
   | { ok: true; data: unknown; format: "yaml" | "json" }
@@ -37,6 +37,5 @@ export function parseRecipeText(
 }
 
 export function stringifyRecipeYaml(recipe: RecipeV2): string {
-  const validated = recipeV2Schema.parse(recipe);
-  return stringifyYaml(validated, { lineWidth: 100 });
+  return stringifyYaml(recipe, { lineWidth: 100 });
 }

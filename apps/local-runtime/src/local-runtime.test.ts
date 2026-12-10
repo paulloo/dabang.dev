@@ -555,7 +555,7 @@ describe("Offline ES256 Pro license verification (017 compatible)", () => {
       [{ ...pubJwk, kid: "k1" }],
       "prod",
     );
-    expect(verified).toEqual({
+    expect(verified).toMatchObject({
       tier: "pro",
       mode: "prod",
       instanceId: "local-1",
