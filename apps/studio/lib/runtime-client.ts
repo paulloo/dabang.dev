@@ -124,10 +124,109 @@ export async function fetchRuntimeInfo(
   return (await res.json()) as RuntimeInfoResponse;
 }
 
+export type HardwareProfileInfo = {
+  platform: string;
+  arch: string;
+  totalMemoryGb: number;
+  cpuCount: number;
+  accelerator: string;
+  recommendedWhisperModel: string;
+  recommendedLlmTier: string;
+  reason: string;
+};
+
+export type LocalLlmProviderInfo = {
+  provider: string;
+  endpoint: string;
+  available: boolean;
+  models: readonly string[];
+};
+
+export type LocalAdapterSummary = {
+  id: string;
+  name: string;
+  transport: "builtin-ts" | "cli" | "local-http" | "external-mcp";
+  source: "builtin" | "workspace" | "user";
+  trust: "builtin" | "trusted" | "untrusted" | "hash-mismatch";
+  sha256?: string;
+  filePath?: string;
+  available: boolean;
+  version?: string;
+  installHint?: string;
+  permissions: { filesystem: string; network: string };
+  capabilities: readonly {
+    id: string;
+    description: string;
+    input?: string;
+    inputs?: Readonly<Record<string, string>>;
+    output: string;
+  }[];
+};
+
+export type JobReviewArtifact = {
+  name: string;
+  relPath: string;
+  mime: string;
+  kind: string;
+  size: number;
+  role: "review-primary" | "artifact";
+  fromStepId?: string;
+};
+
+export type JobReviewItem = {
+  itemId: string;
+  inputRelPath: string;
+  inputName: string;
+  inputMime: string;
+  inputSize: number;
+  status: "queued" | "running" | "done" | "error";
+  errorCode?: string;
+  errorMessage?: string;
+  durationMs: number;
+  steps: readonly {
+    stepId: string;
+    capabilityId: string;
+    status: "done" | "skipped" | "reused" | "error";
+    durationMs: number;
+  }[];
+  outputs: readonly JobReviewArtifact[];
+};
+
+export type JobReviewManifest = {
+  version: 1;
+  jobId: string;
+  createdAt: string;
+  updatedAt: string;
+  status: "queued" | "running" | "done" | "cancelled";
+  rootId: string;
+  outputDirRel: string;
+  targetType: "template" | "capability" | "recipe";
+  targetId: string;
+  recipeSnapshot?: {
+    id: string;
+    version: 2;
+    name: string;
+    params?: Record<
+      string,
+      {
+        type: "string" | "number" | "boolean";
+        enum?: (string | number)[];
+        default?: string | number | boolean;
+        description?: string;
+      }
+    >;
+    steps: readonly { id: string; uses: string }[];
+  };
+  params?: Record<string, unknown>;
+  items: readonly JobReviewItem[];
+};
+
 export async function fetchLocalEngines(
   fetchImpl: typeof fetch = fetch,
 ): Promise<{
   engines: LocalEngineInfo[];
+  llmProviders: LocalLlmProviderInfo[];
+  hardware: HardwareProfileInfo | null;
   whisperCatalog: WhisperCatalogItem[];
   activeDownloads: EngineDownloadSnapshot[];
 }> {
@@ -137,14 +236,127 @@ export async function fetchLocalEngines(
   if (!res.ok) throw new Error(`engines_fetch_failed_${res.status}`);
   const data = (await res.json()) as {
     engines: LocalEngineInfo[];
+    llmProviders?: LocalLlmProviderInfo[];
+    hardware?: HardwareProfileInfo;
     whisperCatalog: WhisperCatalogItem[];
     activeDownloads?: EngineDownloadSnapshot[];
   };
   return {
     engines: data.engines,
+    llmProviders: data.llmProviders ?? [],
+    hardware: data.hardware ?? null,
     whisperCatalog: data.whisperCatalog,
     activeDownloads: data.activeDownloads ?? [],
   };
+}
+
+export async function fetchLocalAdapters(
+  fetchImpl: typeof fetch = fetch,
+): Promise<{
+  adapters: LocalAdapterSummary[];
+  loadErrors: { filePath: string; message: string }[];
+}> {
+  const res = await fetchImpl("/api/v1/adapters", {
+    headers: authHeaders(),
+  });
+  if (!res.ok) throw new Error(`adapters_fetch_failed_${res.status}`);
+  const data = (await res.json()) as {
+    adapters?: LocalAdapterSummary[];
+    loadErrors?: { filePath: string; message: string }[];
+  };
+  return {
+    adapters: data.adapters ?? [],
+    loadErrors: data.loadErrors ?? [],
+  };
+}
+
+export async function trustLocalAdapter(
+  adapterId: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<void> {
+  const res = await fetchImpl(
+    `/api/v1/adapters/${encodeURIComponent(adapterId)}/trust`,
+    {
+      method: "POST",
+      headers: authHeaders(),
+    },
+  );
+  if (!res.ok) throw new Error(`trust_adapter_failed_${res.status}`);
+}
+
+export async function fetchJobReview(
+  jobId: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<JobReviewManifest> {
+  const res = await fetchImpl(
+    `/api/v1/jobs/${encodeURIComponent(jobId)}/review`,
+    { headers: authHeaders() },
+  );
+  if (!res.ok) throw new Error(`job_review_failed_${res.status}`);
+  const data = (await res.json()) as { manifest: JobReviewManifest };
+  return data.manifest;
+}
+
+export function buildJobArtifactUrl(jobId: string, relPath: string): string {
+  const query = new URLSearchParams({ path: relPath });
+  const token = getLocalSessionToken();
+  if (token) query.set("token", token);
+  return `/api/v1/jobs/${encodeURIComponent(jobId)}/artifact?${query.toString()}`;
+}
+
+export async function fetchJobArtifactText(
+  jobId: string,
+  relPath: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<string> {
+  const query = new URLSearchParams({ path: relPath });
+  const res = await fetchImpl(
+    `/api/v1/jobs/${encodeURIComponent(jobId)}/artifact?${query.toString()}`,
+    { headers: authHeaders() },
+  );
+  if (!res.ok) throw new Error(`job_artifact_failed_${res.status}`);
+  return res.text();
+}
+
+export async function saveJobArtifactText(
+  jobId: string,
+  itemId: string,
+  relPath: string,
+  content: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<{ ok: boolean; relPath: string; size: number }> {
+  const res = await fetchImpl(
+    `/api/v1/jobs/${encodeURIComponent(jobId)}/items/${encodeURIComponent(itemId)}/artifact`,
+    {
+      method: "PUT",
+      headers: authHeaders({ "content-type": "application/json" }),
+      body: JSON.stringify({ relPath, content }),
+    },
+  );
+  if (!res.ok) throw new Error(`save_artifact_failed_${res.status}`);
+  return (await res.json()) as { ok: boolean; relPath: string; size: number };
+}
+
+export async function rerunJobItem(
+  jobId: string,
+  itemId: string,
+  body: {
+    overrideOptions?: Record<string, unknown>;
+    fromStepId?: string;
+  } = {},
+  fetchImpl: typeof fetch = fetch,
+): Promise<JobReviewItem> {
+  const res = await fetchImpl(
+    `/api/v1/jobs/${encodeURIComponent(jobId)}/items/${encodeURIComponent(itemId)}/rerun`,
+    {
+      method: "POST",
+      headers: authHeaders({ "content-type": "application/json" }),
+      body: JSON.stringify(body),
+    },
+  );
+  if (!res.ok) throw new Error(`rerun_item_failed_${res.status}`);
+  const data = (await res.json()) as { item: JobReviewItem };
+  return data.item;
 }
 
 export async function fetchWorkspaceFiles(

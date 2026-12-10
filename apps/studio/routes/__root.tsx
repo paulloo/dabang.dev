@@ -83,10 +83,6 @@ function RootLayout() {
                   <ToolIcon type="engines" />
                   <span>{m.engines}</span>
                 </Link>
-                <Link to="/ai-chat" activeProps={{ "aria-current": "page" }}>
-                  <ToolIcon type="ai" />
-                  <span>{m.ai}</span>
-                </Link>
               </nav>
 
               <div className="studio-topbar-end">

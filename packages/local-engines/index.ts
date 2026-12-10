@@ -76,15 +76,77 @@ export type {
 
 export {
   chatCompletionLocal,
+  detectLocalLlmProviders,
   detectOllamaCompat,
+  inferLocalLlmProvider,
   isAllowlistedLlmEndpoint,
   summarizeTranscriptLocal,
   translateSubtitlesLocal,
 } from "./src/adapters/ollama-compat";
 export type {
+  LocalLlmProviderName,
+  LocalLlmProviderStatus,
   OllamaCompatDeps,
   TranslateSubtitlesOptions,
 } from "./src/adapters/ollama-compat";
+
+export {
+  adapterManifestSchema,
+  cliAdapterManifestSchema,
+  compileDeclarativeOptionsSchema,
+  declarativeOptionsSchema,
+  externalMcpAdapterManifestSchema,
+  isLoopbackUrl,
+  localHttpAdapterManifestSchema,
+} from "./src/adapters/manifest-schema";
+export type {
+  AdapterManifest,
+  AdapterTrustSource,
+  CliAdapterManifest,
+  DeclarativeOptionsSchema,
+  ExternalMcpAdapterManifest,
+  LoadedAdapter,
+  LocalHttpAdapterManifest,
+} from "./src/adapters/manifest-schema";
+
+export {
+  expandArgvTemplate,
+  expandStringMapTemplate,
+} from "./src/adapters/template-argv";
+export type { ArgvTemplateContext } from "./src/adapters/template-argv";
+
+export {
+  computeAdapterSha256,
+  defaultBuiltinAdaptersDir,
+  loadDeclarativeAdapters,
+} from "./src/adapters/loader";
+export type {
+  AdapterLoadError,
+  LoadAdaptersOptions,
+  LoadAdaptersResult,
+} from "./src/adapters/loader";
+
+export {
+  detectCliAdapter,
+  resolveCliAdapterExecutable,
+  runCliAdapterCapability,
+} from "./src/adapters/cli-runtime";
+export type {
+  CliRuntimeDeps,
+  RunCliCapabilityArgs,
+} from "./src/adapters/cli-runtime";
+
+export {
+  detectExternalMcpAdapter,
+  runExternalMcpCapability,
+} from "./src/adapters/external-mcp-client";
+export type {
+  ExternalMcpDeps,
+  RunExternalMcpArgs,
+} from "./src/adapters/external-mcp-client";
+
+export { adviseHardwareProfile } from "./src/hardware-advisor";
+export type { HardwareProfile } from "./src/hardware-advisor";
 
 export {
   NATIVE_CAPABILITY_DESCRIPTORS,

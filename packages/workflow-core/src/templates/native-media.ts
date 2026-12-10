@@ -1,3 +1,4 @@
+import type { RecipeV2 } from "../recipe";
 import type { WorkflowTemplate } from "./types";
 
 const MEDIA_EXTENSIONS = [
@@ -150,3 +151,78 @@ export const NATIVE_MEDIA_TEMPLATES: readonly WorkflowTemplate[] = [
   videoSubtitlesTranslate,
   audioMeetingNotes,
 ];
+
+/** Canonical v2 DAG Recipe demonstrating multi-input muxing ($input.source + $steps.translate.output). */
+export const videoSubtitlesTranslateBurnRecipe: RecipeV2 = {
+  version: 2,
+  id: "video-subtitles-translate-burn",
+  name: "Video Subtitles + Local Translate + Mux",
+  description:
+    "Extract audio, transcribe offline with whisper.cpp, translate via local LLM, and optionally mux subtitles back into the source video.",
+  inputs: {
+    source: {
+      kind: "file-ref",
+      accept: [...MEDIA_EXTENSIONS],
+      batch: "per-file",
+    },
+  },
+  params: {
+    whisperModel: { type: "string", default: "ggml-small" },
+    targetLanguage: { type: "string", default: "English" },
+    bilingual: { type: "boolean", default: true },
+    muxSubtitles: { type: "boolean", default: true },
+    muxMode: { type: "string", enum: ["soft", "burn"], default: "soft" },
+  },
+  steps: [
+    {
+      id: "extract",
+      uses: "ffmpeg.extract-audio",
+      in: "$input.source",
+      with: { sampleRate: 16000, channels: 1 },
+    },
+    {
+      id: "transcribe",
+      uses: "whisper.transcribe",
+      in: "$steps.extract.output",
+      with: {
+        model: "$params.whisperModel",
+        language: "auto",
+        format: "srt",
+      },
+    },
+    {
+      id: "translate",
+      uses: "llm.translate-subtitles",
+      in: "$steps.transcribe.output",
+      with: {
+        targetLanguage: "$params.targetLanguage",
+        bilingual: "$params.bilingual",
+      },
+    },
+    {
+      id: "mux",
+      uses: "ffmpeg.mux-subtitles",
+      when: "$params.muxSubtitles",
+      in: {
+        video: "$input.source",
+        subtitles: "$steps.translate.output",
+      },
+      with: {
+        mode: "$params.muxMode",
+      },
+    },
+  ],
+  outputs: [
+    {
+      from: "$steps.translate.output",
+      role: "review-primary",
+      mode: "isolated-dir",
+    },
+    {
+      from: "$steps.mux.output",
+      role: "artifact",
+      optional: true,
+      mode: "isolated-dir",
+    },
+  ],
+};

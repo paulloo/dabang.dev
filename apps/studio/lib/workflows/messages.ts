@@ -104,6 +104,23 @@ export const workflowMessages = defineMessages<{
         "Download verification failed (SHA-256 mismatch). The partial file was removed.",
       unsupported_runtime:
         "This template requires Dabang Local Runtime on your device.",
+      dag_cycle:
+        "Circular dependency detected in recipe steps. Workflows must be acyclic.",
+      unknown_step_ref:
+        "A recipe step or output references an unknown input or step ID.",
+      kind_mismatch:
+        "Output data kind does not match the downstream step's expected input kind.",
+      invalid_options: "One or more step options failed schema validation.",
+      adapter_untrusted:
+        "Adapter is not trusted yet. Review permissions and approve it in Local Engines or via `dabang-local trust`.",
+      adapter_hash_mismatch:
+        "Adapter manifest changed since approval (SHA-256 mismatch). Re-inspect and trust it again.",
+      approval_required:
+        "Destructive or in-place write requires explicit human approval.",
+      external_mcp_failed:
+        "External local MCP tool call failed. Check the local MCP server status.",
+      forbidden_network:
+        "Blocked: external adapter attempted to access a non-loopback network endpoint.",
       internal_error:
         "Something went wrong while processing. Please try again.",
     },
@@ -187,6 +204,18 @@ export const workflowMessages = defineMessages<{
       process_failed: "本机引擎执行失败，请检查输入文件与引擎状态。",
       checksum_mismatch: "下载校验失败（SHA-256 不匹配），临时文件已自动删除。",
       unsupported_runtime: "该模板需要在本机运行 Dabang Local Runtime。",
+      dag_cycle: "检测到工作流步骤存在循环依赖，Recipe 必须为无环图（DAG）。",
+      unknown_step_ref: "工作流步骤或输出引用了不存在的输入或步骤 ID。",
+      kind_mismatch: "上游步骤的输出数据类型与下游步骤期望的输入类型不匹配。",
+      invalid_options: "部分步骤参数未通过 Schema 校验，请检查参数值。",
+      adapter_untrusted:
+        "该外部适配器尚未经过信任审批，请在「本地引擎」或终端执行 `dabang-local trust` 确认权限。",
+      adapter_hash_mismatch:
+        "适配器文件自上次审批后发生变动（SHA-256 不匹配），请重新核验并授权。",
+      approval_required: "覆盖原文件等敏感操作需要人工显式批准。",
+      external_mcp_failed:
+        "外部本机 MCP 工具调用失败，请检查该本地 MCP 服务状态。",
+      forbidden_network: "已拦截：外部适配器试图访问非本机回环的网络地址。",
       internal_error: "处理过程中出现错误，请重试。",
     },
     back: "返回模板列表",

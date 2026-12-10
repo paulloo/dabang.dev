@@ -1,8 +1,8 @@
 # Dabang Local Runtime (`@repo/local-runtime`)
 
-**Open-Core (MIT)** local execution daemon, Studio UI host, and built-in **MCP Server** for [Dabang Local](https://dabang.dev).
+**Open-Core (MIT)** AI-First Local Workflow Harness — local execution daemon, declarative Recipe v2 DAG engine, zero-code Adapter loader (`cli` / `local-http` / `external-mcp`), Studio UI & `/review/<jobId>` visual review host, and async batch **MCP Server** for [Dabang Local](https://dabang.dev).
 
-> 中文摘要：Dabang Local Runtime 是开源（MIT）的本地运行底座，支持一行 CLI 或 Docker 自托管，托管同一套 `apps/studio` 界面，打通本机原生 FFmpeg、`whisper.cpp`、Ollama / LM Studio 代理与内置对外 MCP Server（stdio / Streamable HTTP），默认仅绑定 `127.0.0.1` 且严格校验授权工作目录白名单。
+> 中文摘要：Dabang Local Runtime 是开源（MIT）的 AI-First 本地工作流底座，支持一行 CLI、Docker 自托管或官方 Agent Skill（`skills/dabang-local/`），用声明式 Recipe v2 DAG 与零代码 `adapter.yaml` 串联本机 FFmpeg、`whisper.cpp`、Ollama / LM Studio / Strata、Pandoc 及外部本地 MCP Server，并提供毫秒级静态校验、SHA-256 分级信任审批与 Studio `/review/<jobId>` 交互验收界面。
 
 ---
 
@@ -14,12 +14,31 @@
 # 1) Build Studio UI once (for local hosting)
 bun studio:build
 
-# 2) Inspect available local engines (FFmpeg, whisper.cpp, Ollama / LM Studio)
+# 2) Inspect available local engines, local LLM providers (Ollama/LM Studio/Strata) & hardware advisor
 bun run local:doctor
 
-# 3) Start Local Runtime serving Studio + API + /mcp on 127.0.0.1:4173
+# 3) Inspect builtin & declarative adapters (including trust status)
+bun run local:adapters
+
+# 4) Statically validate & run a declarative Recipe v2 DAG over local files
+bun run local:validate -- video-subtitles-translate-burn --dir ~/Videos/raw --json
+bun run local:run -- video-subtitles-translate-burn --dir ~/Videos/raw --input "*.mp4"
+
+# 5) Start Local Runtime serving Studio + /review/<jobId> + API + /mcp on 127.0.0.1:4173
 bun run local:dev -- --dir ~/Videos/raw
 ```
+
+### Zero-Code External Adapters & Trust Gate
+
+Drop any `*.adapter.yaml` (`cli`, `local-http`, or local `external-mcp`) into `<workspace>/.dabang/adapters/` or `~/.dabang/adapters/` (see `packages/local-engines/adapters/` for `pandoc.adapter.yaml`, `markitdown.adapter.yaml`, and `local-notes-mcp.adapter.yaml`), then review permissions and pin its SHA-256 hash once:
+
+```bash
+bun run local:trust -- mcp:local-notes --dir ~/workspace
+```
+
+### Official Agent Skill (Claude Code / Codex / Cursor / Orca)
+
+Install or point your Agent host at `skills/dabang-local/SKILL.md` so it automatically follows the harness loop: `adapters list` → compile `recipe.yaml` → `validate` (zero-token self-repair) → async `run` → hand back `http://127.0.0.1:4173/review/<jobId>`.
 
 Open the printed URL containing the one-time `?token=...` — Studio stores the token in `sessionStorage`, strips it from the URL bar, and switches automatically into **Local Runtime Mode**.
 
@@ -68,13 +87,20 @@ When `dabang-local serve` is running, send JSON-RPC 2.0 MCP requests to:
 
 ### Built-in Tools Exposed
 
-- `dabang_list_workspace_files` — list files inside authorized roots
-- `dabang_list_engines` — inspect FFmpeg, whisper.cpp, Ollama/LM Studio & models
-- `dabang_ffmpeg_extract_audio`, `dabang_ffmpeg_transcode`
-- `dabang_whisper_transcribe`
-- `dabang_llm_translate_subtitles`, `dabang_llm_summarize_transcript`
-- `dabang_image_strip_exif`, `dabang_image_optimize_wasm` (DOM-free Rust/Wasm)
-- `workflow_video_subtitles_local`, `workflow_video_subtitles_translate`, `workflow_audio_meeting_notes`
+- **AI-First Workflow Harness (v2 DAG + Async Batch)**:
+  - `dabang_list_adapters` — inspect all builtin & declarative adapters, trust status, and typed I/O contracts
+  - `dabang_validate_recipe` — `<50ms` zero-token static validator returning structured `ValidationDiagnostic[]`
+  - `dabang_run_recipe` — validate and asynchronously run a Recipe v2 DAG over workspace globs, returning `jobId` + Studio `reviewUrl`
+  - `dabang_job_status` / `dabang_job_cancel` — poll progress/outputs or cancel cleanly
+- **Workspace & Engines**:
+  - `dabang_list_workspace_files` — list files inside authorized roots
+  - `dabang_list_engines` — inspect FFmpeg, whisper.cpp, Ollama / LM Studio / Strata & models
+- **Direct Capabilities & Templates** (also accept optional `inputs[]` + `async: true`):
+  - `dabang_ffmpeg_extract_audio`, `dabang_ffmpeg_mux_subtitles`, `dabang_ffmpeg_transcode`
+  - `dabang_whisper_transcribe`
+  - `dabang_llm_translate_subtitles`, `dabang_llm_summarize_transcript`
+  - `dabang_image_strip_exif`, `dabang_image_optimize_wasm` (DOM-free Rust/Wasm)
+  - `workflow_video_subtitles_local`, `workflow_video_subtitles_translate`, `workflow_audio_meeting_notes`
 
 ---
 

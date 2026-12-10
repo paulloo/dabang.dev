@@ -1,9 +1,9 @@
 # Dabang Local 蓝图：从工具集到本地能力平台
 
-**Created**: 2026-09-29（2026-12-10 按 ADR-003 修订双轨架构与路线顺序）
+**Created**: 2026-09-29（2026-12-10 按 ADR-003 修订双轨架构；同日按 ADR-004 升级为 AI-First Local Workflow Harness）
 **Status**: 方向文档（每一项落地时各自走 spec → plan → 实现）
-**上位文档**: `Dabang.dev 产品战略与执行规划.md`（愿景、使命、品牌、12 个月路线的原始出处）、`docs/adr/003-local-runtime-platform.md`（双轨 Local Runtime 架构决议）
-**相关**: `docs/roadmap/agent-access.md`（AI 调用）、`specs/017-pro-license/`（付费）、`specs/019-local-runtime-mvp/`（Local Runtime MVP）
+**上位文档**: `Dabang.dev 产品战略与执行规划.md`（愿景、使命、品牌、12 个月路线的原始出处）、`docs/adr/003-local-runtime-platform.md`（双轨 Local Runtime 架构决议）、`docs/adr/004-ai-first-workflow-harness.md`（AI-First 声明式 Recipe 与零侵入 Adapter 标准决议）
+**相关**: `docs/roadmap/agent-access.md`（AI 调用）、`specs/017-pro-license/`（付费）、`specs/019-local-runtime-mvp/`（Local Runtime MVP）、`specs/020-workflow-harness-recipe/`（Workflow Harness 与声明式 Recipe）
 
 > 战略文档回答「为什么做、做成什么」。本文回答「现在在哪、理想终态长什么样、
 > 每个工具要达到什么标准、接下来按什么顺序做」。二者冲突时以战略文档为准，并回来修订本文。
@@ -12,10 +12,10 @@
 
 ## 1. 一句话
 
-**Dabang Local：在文件所在的地方运行的、私密且可组合的工具。**
-_Private, composable tools that run where your files are._
+**Dabang Local：在文件所在的地方运行的、面向人类与 AI Agent 的本地工作流底座。**
+_Private, composable local workflow harness — where humans and AI agents orchestrate local open-source tools._
 
-用户拖入文件、说出要做的事，工作在本机完成；开发者贡献能力，AI 负责组织能力。
+用户或 AI Agent 拖入文件、声明目标，AI 编译成可静态校验的声明式 Recipe，本机工具安全确定性地批量执行，最终通过 Studio 交互界面完成视觉验收与复用。
 
 ## 2. 愿景、使命、价值观（摘要）
 
@@ -70,13 +70,13 @@ _Private, composable tools that run where your files are._
 ### 4.2 架构分层
 
 ```
-L5 生态      Hub · 第三方插件与引擎适配器 · 签名与审核 · 收益分成
-L4 Agent 接口 自然语言 → 工作流 · Local Runtime 内置 MCP Server（stdio / Streamable HTTP）· WebMCP
-L3 工作流    能力组成的管线（DAG）· 保存 / 分享 / 批量与目录监听执行 · 预设
-L2 工具 UI   同一套 Studio 薄 UI（Web 体验 / Self-Hosted / Tauri 桌面三端复用）
-L1 能力      Capability 契约 · zod optionsSchema · 可插拔 ExecutionBackend（browser / native-local）
+L5 生态      Hub · 社区声明式 Adapter / Recipe 目录 · 签名与信任清单 · 收益分成
+L4 Agent 入口 官方 Agent Skills（Claude Code / Codex / Cursor / Orca）· 异步批量 MCP · CLI（run/validate/plan/trust）
+L3 工作流语言 轻量声明式 DAG Recipe（v2 YAML/JSON）· 0 Token 静态校验 · 批处理 · Watch Folder（Pro）
+L2 交互与验收 同一套 Studio 薄 UI（Web 零安装体验 / Local Runtime 控制与 /review/<jobId> 交互验收 / Tauri 桌面）
+L1 能力标准  统一数据接头（file-ref / file-set / image / subtitles / text / json）· 声明式 Adapter（CLI/HTTP/外部MCP）+ TS SDK 兜底
 L0 运行时    双后端：Browser（Web Worker · Wasm · WebGPU · WebCodecs）
-                    Native Local Runtime（Bun/Hono · 目录白名单 · FFmpeg · Whisper · Ollama 代理）
+                    Native Local Runtime（Bun/Hono · WorkspaceGuard · 分级信任审批 · 原生硬件引擎探测）
 ```
 
 原则：**上层只依赖下层的契约**。工具 UI 调用能力，工作流编排能力，Agent 生成工作流；任何一层都不绕过 L1 直接处理文件。
@@ -146,34 +146,34 @@ type Capability<O> = {
 
 状态：✅ 已有 · ▶ 下一批 · ◇ 之后 · ○ 探索
 
-| 领域      | 能力                                 | 状态 | 技术路线 / 备注                                              |
-| --------- | ------------------------------------ | ---- | ------------------------------------------------------------ |
-| 图片      | 缩放 + WebP 编码                     | ✅   | image-optimize（Rust/Wasm + libwebp）                        |
-| 图片      | 清除 EXIF / 定位                     | ✅   | image-privacy                                                |
-| 图片      | 打码 / 人脸打码                      | ✅   | image-mosaic                                                 |
-| 图片      | 调色                                 | ✅   | image-adjust                                                 |
-| 图片      | 水印                                 | ✅   | image-watermark / watermark-core                             |
-| 图片      | 抠图                                 | ✅   | background-remover（ONNX，按需下载模型）                     |
-| 图片      | 多格式互转（AVIF / JPEG / PNG 输出） | ▶    | jsquash 系列编码器；补齐 optimize 只出 WebP 的缺口           |
-| 图片      | HEIC → JPG                           | ▶    | libheif Wasm；iPhone 用户高频刚需，隐私敏感                  |
-| 图片      | 裁剪 / 统一比例 / 白底               | ▶    | 电商场景核心步骤；与抠图组合成「商品图工作流」               |
-| 图片      | 超分辨率放大                         | ◇    | ONNX 模型，WebGPU 优先                                       |
-| 图片      | OCR 文字提取                         | ◇    | tesseract.js 或 PaddleOCR ONNX；与 PDF OCR 共用              |
-| PDF       | 页面管理 / 水印 / 页码               | ✅   | pdf-toolkit（014、015）                                      |
-| PDF       | 元数据查看与清除                     | ▶    | pdf-lib；与 image-privacy 构成「清理」动作                   |
-| PDF       | 无损压缩 / 加解密 / 修复             | ▶    | qpdf-wasm（Apache-2.0）                                      |
-| PDF       | 签名放置 / 自由拖拽定位              | ◇    | 依赖页面预览交互（015 已推迟的部分）                         |
-| PDF       | OCR（扫描件可搜索）                  | ◇    | tesseract.js，语言包经 model-core 按需下载                   |
-| PDF       | PDF → 文本 / Markdown                | ◇    | pdfjs 文本层；为 AI 摘要做输入                               |
-| 视频      | 压缩 / 分辨率                        | ✅   | video-compress / video-resize（mediabunny）                  |
-| 视频      | 画面裁剪（拖拽定位）                 | ▶    | 007 已有设计方向                                             |
-| 视频      | 剪切时间段 / 转 GIF / 提取音频       | ▶    | mediabunny + WebCodecs                                       |
-| 音频      | 转码 / 压缩 / 音量标准化             | ◇    | WebCodecs AudioEncoder                                       |
-| 音频/视频 | 语音转字幕（SRT）                    | ◇    | Whisper（transformers.js，WebGPU）；本地 AI 的杀手级场景     |
-| 数据      | CSV / Excel 查看、筛选、转换         | ○    | DuckDB-Wasm；验证「数据」类是否有需求                        |
-| 数据      | 表格脱敏（手机号 / 身份证）          | ○    | 规则 + 本地正则；隐私价值高                                  |
-| AI        | 本地聊天                             | ✅   | ai-chat（Labs）                                              |
-| AI        | 文档摘要 / 问答                      | ○    | 依赖 PDF → 文本与本地 LLM；AI 的角色是组织能力，不是聊天入口 |
+| 领域      | 能力                                  | 状态 | 技术路线 / 备注                                                                                        |
+| --------- | ------------------------------------- | ---- | ------------------------------------------------------------------------------------------------------ |
+| 图片      | 缩放 + WebP 编码                      | ✅   | image-optimize（Rust/Wasm + libwebp）                                                                  |
+| 图片      | 清除 EXIF / 定位                      | ✅   | image-privacy                                                                                          |
+| 图片      | 打码 / 人脸打码                       | ✅   | image-mosaic                                                                                           |
+| 图片      | 调色                                  | ✅   | image-adjust                                                                                           |
+| 图片      | 水印                                  | ✅   | image-watermark / watermark-core                                                                       |
+| 图片      | 抠图                                  | ✅   | background-remover（ONNX，按需下载模型）                                                               |
+| 图片      | 多格式互转（AVIF / JPEG / PNG 输出）  | ▶    | jsquash 系列编码器；补齐 optimize 只出 WebP 的缺口                                                     |
+| 图片      | HEIC → JPG                            | ▶    | libheif Wasm；iPhone 用户高频刚需，隐私敏感                                                            |
+| 图片      | 裁剪 / 统一比例 / 白底                | ▶    | 电商场景核心步骤；与抠图组合成「商品图工作流」                                                         |
+| 图片      | 超分辨率放大                          | ◇    | ONNX 模型，WebGPU 优先                                                                                 |
+| 图片      | OCR 文字提取                          | ◇    | tesseract.js 或 PaddleOCR ONNX；与 PDF OCR 共用                                                        |
+| PDF       | 页面管理 / 水印 / 页码                | ✅   | pdf-toolkit（014、015）                                                                                |
+| PDF       | 元数据查看与清除                      | ▶    | pdf-lib；与 image-privacy 构成「清理」动作                                                             |
+| PDF       | 无损压缩 / 加解密 / 修复              | ▶    | qpdf-wasm（Apache-2.0）                                                                                |
+| PDF       | 签名放置 / 自由拖拽定位               | ◇    | 依赖页面预览交互（015 已推迟的部分）                                                                   |
+| PDF       | OCR（扫描件可搜索）                   | ◇    | tesseract.js，语言包经 model-core 按需下载                                                             |
+| PDF       | PDF → 文本 / Markdown                 | ◇    | pdfjs 文本层；为 AI 摘要做输入                                                                         |
+| 视频      | 压缩 / 分辨率                         | ✅   | video-compress / video-resize（mediabunny）                                                            |
+| 视频      | 画面裁剪（拖拽定位）                  | ▶    | 007 已有设计方向                                                                                       |
+| 视频      | 剪切时间段 / 转 GIF / 提取音频        | ▶    | mediabunny + WebCodecs                                                                                 |
+| 音频      | 转码 / 压缩 / 音量标准化              | ◇    | WebCodecs AudioEncoder                                                                                 |
+| 音频/视频 | 语音转字幕（SRT）                     | ◇    | Whisper（transformers.js，WebGPU）；本地 AI 的杀手级场景                                               |
+| 数据      | CSV / Excel 查看、筛选、转换          | ○    | DuckDB-Wasm；验证「数据」类是否有需求                                                                  |
+| 数据      | 表格脱敏（手机号 / 身份证）           | ○    | 规则 + 本地正则；隐私价值高                                                                            |
+| AI        | 本地聊天                              | ↘    | `ai-chat`（按 ADR-004 降级/下线：与 Strata/Ollama 正面撞车且非文件进出，精力回收至文档与媒体 Harness） |
+| 文档/AI   | 私有文档转 Markdown + 脱敏 + 本地摘要 | ▶    | 零代码声明式 Adapter（`pandoc` / `markitdown`）+ 通用本地 LLM（Ollama / LM Studio / Strata）           |
 
 **明确不做**：Office ↔ PDF（LibreOffice Wasm 过大）、依赖 AGPL 库的功能、去除他人水印这类有侵权用途的工具、纯文本小工具（Base64、JSON 格式化之类的工具导航站内容）。
 
@@ -187,18 +187,17 @@ type Capability<O> = {
 
 ## 7. 平台路线（建议顺序）
 
-| 编号 | 切片                                                                                                                                       | 解锁什么                                                               | 对应战略阶段          |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------- | --------------------- |
-| 017  | Pro 授权 + 预设                                                                                                                            | 第一笔收入；参数契约（zod）与离线 ES256 验签                           | 4（提前的最小商业化） |
-| 018  | 工作流引擎 + 5 个图片场景模板（含图片领域的 headless 能力）                                                                                | 兑现首页承诺；模板免费运行                                             | 2                     |
-| 019  | **Local Runtime MVP + 内置 MCP**（Bun CLI / Docker 托管 Studio、目录白名单、原生 FFmpeg + whisper.cpp + Ollama 代理、内置对外 MCP Server） | 突破浏览器算力/内存上限；打通“本地 AI 多媒体自动化”与自托管/Agent 获客 | 2 + 5（合并原 020）   |
-| 020  | 自定义工作流编辑器（Pro，复制模板编辑、增删排序步骤、保存、JSON 导入导出）                                                                 | 一次覆盖 Browser 与 Local Runtime 双端的 Pro 核心价值                  | 2                     |
-| 021  | Tauri v2 桌面客户端（封装 Studio + Local Runtime、托盘、全局快捷键、右键菜单、文件夹监听）                                                 | 面向非技术创作者/卖家双击即用；解锁桌面 Pro 自动化                     | 3                     |
-| 022  | 文件工作区首页（先拖文件/目录、再选动作）                                                                                                  | 从「工具列表」变成「工作空间」                                         | 2                     |
-| 023  | 运行时权限强制 + 插件沙箱 + 外部 MCP 节点消费（v2）                                                                                        | 为第三方插件与外部本地能力建立信任与互通基础                           | 3                     |
-| 024  | 插件 SDK & 引擎适配器模板公开 + 文档站                                                                                                     | 外部开发者 15 分钟接入新能力/引擎                                      | 3                     |
-| 025  | Hub（能力与引擎目录、安装、评分）                                                                                                          | UGC 生态                                                               | 4                     |
-| 026+ | 自然语言 → 工作流；WebMCP                                                                                                                  | AI 组织能力                                                            | 5                     |
+| 编号 | 切片                                                                                                                                                                                                                           | 解锁什么                                                                                 | 对应战略阶段          |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- | --------------------- |
+| 017  | Pro 授权 + 预设                                                                                                                                                                                                                | 第一笔收入；参数契约（zod）与离线 ES256 验签                                             | 4（提前的最小商业化） |
+| 018  | 工作流引擎 + 5 个图片场景模板（含图片领域的 headless 能力）                                                                                                                                                                    | 兑现首页承诺；模板免费运行                                                               | 2                     |
+| 019  | **Local Runtime MVP + 内置 MCP**（Bun CLI / Docker 托管 Studio、目录白名单、原生 FFmpeg + whisper.cpp + Ollama 代理、内置对外 MCP Server）                                                                                     | 突破浏览器算力/内存上限；打通“本地 AI 多媒体自动化”与自托管/Agent 获客                   | 2 + 5（合并原 020）   |
+| 020  | **AI-First Workflow Harness & 声明式 Recipe（Open-Core）**（v2 DAG Recipe、零代码 `adapter.yaml` 含 CLI/HTTP/外部 MCP、静态校验、分级信任、异步批量 MCP、官方 Agent Skill、Studio `/review/<jobId>` 交互验收、收束 `ai-chat`） | 把平台从内置工具集升级为开放的本地开源工具编排标准，零代码串联外部工具并打通人机验收闭环 | 2 + 3 + 5（ADR-004）  |
+| 021  | **Pro 自动化与 Recipe 编排效率**（Watch Folder 监听、定时调度、Recipe/预设库管理与同步、Schema 驱动可视化调试/编辑）                                                                                                           | 承接 ADR-004 新 Pro 商业化核心价值，无需等待桌面端即可变现自动化                         | 2 + 4                 |
+| 022  | **Tauri v2 桌面客户端**（封装 Studio + Local Runtime、托盘、全局快捷键、右键菜单、原生拖拽监听）                                                                                                                               | 面向非技术创作者/卖家双击即用；补齐桌面原生 Pro 体验                                     | 3                     |
+| 023  | 文件工作区首页（先拖文件/目录、再选 Recipe 或自然语言编译）                                                                                                                                                                    | 从「工具列表」变成「工作空间」                                                           | 2                     |
+| 024  | 插件 SDK & 声明式 Adapter 模板文档站 + 社区签名校验                                                                                                                                                                            | 外部开发者与 AI 5 分钟接入任意开源本地工具                                               | 3                     |
+| 025  | Hub（社区 Recipe 与 Adapter 目录、信任清单、评分）                                                                                                                                                                             | 开放生态与商业化分成                                                                     | 4                     |
 
 工具切片（6.2 的 ▶ 项）与平台切片**交替进行**：每做完一个平台切片，就用 1–2 个新工具验证它。例如 018 之后先做 HEIC→JPG，并直接按 headless 契约写。
 
@@ -215,8 +214,8 @@ type Capability<O> = {
 
 ## 9. 商业化边界
 
-- **免费永远包含全部本地处理能力**：不限文件大小、不限批量、不加水印、不限次数。
-- **Pro 为效率与组织付费**：无限预设（017）、工作流（019）、自动化与 Agent 高级工具（020+）、未来可选的云端增强。
+- **免费永远包含全部本地处理与开放标准执行能力**：不限文件大小、不限批量、不加水印、不限次数；Recipe DAG 规范、声明式 Adapter 规范、任意自定义 Recipe 执行、CLI/MCP/Agent Skill 与基础 `/review/<jobId>` 交互验收全量 MIT 开源免费。
+- **Pro 为持续自动化与组织效率付费**：无限预设（017）、Watch Folder 文件夹自动监听、定时调度、Recipe/预设库管理与跨设备同步、Studio 可视化 Recipe 调试/编排器（021）、未来 Tauri 桌面原生效率特性（022）及可选云端增强。
 - **Developer / Team** 按战略文档第十二节，待生态出现后再设计。
 - 定价与门槛调整必须回到本节检查：凡是「让免费用户处理不了文件」的方案一律否决。
 
@@ -232,7 +231,7 @@ type Capability<O> = {
 
 1. **~~010 统计先于 018~~（2026-10-01 调整，2026-12-10 再次重排）**：`018` 与 `010-min` 均已落地。按 ADR-003，2 周浏览器版冷启动与 **`019-local-runtime-mvp`** 并行推进；自定义工作流编辑器顺延为 `020`（双端共享），原独立 `020 (@dabang/mcp)` 合并进 `019` 内置 MCP Server。
 2. **双轨漏斗与交付顺序（2026-12-10，ADR-003）**：`dabang.dev` 做纯营销官网与能力目录，`app.dabang.dev` 保留浏览器零安装体验入口；Native 侧先交付自托管 Local Runtime（Bun CLI / Docker 托管 Studio），跑通后再用 Tauri v2 套壳桌面端。
-3. **开源范围（2026-12-10 调整为 Open-Core）**：开源 Local Runtime 内核、引擎适配器、`plugin-sdk` 与 `workflow-core`（赢得自托管与开发者社区可审计信任）；自定义工作流编辑器（020）、文件夹监听自动化与后续 Tauri 桌面高级特性继续用 017 离线 ES256 License 变现。
-4. **付费界线（2026-10-01 延续）**：内置场景模板与单次本地处理永久免费（含 Local Runtime 基础多媒体能力）；自定义工作流（020）、批量自动化/目录监听与桌面高级特性为 Pro；017 单工具预设保持免费 1 个 / Pro 不限。
-5. **首批 Native 必杀场景与引擎策略（2026-12-10）**：v1 聚焦「本地 AI 多媒体自动化流水线」（原生 FFmpeg + whisper.cpp 字幕 + 本机 Ollama / LM Studio 翻译与摘要 + 目录批处理），采用分层混合供应（重服务只探测对接、核心二进制 PATH 优先+按需静态包、Docker 预装镜像）。
+3. **开源范围（2026-12-10 按 ADR-004 进一步开放）**：Recipe DAG 语言与静态校验器、声明式 Adapter 规范、Local Runtime 内核、引擎适配器、CLI/MCP/Skill、任意自定义 Recipe 执行与基础 `/review/<jobId>` 全部 MIT 开源（最大化 Agent 生态与开源社区采纳）；Pro（017 离线 ES256 License）聚焦 Watch Folder 自动监听、定时调度、Recipe/预设库管理与同步、可视化调试编排器与 Tauri 桌面原生效率特性。
+4. **付费界线（2026-12-10 按 ADR-004 修订）**：标准执行与单次批处理（含自定义及 AI 生成的 Recipe）永久免费；持续自动化（Watch Folder / 定时）、Recipe 库组织同步、可视化调试编排与桌面原生特性为 Pro；017 单工具预设保持免费 1 个 / Pro 不限。
+5. **v1 必杀样板与 020 异构标准验证（2026-12-10）**：`019` 保持「本地 AI 多媒体自动化流水线」（FFmpeg + whisper.cpp + Ollama）收尾；`020` 升级为 **AI-First Workflow Harness**，以「文档 CLI（`pandoc`/`markitdown`）+ 泛化本地 LLM（Ollama/LM Studio/Strata）+ 外部 MCP 节点 + 视频字幕翻译烧录 DAG」验证零代码声明式 Adapter 与人机 `/review/<jobId>` 闭环，同时收束 `plugins/ai-chat`。
 6. **图片浏览器工具补齐**：HEIC→JPG → 多格式互转 → 裁剪 / 白底统一比例，按冷启动反馈穿插推进，全部遵循 headless `Capability` 契约。

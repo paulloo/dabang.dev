@@ -37,6 +37,15 @@ const MIME_BY_EXT: Record<string, string> = {
   ".png": "image/png",
   ".webp": "image/webp",
   ".pdf": "application/pdf",
+  ".docx":
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  ".html": "text/html",
+  ".htm": "text/html",
+  ".epub": "application/epub+zip",
+  ".rtf": "application/rtf",
+  ".json": "application/json",
+  ".yaml": "application/yaml",
+  ".yml": "application/yaml",
 };
 
 export function guessMime(filename: string): string {
@@ -226,5 +235,108 @@ export class WorkspaceGuard {
       if (a.isDirectory !== b.isDirectory) return a.isDirectory ? -1 : 1;
       return a.name.localeCompare(b.name);
     });
+  }
+
+  /**
+   * Expands one or more relative file paths or POSIX globs (e.g. `*.mp4`, `raw/**\/*.docx`)
+   * strictly inside the allowlisted root, skipping symlinks outside root and `dabang-output/`.
+   */
+  async expandGlobs(
+    patterns: readonly string[],
+    rootId = "default",
+  ): Promise<string[]> {
+    const root = this.getRoot(rootId);
+    const matched = new Set<string>();
+
+    const compileGlob = (pattern: string): RegExp => {
+      const norm = pattern.replaceAll("\\", "/").replace(/^\.\//, "");
+      let regex = "^";
+      for (let i = 0; i < norm.length; i++) {
+        const ch = norm[i]!;
+        if (ch === "*") {
+          if (norm[i + 1] === "*") {
+            if (norm[i + 2] === "/") {
+              regex += "(?:.*/)?";
+              i += 2;
+            } else {
+              regex += ".*";
+              i += 1;
+            }
+          } else {
+            regex += "[^/]*";
+          }
+        } else if (ch === "?") {
+          regex += "[^/]";
+        } else if (".+^${}()|[]\\".includes(ch)) {
+          regex += `\\${ch}`;
+        } else {
+          regex += ch;
+        }
+      }
+      regex += "$";
+      return new RegExp(regex);
+    };
+
+    const allFiles: string[] = [];
+    const walk = async (absDir: string): Promise<void> => {
+      const entries = await readdir(absDir, { withFileTypes: true });
+      for (const entry of entries) {
+        if (
+          entry.name.startsWith(".dabang-tmp") ||
+          entry.name === "dabang-output"
+        ) {
+          continue;
+        }
+        const entryAbs = path.join(absDir, entry.name);
+        try {
+          const real = await realpath(entryAbs);
+          if (!isInsideRoot(root.realPath, real)) continue;
+          const info = await stat(real);
+          if (info.isDirectory()) {
+            await walk(real);
+          } else {
+            allFiles.push(
+              path.relative(root.realPath, real).replaceAll("\\", "/"),
+            );
+          }
+        } catch {
+          // Ignore broken symlinks.
+        }
+      }
+    };
+
+    let walked = false;
+    for (const rawPattern of patterns) {
+      assertCleanRelativePath(rawPattern);
+      const isGlob = /[*?]/.test(rawPattern);
+      if (!isGlob) {
+        const resolved = await this.resolveRead(rawPattern, rootId);
+        const info = await stat(resolved.absPath);
+        if (info.isDirectory()) {
+          if (!walked) {
+            await walk(root.realPath);
+            walked = true;
+          }
+          const prefix = resolved.relPath ? `${resolved.relPath}/` : "";
+          for (const rel of allFiles) {
+            if (!prefix || rel.startsWith(prefix)) matched.add(rel);
+          }
+        } else {
+          matched.add(resolved.relPath);
+        }
+        continue;
+      }
+
+      if (!walked) {
+        await walk(root.realPath);
+        walked = true;
+      }
+      const re = compileGlob(rawPattern);
+      for (const rel of allFiles) {
+        if (re.test(rel)) matched.add(rel);
+      }
+    }
+
+    return Array.from(matched).sort();
   }
 }

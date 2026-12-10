@@ -1,20 +1,28 @@
-import { readFile, stat } from "node:fs/promises";
+import { readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import { z } from "zod";
 import {
   NATIVE_CAPABILITY_DESCRIPTORS,
+  adviseHardwareProfile,
   detectAllLocalEngines,
+  detectLocalLlmProviders,
   detectOllamaCompat,
   isAllowlistedLlmEndpoint,
   listAvailableWhisperCatalog,
   type LocalEngineConfig,
 } from "@repo/local-engines";
 import { ALL_WORKFLOW_TEMPLATES, codeOf } from "@repo/workflow-core";
+import { parseRecipeText } from "@repo/workflow-core/recipe-yaml";
 import { EngineDownloadManager } from "../engines/download-manager";
-import { JobManager } from "../jobs/manager";
-import type { NativeRunnerDeps } from "../jobs/runner";
+import {
+  buildHarnessCatalog,
+  validateRecipeWithHarness,
+  type HarnessDeps,
+} from "../harness/registry";
+import { JobManager, type JobManagerDeps } from "../jobs/manager";
+import { isPathAssociatedWithJob } from "../jobs/manifest";
 import {
   loadOfflineLicenseStatus,
   type PublicJwk,
@@ -26,12 +34,13 @@ import {
   createSecurityMiddleware,
   generateSessionToken,
 } from "../security/auth";
+import { TrustStore } from "../security/trust-store";
 import { guessMime, type WorkspaceGuard } from "../security/workspace-guard";
 
 export const RUNTIME_VERSION = "0.1.0";
 
 const createJobBodySchema = z.object({
-  targetType: z.enum(["template", "capability"]).default("template"),
+  targetType: z.enum(["template", "capability", "recipe"]).default("template"),
   targetId: z.string().min(1),
   rootId: z.string().default("default"),
   inputs: z
@@ -40,6 +49,24 @@ const createJobBodySchema = z.object({
     .max(500),
   outputSubdir: z.string().optional(),
   options: z.record(z.string(), z.unknown()).optional(),
+  recipe: z.unknown().optional(),
+  approveDestructive: z.boolean().optional(),
+});
+
+const validateRecipeBodySchema = z.object({
+  recipe: z.union([z.string().min(1), z.record(z.string(), z.unknown())]),
+  params: z.record(z.string(), z.unknown()).optional(),
+  approveDestructive: z.boolean().optional(),
+});
+
+const updateArtifactBodySchema = z.object({
+  relPath: z.string().min(1),
+  content: z.string(),
+});
+
+const rerunItemBodySchema = z.object({
+  overrideOptions: z.record(z.string(), z.unknown()).optional(),
+  fromStepId: z.string().min(1).optional(),
 });
 
 const installEngineBodySchema = z.object({
@@ -72,7 +99,8 @@ export type CreateLocalRuntimeAppOptions = {
   studioDistDir?: string;
   presets?: ReadonlyMap<string, Record<string, unknown>>;
   proPublicKeys?: readonly PublicJwk[];
-  deps?: NativeRunnerDeps;
+  deps?: JobManagerDeps & HarnessDeps;
+  trustStore?: TrustStore;
 };
 
 export type LocalRuntimeAppBundle = {
@@ -81,6 +109,7 @@ export type LocalRuntimeAppBundle = {
   jobs: JobManager;
   downloads: EngineDownloadManager;
   mcpServer: DabangMcpServer;
+  trustStore: TrustStore;
 };
 
 const STATIC_MIME: Record<string, string> = {
@@ -124,20 +153,28 @@ export function createLocalRuntimeApp(
   const app = new Hono();
   const token = options.authToken || generateSessionToken();
   const allowedHosts = createAllowedHosts(options.host, options.port);
+  const trustStore =
+    options.trustStore ?? new TrustStore(options.engineConfig.homeDir);
   const jobs = new JobManager(
     options.workspace,
     options.engineConfig,
     options.concurrency ?? 1,
     options.deps,
+    trustStore,
   );
   const downloads = new EngineDownloadManager(options.engineConfig, {
     fetchImpl: options.deps?.whisper?.fetchImpl,
   });
+  const displayHost = options.host === "0.0.0.0" ? "127.0.0.1" : options.host;
+  const reviewBaseUrl = `http://${displayHost}:${options.port}`;
   const bridge = new McpRegistryBridge(
     options.workspace,
     options.engineConfig,
     options.presets,
     options.deps,
+    jobs,
+    trustStore,
+    reviewBaseUrl,
   );
   const mcpServer = new DabangMcpServer(bridge, {
     name: "dabang-local",
@@ -227,15 +264,82 @@ export function createLocalRuntimeApp(
   });
 
   app.get("/api/v1/engines", async (c) => {
-    const engines = await detectAllLocalEngines(
-      options.engineConfig,
-      options.deps,
-    );
+    const [engines, llmProviders] = await Promise.all([
+      detectAllLocalEngines(options.engineConfig, options.deps),
+      detectLocalLlmProviders(options.engineConfig, options.deps?.ollama),
+    ]);
+    const hardware = adviseHardwareProfile({ engines });
     return c.json({
       engines,
+      llmProviders,
+      hardware,
       whisperCatalog: listAvailableWhisperCatalog(),
       activeDownloads: downloads.list(),
     });
+  });
+
+  app.get("/api/v1/adapters", async (c) => {
+    const catalog = await buildHarnessCatalog(
+      options.workspace,
+      options.engineConfig,
+      trustStore,
+      options.deps,
+    );
+    return c.json({
+      adapters: catalog.summaries,
+      loadErrors: catalog.loadErrors,
+    });
+  });
+
+  app.post("/api/v1/adapters/:id/trust", async (c) => {
+    const adapterId = decodeURIComponent(c.req.param("id"));
+    const catalog = await buildHarnessCatalog(
+      options.workspace,
+      options.engineConfig,
+      trustStore,
+      options.deps,
+    );
+    const found = catalog.declarativeAdapters.get(adapterId);
+    if (!found) {
+      return c.json({ error: "not_found" }, 404);
+    }
+    const entry = await trustStore.trust(found);
+    return c.json({ ok: true, trusted: entry });
+  });
+
+  app.post("/api/v1/recipes/validate", async (c) => {
+    const body = await c.req.json().catch(() => null);
+    const parsed = validateRecipeBodySchema.safeParse(body);
+    if (!parsed.success) {
+      return c.json({ ok: false, error: "invalid_workflow" }, 400);
+    }
+    let data: unknown = parsed.data.recipe;
+    if (typeof data === "string") {
+      const p = parseRecipeText(data);
+      if (!p.ok) {
+        return c.json(
+          {
+            ok: false,
+            diagnostics: [
+              { severity: "error", code: "invalid_workflow", hint: p.message },
+            ],
+          },
+          400,
+        );
+      }
+      data = p.data;
+    }
+    const catalog = await buildHarnessCatalog(
+      options.workspace,
+      options.engineConfig,
+      trustStore,
+      options.deps,
+    );
+    const result = await validateRecipeWithHarness(data, catalog, {
+      paramOverrides: parsed.data.params,
+      approveDestructive: parsed.data.approveDestructive,
+    });
+    return c.json(result, result.ok ? 200 : 422);
   });
 
   app.get("/api/v1/engines/downloads/events", (c) => {
@@ -401,8 +505,118 @@ export function createLocalRuntimeApp(
       );
     }
 
-    const { jobId } = jobs.submit(parsed.data);
-    return c.json({ jobId }, 202);
+    const { jobId, outputDirRel } = jobs.submit({
+      targetType: parsed.data.targetType,
+      targetId: parsed.data.targetId,
+      rootId: parsed.data.rootId,
+      inputs: parsed.data.inputs,
+      outputSubdir: parsed.data.outputSubdir,
+      options: parsed.data.options,
+      recipe: parsed.data.recipe as never,
+      approveDestructive: parsed.data.approveDestructive,
+    });
+    return c.json(
+      {
+        jobId,
+        outputDir: outputDirRel,
+        reviewUrl: `${reviewBaseUrl}/review/${jobId}`,
+      },
+      202,
+    );
+  });
+
+  app.get("/api/v1/jobs/:id/review", async (c) => {
+    const jobId = c.req.param("id");
+    const rootId = c.req.query("root") || "default";
+    const manifest = await jobs.getReviewManifest(jobId, rootId);
+    if (!manifest) return c.json({ error: "not_found" }, 404);
+    return c.json({ manifest });
+  });
+
+  app.get("/api/v1/jobs/:id/artifact", async (c) => {
+    const jobId = c.req.param("id");
+    const rootId = c.req.query("root") || "default";
+    const relPath = c.req.query("path") || "";
+    const manifest = await jobs.getReviewManifest(jobId, rootId);
+    if (!manifest) return c.json({ error: "not_found" }, 404);
+    const assoc = isPathAssociatedWithJob(manifest, relPath);
+    if (!assoc.allowed) {
+      return c.json({ error: "path_outside_workspace" }, 403);
+    }
+    try {
+      const resolved = await options.workspace.resolveRead(
+        relPath,
+        manifest.rootId,
+      );
+      const data = await readFile(resolved.absPath);
+      return new Response(data, {
+        status: 200,
+        headers: {
+          "content-type": guessMime(resolved.absPath),
+          "x-content-type-options": "nosniff",
+        },
+      });
+    } catch (error) {
+      const code = codeOf(error);
+      return c.json(
+        { error: code },
+        code === "path_outside_workspace" ? 403 : 404,
+      );
+    }
+  });
+
+  app.put("/api/v1/jobs/:id/items/:itemId/artifact", async (c) => {
+    const jobId = c.req.param("id");
+    const itemId = c.req.param("itemId");
+    const body = await c.req.json().catch(() => null);
+    const parsed = updateArtifactBodySchema.safeParse(body);
+    if (!parsed.success) return c.json({ error: "invalid_workflow" }, 400);
+
+    const manifest = await jobs.getReviewManifest(jobId);
+    if (!manifest) return c.json({ error: "not_found" }, 404);
+    if (!manifest.items.some((i) => i.itemId === itemId)) {
+      return c.json({ error: "not_found" }, 404);
+    }
+    const assoc = isPathAssociatedWithJob(manifest, parsed.data.relPath);
+    if (!assoc.allowed || !assoc.writable) {
+      // Strictly forbid writing back to original source inputs!
+      return c.json({ error: "approval_required" }, 403);
+    }
+    try {
+      const resolved = await options.workspace.resolveWrite(
+        parsed.data.relPath,
+        manifest.rootId,
+      );
+      await writeFile(resolved.absPath, parsed.data.content, "utf8");
+      const info = await stat(resolved.absPath);
+      return c.json({ ok: true, relPath: resolved.relPath, size: info.size });
+    } catch (error) {
+      const code = codeOf(error);
+      return c.json(
+        { error: code },
+        code === "path_outside_workspace" ? 403 : 400,
+      );
+    }
+  });
+
+  app.post("/api/v1/jobs/:id/items/:itemId/rerun", async (c) => {
+    const jobId = c.req.param("id");
+    const itemId = c.req.param("itemId");
+    const body = await c.req.json().catch(() => ({}));
+    const parsed = rerunItemBodySchema.safeParse(body);
+    if (!parsed.success) return c.json({ error: "invalid_workflow" }, 400);
+    try {
+      const item = await jobs.rerunItem({
+        jobId,
+        itemId,
+        overrideOptions: parsed.data.overrideOptions,
+        fromStepId: parsed.data.fromStepId,
+      });
+      return c.json({ ok: true, item });
+    } catch (error) {
+      const code = codeOf(error);
+      return c.json({ error: code }, code === "invalid_workflow" ? 404 : 400);
+    }
   });
 
   app.get("/api/v1/jobs/:id/events", (c) => {
@@ -501,5 +715,5 @@ export function createLocalRuntimeApp(
     });
   }
 
-  return { app, token, jobs, downloads, mcpServer };
+  return { app, token, jobs, downloads, mcpServer, trustStore };
 }

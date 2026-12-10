@@ -47,9 +47,7 @@ describe("image-watermark registration", () => {
   });
 
   it("image-watermark 路由可达", () => {
-    expect(pluginRoutes["dev.dabang.image.watermark"]).toBe(
-      "/image-watermark",
-    );
+    expect(pluginRoutes["dev.dabang.image.watermark"]).toBe("/image-watermark");
   });
 
   it("image-watermark 全程不联网", () => {
@@ -81,6 +79,15 @@ describe("image-mosaic registration", () => {
       (entry) => entry.id === "dev.dabang.image.mosaic",
     );
     expect(manifest?.network).toBe("optional-model-download");
+  });
+});
+
+describe("ai-chat sunset (ADR-004 / OQ-004)", () => {
+  it("excludes dev.dabang.ai.chat from the default Studio plugin registry", () => {
+    expect(
+      pluginRegistry.find((entry) => entry.id === "dev.dabang.ai.chat"),
+    ).toBeUndefined();
+    expect(pluginRoutes["dev.dabang.ai.chat"]).toBeUndefined();
   });
 });
 

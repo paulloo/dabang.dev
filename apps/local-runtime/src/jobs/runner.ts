@@ -41,7 +41,12 @@ export type RunNativeItemInput = {
   options?: Record<string, unknown>;
   signal: AbortSignal;
   onStep?: (stepIndex: number, stepCount: number, capabilityId: string) => void;
-  onStepProgress?: (stepIndex: number, pct: number) => void;
+  onStepProgress?: (stepIndex: number, pct: number, detail?: string) => void;
+  onLog?: (
+    level: "info" | "warn" | "error",
+    message: string,
+    stepIndex?: number,
+  ) => void;
 };
 
 export type RunNativeItemResult = {
@@ -104,6 +109,12 @@ export async function runNativeItem(
         const wavPath = path.join(tmpDir, `${stem}.wav`);
 
         input.onStep?.(0, 2, "ffmpeg.extract-audio");
+        input.onLog?.(
+          "info",
+          `FFmpeg: extracting ${audioOpts.sampleRate} Hz mono WAV from ${path.basename(resolvedIn.relPath)}…`,
+          0,
+        );
+        const s0 = Date.now();
         await extractAudioWithFfmpeg(
           engineConfig,
           {
@@ -116,8 +127,20 @@ export async function runNativeItem(
           },
           deps.ffmpeg,
         );
+        input.onStepProgress?.(0, 100);
+        input.onLog?.(
+          "info",
+          `FFmpeg: audio extracted in ${((Date.now() - s0) / 1000).toFixed(1)}s`,
+          0,
+        );
 
         input.onStep?.(1, 2, "whisper.transcribe");
+        input.onLog?.(
+          "info",
+          `whisper.cpp: transcribing with model ${whisperOpts.model} (language=${whisperOpts.language})…`,
+          1,
+        );
+        const s1 = Date.now();
         const outPrefix = path.join(outDir.absPath, stem);
         const res = await transcribeWithWhisper(
           engineConfig,
@@ -131,6 +154,12 @@ export async function runNativeItem(
             onProgress: (pct) => input.onStepProgress?.(1, pct),
           },
           deps.whisper,
+        );
+        input.onStepProgress?.(1, 100);
+        input.onLog?.(
+          "info",
+          `whisper.cpp: finished in ${((Date.now() - s1) / 1000).toFixed(1)}s → ${path.basename(res.outputPath)}`,
+          1,
         );
         const outRef = await recordOutput(
           workspace,
@@ -165,6 +194,12 @@ export async function runNativeItem(
         const wavPath = path.join(tmpDir, `${stem}.wav`);
 
         input.onStep?.(0, stepCount, "ffmpeg.extract-audio");
+        input.onLog?.(
+          "info",
+          `FFmpeg: extracting ${audioOpts.sampleRate} Hz mono WAV from ${path.basename(resolvedIn.relPath)}…`,
+          0,
+        );
+        const s0 = Date.now();
         await extractAudioWithFfmpeg(
           engineConfig,
           {
@@ -177,8 +212,20 @@ export async function runNativeItem(
           },
           deps.ffmpeg,
         );
+        input.onStepProgress?.(0, 100);
+        input.onLog?.(
+          "info",
+          `FFmpeg: audio extracted in ${((Date.now() - s0) / 1000).toFixed(1)}s`,
+          0,
+        );
 
         input.onStep?.(1, stepCount, "whisper.transcribe");
+        input.onLog?.(
+          "info",
+          `whisper.cpp: transcribing with model ${whisperOpts.model} (language=${whisperOpts.language})…`,
+          1,
+        );
+        const s1 = Date.now();
         const rawPrefix = path.join(outDir.absPath, `${stem}.orig`);
         const transcribed = await transcribeWithWhisper(
           engineConfig,
@@ -193,11 +240,18 @@ export async function runNativeItem(
           },
           deps.whisper,
         );
+        input.onStepProgress?.(1, 100);
+        input.onLog?.(
+          "info",
+          `whisper.cpp: finished in ${((Date.now() - s1) / 1000).toFixed(1)}s → ${path.basename(transcribed.outputPath)}`,
+          1,
+        );
         const outputs: JobOutputRef[] = [
           await recordOutput(workspace, input.rootId, transcribed.outputPath),
         ];
 
         input.onStep?.(2, stepCount, "llm.translate-subtitles");
+        const s2 = Date.now();
         const translated = await translateSubtitlesLocal(
           engineConfig,
           {
@@ -209,7 +263,8 @@ export async function runNativeItem(
             model: translateOpts.model,
             endpoint: translateOpts.endpoint,
             signal: input.signal,
-            onProgress: (pct) => input.onStepProgress?.(2, pct),
+            onProgress: (pct, detail) => input.onStepProgress?.(2, pct, detail),
+            onLog: (msg, level) => input.onLog?.(level ?? "info", msg, 2),
           },
           deps.ollama,
         );
@@ -218,12 +273,24 @@ export async function runNativeItem(
           `${stem}.translated.${whisperOpts.format}`,
         );
         await writeFile(translatedPath, translated, "utf8");
+        input.onStepProgress?.(2, 100);
+        input.onLog?.(
+          "info",
+          `LLM: translation saved in ${((Date.now() - s2) / 1000).toFixed(1)}s → ${path.basename(translatedPath)}`,
+          2,
+        );
         outputs.push(
           await recordOutput(workspace, input.rootId, translatedPath),
         );
 
         if (muxMode) {
           input.onStep?.(3, stepCount, "ffmpeg.mux-subtitles");
+          input.onLog?.(
+            "info",
+            `FFmpeg: ${muxMode === "burn" ? "burning hardcoded subtitles" : "soft-muxing subtitle track"} into MP4…`,
+            3,
+          );
+          const s3 = Date.now();
           const muxedPath = path.join(outDir.absPath, `${stem}.subtitled.mp4`);
           await muxSubtitlesWithFfmpeg(
             engineConfig,
@@ -233,8 +300,15 @@ export async function runNativeItem(
               outputPath: muxedPath,
               mode: muxMode,
               signal: input.signal,
+              onProgress: (pct) => input.onStepProgress?.(3, pct),
             },
             deps.ffmpeg,
+          );
+          input.onStepProgress?.(3, 100);
+          input.onLog?.(
+            "info",
+            `FFmpeg: mux completed in ${((Date.now() - s3) / 1000).toFixed(1)}s → ${path.basename(muxedPath)}`,
+            3,
           );
           outputs.push(await recordOutput(workspace, input.rootId, muxedPath));
         }
@@ -262,6 +336,12 @@ export async function runNativeItem(
         const wavPath = path.join(tmpDir, `${stem}.wav`);
 
         input.onStep?.(0, 3, "ffmpeg.extract-audio");
+        input.onLog?.(
+          "info",
+          `FFmpeg: extracting ${audioOpts.sampleRate} Hz mono WAV from ${path.basename(resolvedIn.relPath)}…`,
+          0,
+        );
+        const s0 = Date.now();
         await extractAudioWithFfmpeg(
           engineConfig,
           {
@@ -274,8 +354,20 @@ export async function runNativeItem(
           },
           deps.ffmpeg,
         );
+        input.onStepProgress?.(0, 100);
+        input.onLog?.(
+          "info",
+          `FFmpeg: audio extracted in ${((Date.now() - s0) / 1000).toFixed(1)}s`,
+          0,
+        );
 
         input.onStep?.(1, 3, "whisper.transcribe");
+        input.onLog?.(
+          "info",
+          `whisper.cpp: transcribing with model ${whisperOpts.model}…`,
+          1,
+        );
+        const s1 = Date.now();
         const rawPrefix = path.join(outDir.absPath, `${stem}.transcript`);
         const transcribed = await transcribeWithWhisper(
           engineConfig,
@@ -290,8 +382,15 @@ export async function runNativeItem(
           },
           deps.whisper,
         );
+        input.onStepProgress?.(1, 100);
+        input.onLog?.(
+          "info",
+          `whisper.cpp: finished in ${((Date.now() - s1) / 1000).toFixed(1)}s`,
+          1,
+        );
 
         input.onStep?.(2, 3, "llm.summarize-transcript");
+        const s2 = Date.now();
         const markdown = await summarizeTranscriptLocal(
           engineConfig,
           {
@@ -301,8 +400,15 @@ export async function runNativeItem(
             model: summaryOpts.model,
             endpoint: summaryOpts.endpoint,
             signal: input.signal,
+            onLog: (msg, level) => input.onLog?.(level ?? "info", msg, 2),
           },
           deps.ollama,
+        );
+        input.onStepProgress?.(2, 100);
+        input.onLog?.(
+          "info",
+          `LLM: meeting notes generated in ${((Date.now() - s2) / 1000).toFixed(1)}s`,
+          2,
         );
         const mdPath = path.join(outDir.absPath, `${stem}.notes.md`);
         await writeFile(mdPath, `${markdown}\n`, "utf8");

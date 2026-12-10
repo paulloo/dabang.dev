@@ -1,6 +1,16 @@
 import type { Pixels } from "@repo/image-core/pixels";
 
-export type Kind = "bytes" | "image" | "file-ref" | "subtitles" | "text";
+export const ALL_KINDS = [
+  "bytes",
+  "image",
+  "file-ref",
+  "file-set",
+  "subtitles",
+  "text",
+  "json",
+] as const;
+
+export type Kind = (typeof ALL_KINDS)[number];
 
 export type BytesValue = {
   kind: "bytes";
@@ -28,6 +38,13 @@ export type FileRefValue = {
   size: number;
 };
 
+/** Reference to a collection of files inside an allowlisted workspace. */
+export type FileSetValue = {
+  kind: "file-set";
+  name: string;
+  items: readonly FileRefValue[];
+};
+
 export type SubtitlesValue = {
   kind: "subtitles";
   name: string;
@@ -43,12 +60,23 @@ export type TextValue = {
   content: string;
 };
 
+export type JsonValue = {
+  kind: "json";
+  name: string;
+  data: unknown;
+  schemaId?: string;
+};
+
 export type AnyValue =
   | BytesValue
   | ImageValue
   | FileRefValue
+  | FileSetValue
   | SubtitlesValue
-  | TextValue;
+  | TextValue
+  | JsonValue;
+
+export type NamedInputMap = Readonly<Record<string, AnyValue>>;
 
 export type KindValue<K extends Kind> = K extends "bytes"
   ? BytesValue
@@ -56,6 +84,10 @@ export type KindValue<K extends Kind> = K extends "bytes"
     ? ImageValue
     : K extends "file-ref"
       ? FileRefValue
-      : K extends "subtitles"
-        ? SubtitlesValue
-        : TextValue;
+      : K extends "file-set"
+        ? FileSetValue
+        : K extends "subtitles"
+          ? SubtitlesValue
+          : K extends "text"
+            ? TextValue
+            : JsonValue;

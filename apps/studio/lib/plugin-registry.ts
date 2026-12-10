@@ -1,6 +1,5 @@
 import { DEFAULT_LOCALE, getMessages, type Locale } from "@repo/i18n";
 import { parsePluginManifest, type PluginManifest } from "@repo/plugin-sdk";
-import aiChatManifestRaw from "@repo/plugin-ai-chat/manifest.json";
 import backgroundRemoverManifestRaw from "@repo/plugin-background-remover/manifest.json";
 import imageAdjustManifestRaw from "@repo/plugin-image-adjust/manifest.json";
 import imageMosaicManifestRaw from "@repo/plugin-image-mosaic/manifest.json";
@@ -34,7 +33,6 @@ export const pluginRegistry: PluginManifest[] = buildRegistry([
   pdfToolkitManifestRaw,
   videoCompressManifestRaw,
   videoResizeManifestRaw,
-  aiChatManifestRaw,
 ]);
 
 export const pluginRoutes: Record<string, string> = {
@@ -47,7 +45,6 @@ export const pluginRoutes: Record<string, string> = {
   "dev.dabang.pdf.toolkit": "/pdf-toolkit",
   "dev.dabang.video.compress": "/video-compress",
   "dev.dabang.video.resize": "/video-resize",
-  "dev.dabang.ai.chat": "/ai-chat",
 };
 
 export function describeNetwork(

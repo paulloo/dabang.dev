@@ -8,6 +8,8 @@ export type SpawnSafeOptions = {
   env?: NodeJS.ProcessEnv;
   signal?: AbortSignal;
   killGraceMs?: number;
+  timeoutMs?: number;
+  stdin?: string;
   onStdoutLine?: (line: string) => void;
   onStderrLine?: (line: string) => void;
 };
@@ -77,9 +79,14 @@ export function spawnSafe(
       cwd: options.cwd,
       env: options.env ?? process.env,
       shell: false,
-      stdio: ["ignore", "pipe", "pipe"],
+      stdio: [options.stdin !== undefined ? "pipe" : "ignore", "pipe", "pipe"],
       windowsHide: true,
     });
+
+    if (options.stdin !== undefined && child.stdin) {
+      child.stdin.write(options.stdin);
+      child.stdin.end();
+    }
 
     activeChildren.add(child);
     let stdout = "";
@@ -87,7 +94,9 @@ export function spawnSafe(
     const outBuf = { rest: "" };
     const errBuf = { rest: "" };
     let aborted = false;
+    let timedOut = false;
     let killTimer: ReturnType<typeof setTimeout> | null = null;
+    let timeoutTimer: ReturnType<typeof setTimeout> | null = null;
 
     const cleanup = () => {
       activeChildren.delete(child);
@@ -95,11 +104,14 @@ export function spawnSafe(
         clearTimeout(killTimer);
         killTimer = null;
       }
+      if (timeoutTimer) {
+        clearTimeout(timeoutTimer);
+        timeoutTimer = null;
+      }
       options.signal?.removeEventListener("abort", onAbort);
     };
 
-    const onAbort = () => {
-      aborted = true;
+    const terminateChild = () => {
       try {
         child.kill("SIGTERM");
       } catch {
@@ -115,6 +127,19 @@ export function spawnSafe(
       }, grace);
       killTimer.unref?.();
     };
+
+    const onAbort = () => {
+      aborted = true;
+      terminateChild();
+    };
+
+    if (options.timeoutMs && options.timeoutMs > 0) {
+      timeoutTimer = setTimeout(() => {
+        timedOut = true;
+        terminateChild();
+      }, options.timeoutMs);
+      timeoutTimer.unref?.();
+    }
 
     options.signal?.addEventListener("abort", onAbort, { once: true });
 
@@ -149,6 +174,10 @@ export function spawnSafe(
       cleanup();
       if (aborted || options.signal?.aborted) {
         reject(failure("cancelled"));
+        return;
+      }
+      if (timedOut) {
+        reject(failure("process_failed"));
         return;
       }
       resolve({ exitCode: code ?? -1, stdout, stderr });

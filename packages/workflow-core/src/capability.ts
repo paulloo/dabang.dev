@@ -46,7 +46,32 @@ export type RunContext = {
 };
 
 export type CapabilityRuntime = "any" | "browser-only" | "native-only";
-export type EngineId = "ffmpeg" | "whisper-cpp" | "ollama-compat";
+
+export const BUILTIN_ENGINE_IDS = [
+  "ffmpeg",
+  "whisper-cpp",
+  "ollama-compat",
+] as const;
+
+export type BuiltinEngineId = (typeof BUILTIN_ENGINE_IDS)[number];
+
+/** Open namespaced engine identifier (e.g. "ffmpeg", "pandoc", "mcp:local-notes"). */
+export type EngineId = string;
+
+/** Lightweight capability metadata usable for static DAG validation without runtime bindings. */
+export type CapabilitySpec = {
+  id: string;
+  description?: string;
+  runtime?: CapabilityRuntime;
+  requiredEngines?: readonly EngineId[];
+  /** Primary single-input kind (used when step `in` is a single reference). */
+  input?: Kind;
+  /** Named multi-input slots (used when step `in` is a map, e.g. { video: "file-ref", subtitles: "subtitles" }). */
+  inputs?: Readonly<Record<string, Kind>>;
+  output: Kind;
+  /** Optional Zod schema or JSON-Schema-like validator for options. */
+  optionsSchema?: ZodType<unknown>;
+};
 
 export type Capability<I extends Kind, O extends Kind, Opt> = {
   id: string;
@@ -54,6 +79,7 @@ export type Capability<I extends Kind, O extends Kind, Opt> = {
   runtime?: CapabilityRuntime;
   requiredEngines?: readonly EngineId[];
   input: I;
+  inputs?: Readonly<Record<string, Kind>>;
   output: O;
   optionsSchema: ZodType<Opt>;
   run(
@@ -69,6 +95,7 @@ export type AnyCapability = {
   runtime?: CapabilityRuntime;
   requiredEngines?: readonly EngineId[];
   input: Kind;
+  inputs?: Readonly<Record<string, Kind>>;
   output: Kind;
   optionsSchema: ZodType<unknown>;
   run(value: AnyValue, options: unknown, ctx: RunContext): Promise<AnyValue>;
