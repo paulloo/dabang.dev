@@ -6,9 +6,30 @@ import {
   type DpiParse,
   type ImageFormat,
 } from "../lib/render-options";
+import {
+  DEFAULT_GRID_COLUMNS,
+  GRID_PRESETS,
+  MAX_GRID_TRACKS,
+  STITCH_GAP_PRESETS,
+  clampGridCount,
+  resolveGridDimensions,
+  type ImageOutputMode,
+  type StitchDirection,
+} from "../lib/stitch-layout";
 import { selectionMessages } from "./selection-messages";
 
 export interface ImageOptionsProps {
+  selectedCount: number;
+  outputMode: ImageOutputMode;
+  onOutputMode: (value: ImageOutputMode) => void;
+  stitchDirection: StitchDirection;
+  onStitchDirection: (value: StitchDirection) => void;
+  stitchColumns: number;
+  onStitchColumns: (value: number) => void;
+  stitchRowsInput: string;
+  onStitchRowsInput: (value: string) => void;
+  stitchGap: number;
+  onStitchGap: (value: number) => void;
   format: ImageFormat;
   onFormat: (value: ImageFormat) => void;
   dpiInput: string;
@@ -20,8 +41,27 @@ export interface ImageOptionsProps {
   onTransparent: (value: boolean) => void;
 }
 
+export function parseOptionalGridRows(input: string): number | null {
+  const trimmed = input.trim();
+  if (!trimmed || !/^\d+$/.test(trimmed)) return null;
+  const n = Number(trimmed);
+  if (n <= 0) return null;
+  return clampGridCount(n, 1);
+}
+
 export function ImageOptions(props: ImageOptionsProps) {
   const {
+    selectedCount,
+    outputMode,
+    onOutputMode,
+    stitchDirection,
+    onStitchDirection,
+    stitchColumns,
+    onStitchColumns,
+    stitchRowsInput,
+    onStitchRowsInput,
+    stitchGap,
+    onStitchGap,
     format,
     onFormat,
     dpiInput,
@@ -35,8 +75,165 @@ export function ImageOptions(props: ImageOptionsProps) {
   const m = useMessages(selectionMessages).image;
   const errors = useMessages(errorMessages);
   const formatSpec = IMAGE_FORMATS[format];
+  const parsedRows = parseOptionalGridRows(stitchRowsInput);
+  const resolvedGrid = resolveGridDimensions(
+    Math.max(1, selectedCount),
+    stitchColumns,
+    parsedRows,
+  );
+
   return (
     <section className="pdf-image-options">
+      <fieldset>
+        <legend>{m.outputMode}</legend>
+        <label>
+          <input
+            type="radio"
+            name="image-output-mode"
+            checked={outputMode === "per-page"}
+            onChange={() => onOutputMode("per-page")}
+          />{" "}
+          {m.perPage}
+        </label>
+        <label>
+          <input
+            type="radio"
+            name="image-output-mode"
+            checked={outputMode === "stitch"}
+            onChange={() => onOutputMode("stitch")}
+          />{" "}
+          {m.stitch}
+        </label>
+      </fieldset>
+
+      {outputMode === "stitch" && (
+        <>
+          <fieldset>
+            <legend>{m.stitchDirection}</legend>
+            <label>
+              <input
+                type="radio"
+                name="image-stitch-direction"
+                checked={stitchDirection === "vertical"}
+                onChange={() => onStitchDirection("vertical")}
+              />{" "}
+              {m.vertical}
+            </label>
+            <label>
+              <input
+                type="radio"
+                name="image-stitch-direction"
+                checked={stitchDirection === "horizontal"}
+                onChange={() => onStitchDirection("horizontal")}
+              />{" "}
+              {m.horizontal}
+            </label>
+            <label>
+              <input
+                type="radio"
+                name="image-stitch-direction"
+                checked={stitchDirection === "grid"}
+                onChange={() => onStitchDirection("grid")}
+              />{" "}
+              {m.grid}
+            </label>
+          </fieldset>
+
+          {stitchDirection === "grid" && (
+            <fieldset>
+              <legend>{m.gridLayout}</legend>
+              <div className="pdf-dpi-presets">
+                {GRID_PRESETS.map((preset) => {
+                  const active =
+                    stitchColumns === preset.columns &&
+                    parsedRows === preset.rows;
+                  return (
+                    <button
+                      key={`${preset.columns}x${preset.rows}`}
+                      type="button"
+                      className={active ? "active" : ""}
+                      onClick={() => {
+                        onStitchColumns(preset.columns);
+                        onStitchRowsInput(String(preset.rows));
+                      }}
+                    >
+                      {preset.columns} × {preset.rows}
+                    </button>
+                  );
+                })}
+                <button
+                  type="button"
+                  className={parsedRows === null ? "active" : ""}
+                  onClick={() => onStitchRowsInput("")}
+                >
+                  {m.gridRowsAuto}
+                </button>
+              </div>
+              <label>
+                {m.gridColumns}
+                <input
+                  type="number"
+                  min={1}
+                  max={MAX_GRID_TRACKS}
+                  value={stitchColumns}
+                  onChange={(event) =>
+                    onStitchColumns(
+                      clampGridCount(
+                        Number(event.target.value),
+                        DEFAULT_GRID_COLUMNS,
+                      ),
+                    )
+                  }
+                />
+              </label>
+              <label>
+                {m.gridRows}
+                <input
+                  type="number"
+                  min={1}
+                  max={MAX_GRID_TRACKS}
+                  placeholder={m.gridRowsAuto}
+                  value={stitchRowsInput}
+                  onChange={(event) => onStitchRowsInput(event.target.value)}
+                />
+              </label>
+              {selectedCount > 0 && (
+                <p className="pdf-note">
+                  {resolvedGrid.expandedRows
+                    ? m.gridExpandedSummary(
+                        selectedCount,
+                        resolvedGrid.columns,
+                        resolvedGrid.rows,
+                      )
+                    : m.gridSummary(
+                        selectedCount,
+                        resolvedGrid.columns,
+                        resolvedGrid.rows,
+                      )}
+                </p>
+              )}
+            </fieldset>
+          )}
+
+          <fieldset>
+            <legend>{m.stitchGap}</legend>
+            <div className="pdf-dpi-presets">
+              {STITCH_GAP_PRESETS.map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  className={stitchGap === preset ? "active" : ""}
+                  onClick={() => onStitchGap(preset)}
+                >
+                  {preset === 0 ? m.stitchGapNone : `${preset} px`}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+          <p className="pdf-note">{m.stitchNote}</p>
+        </>
+      )}
+
       <fieldset>
         <legend>{m.format}</legend>
         {(Object.keys(IMAGE_FORMATS) as ImageFormat[]).map((value) => (

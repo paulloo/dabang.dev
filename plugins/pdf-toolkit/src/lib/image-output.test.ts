@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { fileNameMessages } from "../messages";
 import {
   buildPageImageName,
+  buildStitchedImageName,
   buildZipEntries,
   buildZipName,
 } from "./image-output";
@@ -30,6 +31,15 @@ describe("buildZipName", () => {
   it("以 PDF 基名命名压缩包", () => {
     expect(buildZipName("报告.pdf", en)).toBe("报告-images.zip");
     expect(buildZipName("报告.pdf", zh)).toBe("报告-图片.zip");
+  });
+});
+
+describe("buildStitchedImageName", () => {
+  it("以 PDF 基名加拼接后缀命名单张长图", () => {
+    expect(buildStitchedImageName("报告.pdf", "png", en)).toBe(
+      "报告-stitched.png",
+    );
+    expect(buildStitchedImageName("报告.pdf", "jpg", zh)).toBe("报告-拼接.jpg");
   });
 });
 

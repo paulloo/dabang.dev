@@ -13,6 +13,26 @@ export const selectionMessages = defineMessages<{
     notes: { image: string; stamp: string; copy: string };
   };
   image: {
+    outputMode: string;
+    perPage: string;
+    stitch: string;
+    stitchDirection: string;
+    vertical: string;
+    horizontal: string;
+    grid: string;
+    gridLayout: string;
+    gridColumns: string;
+    gridRows: string;
+    gridRowsAuto: string;
+    gridSummary: (pages: number, cols: number, rows: number) => string;
+    gridExpandedSummary: (
+      pages: number,
+      cols: number,
+      effectiveRows: number,
+    ) => string;
+    stitchGap: string;
+    stitchGapNone: string;
+    stitchNote: string;
     format: string;
     resolution: string;
     customDpi: string;
@@ -41,6 +61,25 @@ export const selectionMessages = defineMessages<{
       },
     },
     image: {
+      outputMode: "Output layout",
+      perPage: "One image per page (ZIP)",
+      stitch: "Stitch into one image",
+      stitchDirection: "Stitch layout",
+      vertical: "Vertical (long image)",
+      horizontal: "Horizontal (side by side)",
+      grid: "Grid (rows × columns)",
+      gridLayout: "Grid rows & columns",
+      gridColumns: "Columns",
+      gridRows: "Rows (optional)",
+      gridRowsAuto: "Auto",
+      gridSummary: (pages, cols, rows) =>
+        `${pages} selected page(s) → ${cols} col × ${rows} row`,
+      gridExpandedSummary: (pages, cols, effectiveRows) =>
+        `${pages} selected pages exceed the chosen grid; rows will auto-expand to ${cols} col × ${effectiveRows} row so no page is dropped.`,
+      stitchGap: "Page gap",
+      stitchGapNone: "None (0 px)",
+      stitchNote:
+        "All selected pages are combined into one image in order and auto-scaled if they exceed browser canvas limits.",
       format: "Output format",
       resolution: "Resolution",
       customDpi: "Custom DPI",
@@ -66,6 +105,25 @@ export const selectionMessages = defineMessages<{
       },
     },
     image: {
+      outputMode: "导出方式",
+      perPage: "逐页导出（多页打包 ZIP）",
+      stitch: "拼成一张图",
+      stitchDirection: "拼接排版",
+      vertical: "纵向长图",
+      horizontal: "横向拼接",
+      grid: "网格（几行几列）",
+      gridLayout: "行列设置",
+      gridColumns: "列数",
+      gridRows: "行数（留空自动）",
+      gridRowsAuto: "自动",
+      gridSummary: (pages, cols, rows) =>
+        `当前已选 ${pages} 页 → 排为 ${cols} 列 × ${rows} 行`,
+      gridExpandedSummary: (pages, cols, effectiveRows) =>
+        `当前已选 ${pages} 页超出所填行列容量，导出时将自动扩展为 ${cols} 列 × ${effectiveRows} 行（不丢页）。`,
+      stitchGap: "页间距",
+      stitchGapNone: "无缝（0 px）",
+      stitchNote:
+        "按所选页码顺序拼成单张图片；若总尺寸超过浏览器画布上限将自动等比缩放。",
       format: "输出格式",
       resolution: "分辨率",
       customDpi: "自定义 DPI",

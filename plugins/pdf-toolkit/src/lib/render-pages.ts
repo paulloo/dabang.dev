@@ -9,6 +9,11 @@ import {
   resolveQuality,
   type ImageFormat,
 } from "./render-options";
+import {
+  planStitchLayout,
+  type PageSizePt,
+  type StitchDirection,
+} from "./stitch-layout";
 
 /**
  * @file PDF 页面光栅化。
@@ -131,4 +136,118 @@ export async function renderPdfPages(
   }
 
   return outputs;
+}
+
+export type StitchRenderRequest = RenderRequest & {
+  direction: StitchDirection;
+  gapPx: number;
+  columns?: number;
+  rows?: number | null;
+};
+
+export type StitchedImageResult = {
+  bytes: Uint8Array;
+  width: number;
+  height: number;
+  clamped: boolean;
+};
+
+/**
+ * Renders selected PDF pages one at a time directly onto a single stitched canvas
+ * (no intermediate PNG/JPEG re-encode roundtrips, frees each page canvas immediately).
+ */
+export async function renderStitchedPdfPages(
+  request: StitchRenderRequest,
+): Promise<StitchedImageResult> {
+  const { format, pages, onProgress } = request;
+  const assets = request.assets ?? PDFJS_ASSETS;
+  const mime = (
+    {
+      png: "image/png",
+      jpeg: "image/jpeg",
+      webp: "image/webp",
+    } as const
+  )[format];
+  const quality = resolveQuality(format, request.quality);
+  const background = resolveBackground(format, request.transparent);
+
+  const task = getDocument({
+    data: request.fileBytes,
+    cMapPacked: true,
+    ...assets,
+  });
+
+  const composite = document.createElement("canvas");
+  try {
+    const pdf = await task.promise;
+
+    // Pass 1: measure every page's native size so we can compute a single browser-safe layout.
+    const sizes: PageSizePt[] = [];
+    for (const pageNumber of pages) {
+      const page = await pdf.getPage(pageNumber);
+      try {
+        const base = page.getViewport({ scale: 1 });
+        sizes.push({ widthPt: base.width, heightPt: base.height });
+      } finally {
+        page.cleanup();
+      }
+    }
+
+    const plan = planStitchLayout(sizes, {
+      dpi: request.dpi,
+      direction: request.direction,
+      gapPx: request.gapPx,
+      columns: request.columns,
+      rows: request.rows,
+    });
+
+    composite.width = plan.width;
+    composite.height = plan.height;
+    const ctx = composite.getContext("2d");
+    if (!ctx) {
+      throw pdfError({ code: "noCanvas" });
+    }
+    if (background !== "rgba(0,0,0,0)") {
+      ctx.fillStyle = background;
+      ctx.fillRect(0, 0, composite.width, composite.height);
+    }
+
+    // Pass 2: render each page at its exact final scale, blit onto composite, free immediately.
+    for (const [index, pageNumber] of pages.entries()) {
+      const slot = plan.slots[index]!;
+      const page = await pdf.getPage(pageNumber);
+      try {
+        const viewport = page.getViewport({ scale: slot.scale });
+        const pageCanvas = document.createElement("canvas");
+        pageCanvas.width = slot.width;
+        pageCanvas.height = slot.height;
+        try {
+          await page.render({ canvas: pageCanvas, viewport, background })
+            .promise;
+          ctx.drawImage(pageCanvas, slot.x, slot.y, slot.width, slot.height);
+        } finally {
+          pageCanvas.width = 0;
+          pageCanvas.height = 0;
+        }
+      } finally {
+        page.cleanup();
+      }
+      onProgress?.(index + 1, pages.length);
+      await yieldToEventLoop();
+    }
+
+    const bytes = await canvasToBytes(composite, mime, quality);
+    return {
+      bytes,
+      width: plan.width,
+      height: plan.height,
+      clamped: plan.clamped,
+    };
+  } catch (error) {
+    throw toRenderError(error);
+  } finally {
+    composite.width = 0;
+    composite.height = 0;
+    await task.destroy();
+  }
 }

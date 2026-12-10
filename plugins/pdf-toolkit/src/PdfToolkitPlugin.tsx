@@ -35,10 +35,16 @@ import {
   validateDpi,
   type ImageFormat,
 } from "./lib/render-options";
+import {
+  DEFAULT_GRID_COLUMNS,
+  DEFAULT_STITCH_GAP,
+  type ImageOutputMode,
+  type StitchDirection,
+} from "./lib/stitch-layout";
 import { isDirty } from "./lib/page-edits";
 import { toSplitSelection } from "./lib/page-range";
 import { resolveSelection, toggleRangeInput } from "./lib/selection";
-import { ImageOptions } from "./modes/ImageOptions";
+import { ImageOptions, parseOptionalGridRows } from "./modes/ImageOptions";
 import type { Mode } from "./modes/mode";
 import { shellMessages, type ShellMessages } from "./messages";
 import { OrganizeMode } from "./modes/OrganizeMode";
@@ -75,6 +81,13 @@ export function PdfToolkitPlugin() {
   const [rangeInput, setRangeInput] = useState("");
   const [grouping, setGrouping] = useState<SplitGrouping>("single");
   const [format, setFormat] = useState<ImageFormat>("png");
+  const [outputMode, setOutputMode] = useState<ImageOutputMode>("per-page");
+  const [stitchDirection, setStitchDirection] =
+    useState<StitchDirection>("vertical");
+  const [stitchColumns, setStitchColumns] =
+    useState<number>(DEFAULT_GRID_COLUMNS);
+  const [stitchRowsInput, setStitchRowsInput] = useState("");
+  const [stitchGap, setStitchGap] = useState<number>(DEFAULT_STITCH_GAP);
   const [dpiInput, setDpiInput] = useState(String(DEFAULT_DPI));
   const [quality, setQuality] = useState(DEFAULT_QUALITY);
   const [transparent, setTransparent] = useState(false);
@@ -179,6 +192,11 @@ export function PdfToolkitPlugin() {
         format,
         quality,
         transparent,
+        outputMode,
+        stitchDirection,
+        stitchGap,
+        stitchColumns,
+        stitchRows: parseOptionalGridRows(stitchRowsInput),
         onProgress: (done, total) => setProgress({ done, total }),
       });
       setNotice(message);
@@ -280,6 +298,17 @@ export function PdfToolkitPlugin() {
 
         {mode === "image" && active && (
           <ImageOptions
+            selectedCount={selection?.selected.length ?? 0}
+            outputMode={outputMode}
+            onOutputMode={setOutputMode}
+            stitchDirection={stitchDirection}
+            onStitchDirection={setStitchDirection}
+            stitchColumns={stitchColumns}
+            onStitchColumns={setStitchColumns}
+            stitchRowsInput={stitchRowsInput}
+            onStitchRowsInput={setStitchRowsInput}
+            stitchGap={stitchGap}
+            onStitchGap={setStitchGap}
             format={format}
             onFormat={setFormat}
             dpiInput={dpiInput}
@@ -315,7 +344,9 @@ export function PdfToolkitPlugin() {
           )}
           {notice && (
             <p className="pdf-note" role="status">
-              {m.clampedNotice(notice.clamped, notice.dpi)}
+              {notice.kind === "stitch"
+                ? m.clampedStitchNotice(notice.dpi)
+                : m.clampedNotice(notice.clamped, notice.dpi)}
             </p>
           )}
         </div>

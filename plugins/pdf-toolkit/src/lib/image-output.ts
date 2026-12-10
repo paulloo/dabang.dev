@@ -18,6 +18,14 @@ export function buildZipName(
   return `${pdfBaseName(pdfName)}-${names.images}.zip`;
 }
 
+export function buildStitchedImageName(
+  pdfName: string,
+  extension: string,
+  names: FileNameMessages = getMessages(fileNameMessages),
+): string {
+  return `${pdfBaseName(pdfName)}-${names.stitched}.${extension}`;
+}
+
 type PageBytes = { page: number; bytes: Uint8Array };
 
 /**

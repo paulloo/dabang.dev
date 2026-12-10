@@ -16,6 +16,7 @@ export const fileNameMessages = defineMessages<{
   merged: string;
   split: string;
   images: string;
+  stitched: string;
   page: (page: number) => string;
   outputs: Record<OutputKind, string>;
 }>({
@@ -23,6 +24,7 @@ export const fileNameMessages = defineMessages<{
     merged: "merged",
     split: "split",
     images: "images",
+    stitched: "stitched",
     page: (page) => `page-${page}`,
     outputs: {
       pages: "pages",
@@ -36,6 +38,7 @@ export const fileNameMessages = defineMessages<{
     merged: "合并结果",
     split: "拆分",
     images: "图片",
+    stitched: "拼接",
     page: (page) => `第${page}页`,
     outputs: {
       pages: "页面",
@@ -60,6 +63,7 @@ export const shellMessages = defineMessages<{
   confirmSwitch: string;
   confirmRemove: string;
   clampedNotice: (count: number, dpi: number) => string;
+  clampedStitchNotice: (dpi: number) => string;
   skipped: (items: readonly string[]) => string;
   skippedItem: (name: string, reason: string) => string;
   importZone: { title: string; hint: string };
@@ -105,6 +109,8 @@ export const shellMessages = defineMessages<{
     confirmRemove: "Removing this file will discard your page edits. Continue?",
     clampedNotice: (count, dpi) =>
       `${pagesEn(count)} exceeded the per-page pixel limit and ${count === 1 ? "was" : "were"} scaled down proportionally below ${dpi} DPI.`,
+    clampedStitchNotice: (dpi) =>
+      `The stitched image exceeded browser canvas limits and was scaled down proportionally below ${dpi} DPI.`,
     skipped: (items) => `Skipped: ${formatList(items, "en")}`,
     skippedItem: (name, reason) => `${name} (${reason})`,
     importZone: {
@@ -152,6 +158,8 @@ export const shellMessages = defineMessages<{
     confirmRemove: "移除该文件会丢弃当前的页面编辑，继续吗？",
     clampedNotice: (count, dpi) =>
       `有 ${count} 页超出单页像素上限，已按比例降到 ${dpi} DPI 以下导出。`,
+    clampedStitchNotice: (dpi) =>
+      `拼接后的图片尺寸超出浏览器画布上限，已按比例降到 ${dpi} DPI 以下导出。`,
     skipped: (items) => `已跳过：${items.join("、")}`,
     skippedItem: (name, reason) => `${name}（${reason}）`,
     importZone: {

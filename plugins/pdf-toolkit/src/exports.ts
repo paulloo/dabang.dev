@@ -6,6 +6,7 @@ import { pdfError } from "./lib/errors";
 import { fileNameMessages } from "./messages";
 import {
   buildPageImageName,
+  buildStitchedImageName,
   buildZipEntries,
   buildZipName,
 } from "./lib/image-output";
@@ -17,6 +18,11 @@ import {
 import { toOrganizeOps, type EditState } from "./lib/page-edits";
 import { buildOutputName, pdfBaseName, uniqueName } from "./lib/pdf-batch";
 import { IMAGE_FORMATS, type ImageFormat } from "./lib/render-options";
+import {
+  DEFAULT_STITCH_GAP,
+  type ImageOutputMode,
+  type StitchDirection,
+} from "./lib/stitch-layout";
 import type {
   MergePayload,
   MergeResult,
@@ -120,21 +126,65 @@ export type ImageExportOptions = {
   format: ImageFormat;
   quality: number;
   transparent: boolean;
+  outputMode?: ImageOutputMode;
+  stitchDirection?: StitchDirection;
+  stitchGap?: number;
+  stitchColumns?: number;
+  stitchRows?: number | null;
   onProgress: (done: number, total: number) => void;
 };
 
-/** 有页被降分辨率时，返回需要提示用户的数量与 DPI，否则 null。 */
-export type ClampNotice = { clamped: number; dpi: number };
+/** 有页或拼接画布被降分辨率时，返回需要提示用户的信息，否则 null。 */
+export type ClampNotice =
+  | { kind: "per-page"; clamped: number; dpi: number }
+  | { kind: "stitch"; dpi: number };
 
 export async function exportImages(
   options: ImageExportOptions,
 ): Promise<ClampNotice | null> {
-  const { file, range, dpi, format, quality, transparent, onProgress } =
-    options;
+  const {
+    file,
+    range,
+    dpi,
+    format,
+    quality,
+    transparent,
+    outputMode = "per-page",
+    stitchDirection = "vertical",
+    stitchGap = DEFAULT_STITCH_GAP,
+    stitchColumns,
+    stitchRows,
+    onProgress,
+  } = options;
   const pages = toSplitSelection(range).merged;
   if (!pages.length) throw pdfError({ code: "selectOnePage" });
 
+  const { extension, mime } = IMAGE_FORMATS[format];
+
   // pdfjs 约 1MB，只有真正导图片的用户才需要付这份加载成本。
+  if (outputMode === "stitch") {
+    const { renderStitchedPdfPages } = await import("./lib/render-pages");
+    const stitched = await renderStitchedPdfPages({
+      fileBytes: await file.arrayBuffer(),
+      pages,
+      dpi,
+      format,
+      quality,
+      transparent,
+      direction: stitchDirection,
+      gapPx: stitchGap,
+      columns: stitchColumns,
+      rows: stitchRows,
+      onProgress,
+    });
+    download(
+      stitched.bytes,
+      buildStitchedImageName(file.name, extension),
+      mime,
+    );
+    return stitched.clamped ? { kind: "stitch", dpi } : null;
+  }
+
   const { renderPdfPages } = await import("./lib/render-pages");
   const outputs = await renderPdfPages({
     fileBytes: await file.arrayBuffer(),
@@ -147,9 +197,10 @@ export async function exportImages(
   });
 
   const clamped = outputs.filter((output) => output.clamped).length;
-  const notice = clamped ? { clamped, dpi } : null;
+  const notice: ClampNotice | null = clamped
+    ? { kind: "per-page", clamped, dpi }
+    : null;
 
-  const { extension, mime } = IMAGE_FORMATS[format];
   if (outputs.length === 1) {
     download(
       outputs[0].bytes,

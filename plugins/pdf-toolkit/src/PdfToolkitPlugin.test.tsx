@@ -293,4 +293,40 @@ describe("PdfToolkitPlugin shell", () => {
     expect(radios[0].checked).toBe(true);
     vi.unstubAllGlobals();
   });
+
+  it("reveals stitch direction and gap controls when switching To images output to Stitch into one image", async () => {
+    const host = mount();
+    await dropFiles(host, [pdf("deck.pdf")]);
+    act(() => tab(host, "To images").click());
+
+    // Stitch-only controls stay hidden under default per-page mode.
+    expect(host.textContent).not.toContain("Stitch layout");
+
+    const stitchRadio = host.querySelectorAll<HTMLInputElement>(
+      'input[name="image-output-mode"]',
+    )[1];
+    expect(stitchRadio).toBeDefined();
+    act(() => stitchRadio?.click());
+
+    expect(host.textContent).toContain("Stitch layout");
+    expect(host.textContent).toContain("Vertical (long image)");
+    expect(host.textContent).toContain("Horizontal (side by side)");
+    expect(host.textContent).toContain("Grid (rows × columns)");
+    expect(host.textContent).toContain("Page gap");
+
+    // Switch to Grid (rows x columns)
+    const gridRadio = host.querySelectorAll<HTMLInputElement>(
+      'input[name="image-stitch-direction"]',
+    )[2];
+    expect(gridRadio).toBeDefined();
+    act(() => gridRadio?.click());
+    expect(host.textContent).toContain("Columns");
+    expect(host.textContent).toContain("Rows (optional)");
+    expect(host.textContent).toContain("3 selected page(s) → 2 col × 2 row");
+
+    act(() => setLocale("zh"));
+    expect(host.textContent).toContain("拼成一张图");
+    expect(host.textContent).toContain("网格（几行几列）");
+    expect(host.textContent).toContain("当前已选 3 页 → 排为 2 列 × 2 行");
+  });
 });
