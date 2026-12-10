@@ -10,6 +10,10 @@ export type CliCommand =
   | "trust"
   | "adapters"
   | "skill"
+  | "recipes"
+  | "watch"
+  | "automations"
+  | "license"
   | "help";
 
 export type RuntimeCliConfig = {
@@ -34,6 +38,13 @@ export type RuntimeCliConfig = {
   list: boolean;
   agent?: string;
   targetDir?: string;
+  token?: string;
+  tags: string[];
+  dryRun: boolean;
+  file?: string;
+  strategy?: "skip" | "overwrite";
+  subdir?: string;
+  recursive: boolean;
 };
 
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1"]);
@@ -65,6 +76,10 @@ const VALID_COMMANDS = new Set<string>([
   "trust",
   "adapters",
   "skill",
+  "recipes",
+  "watch",
+  "automations",
+  "license",
   "help",
 ]);
 
@@ -100,6 +115,13 @@ export function parseCliArgs(
   let list = false;
   let agent: string | undefined;
   let targetDir: string | undefined;
+  let token: string | undefined;
+  const tags: string[] = [];
+  let dryRun = false;
+  let file: string | undefined;
+  let strategy: "skip" | "overwrite" | undefined;
+  let subdir: string | undefined;
+  let recursive = false;
 
   for (let i = 0; i < args.length; i++) {
     const flag = args[i]!;
@@ -145,6 +167,26 @@ export function parseCliArgs(
       agent = next();
     } else if (flag === "--target") {
       targetDir = path.resolve(next());
+    } else if (flag === "--token") {
+      token = next();
+    } else if (flag === "--tag") {
+      tags.push(next());
+    } else if (flag === "--dry-run") {
+      dryRun = true;
+    } else if (flag === "--file" || flag === "-f") {
+      file = path.resolve(next());
+    } else if (flag === "--strategy") {
+      const val = next();
+      if (val !== "skip" && val !== "overwrite") {
+        throw new Error(
+          `Invalid --strategy "${val}": expected skip or overwrite.`,
+        );
+      }
+      strategy = val;
+    } else if (flag === "--subdir") {
+      subdir = next();
+    } else if (flag === "--recursive" || flag === "-r") {
+      recursive = true;
     } else if (flag === "--help" || flag === "-h") {
       command = "help";
     } else if (!flag.startsWith("-")) {
@@ -160,7 +202,9 @@ export function parseCliArgs(
     command !== "doctor" &&
     command !== "help" &&
     command !== "trust" &&
-    command !== "skill"
+    command !== "skill" &&
+    command !== "license" &&
+    command !== "recipes"
   ) {
     dirs.push(process.cwd());
   }
@@ -198,5 +242,12 @@ export function parseCliArgs(
     list,
     agent,
     targetDir,
+    token,
+    tags,
+    dryRun,
+    file,
+    strategy,
+    subdir,
+    recursive,
   };
 }

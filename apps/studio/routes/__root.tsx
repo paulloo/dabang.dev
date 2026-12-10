@@ -79,6 +79,24 @@ function RootLayout() {
                   <ToolIcon type="workflows" />
                   <span>{m.workflows}</span>
                 </Link>
+                {localHosted && (
+                  <>
+                    <Link
+                      to="/recipes"
+                      activeProps={{ "aria-current": "page" }}
+                    >
+                      <ToolIcon type="recipes" />
+                      <span>{m.recipes}</span>
+                    </Link>
+                    <Link
+                      to="/automations"
+                      activeProps={{ "aria-current": "page" }}
+                    >
+                      <ToolIcon type="automations" />
+                      <span>{m.automations}</span>
+                    </Link>
+                  </>
+                )}
                 <Link to="/engines" activeProps={{ "aria-current": "page" }}>
                   <ToolIcon type="engines" />
                   <span>{m.engines}</span>
@@ -111,7 +129,14 @@ function RootLayout() {
 function ToolIcon({
   type,
 }: {
-  type: "image" | "video" | "workflows" | "engines" | "ai";
+  type:
+    | "image"
+    | "video"
+    | "workflows"
+    | "recipes"
+    | "automations"
+    | "engines"
+    | "ai";
 }) {
   if (type === "image") {
     return (
@@ -137,6 +162,22 @@ function ToolIcon({
         <rect x="14" y="4.5" width="6.5" height="6.5" rx="1.5" />
         <rect x="8.75" y="13.5" width="6.5" height="6.5" rx="1.5" />
         <path d="M10 7.75h4M12 11v2.5" />
+      </svg>
+    );
+  }
+  if (type === "recipes") {
+    return (
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M6 4.5h9l3.5 3.5v11.5a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 19.5V6A1.5 1.5 0 0 1 6 4.5Z" />
+        <path d="M8.5 11.5h7M8.5 15h5" />
+      </svg>
+    );
+  }
+  if (type === "automations") {
+    return (
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <circle cx="12" cy="12" r="7.5" />
+        <path d="M12 8v4l2.75 1.75" />
       </svg>
     );
   }

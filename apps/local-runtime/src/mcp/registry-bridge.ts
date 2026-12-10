@@ -12,6 +12,7 @@ import {
 import {
   NATIVE_MEDIA_TEMPLATES,
   codeOf,
+  recipeV2Schema,
   videoSubtitlesTranslateBurnRecipe,
 } from "@repo/workflow-core";
 import { parseRecipeText } from "@repo/workflow-core/recipe-yaml";
@@ -22,6 +23,12 @@ import {
 } from "../harness/registry";
 import { JobManager, type JobManagerDeps } from "../jobs/manager";
 import { runNativeItem } from "../jobs/runner";
+import {
+  FREE_SAVED_RECIPE_LIMIT,
+  loadOfflineLicenseStatus,
+  type ProLicenseStatus,
+} from "../license/offline-verify";
+import { RecipeStore } from "../recipes/store";
 import { TrustStore } from "../security/trust-store";
 import type { WorkspaceGuard } from "../security/workspace-guard";
 
@@ -102,6 +109,18 @@ const runRecipeInputSchema = z.object({
 const jobIdInputSchema = z.object({
   jobId: z.string().min(1).describe("Job ID returned by dabang_run_recipe."),
   rootId: z.string().default("default"),
+});
+
+const listRecipesInputSchema = z.object({});
+
+const saveRecipeInputSchema = z.object({
+  recipe: z
+    .union([z.string().min(1), z.record(z.string(), z.unknown())])
+    .describe(
+      "Validated Recipe v2 YAML/JSON text or object to save into the user's local library.",
+    ),
+  tags: z.array(z.string().min(1).max(32)).max(16).optional(),
+  sourceJobId: z.string().min(1).optional(),
 });
 
 function toSafeToolName(prefix: string, id: string): string {
@@ -207,6 +226,8 @@ export class McpRegistryBridge {
   >();
   private readonly jobs: JobManager;
   private readonly trustStore: TrustStore;
+  private readonly recipeStore: RecipeStore;
+  private readonly getLicense: () => Promise<ProLicenseStatus>;
 
   constructor(
     private readonly workspace: WorkspaceGuard,
@@ -219,8 +240,13 @@ export class McpRegistryBridge {
     jobs?: JobManager,
     trustStore?: TrustStore,
     private readonly reviewBaseUrl = "http://127.0.0.1:4173",
+    recipeStore?: RecipeStore,
+    getLicense?: () => Promise<ProLicenseStatus>,
   ) {
     this.trustStore = trustStore ?? new TrustStore(engineConfig.homeDir);
+    this.recipeStore = recipeStore ?? new RecipeStore(engineConfig.homeDir);
+    this.getLicense =
+      getLicense ?? (() => loadOfflineLicenseStatus(engineConfig.homeDir));
     this.jobs =
       jobs ?? new JobManager(workspace, engineConfig, 1, deps, this.trustStore);
     this.registerAll();
@@ -325,6 +351,34 @@ export class McpRegistryBridge {
       },
     });
 
+    this.toolMap.set("dabang_list_recipes", {
+      targetType: "builtin",
+      targetId: "list_recipes",
+      def: {
+        name: "dabang_list_recipes",
+        description:
+          "List saved local recipes in the user's library (plus builtin recipe IDs) so you can reuse proven zero-token DAGs by ID.",
+        inputSchema: z.toJSONSchema(listRecipesInputSchema) as Record<
+          string,
+          unknown
+        >,
+      },
+    });
+
+    this.toolMap.set("dabang_save_recipe", {
+      targetType: "builtin",
+      targetId: "save_recipe",
+      def: {
+        name: "dabang_save_recipe",
+        description:
+          "Validate and save a reusable Recipe v2 into the user's local library (~/.dabang/recipes/). Free tier supports up to 3 saved recipes; Pro unlocks unlimited.",
+        inputSchema: z.toJSONSchema(saveRecipeInputSchema) as Record<
+          string,
+          unknown
+        >,
+      },
+    });
+
     for (const cap of NATIVE_CAPABILITY_DESCRIPTORS) {
       const name = toSafeToolName("dabang", cap.id);
       this.toolMap.set(name, {
@@ -363,6 +417,10 @@ export class McpRegistryBridge {
     const trimmed = raw.trim();
     if (trimmed === videoSubtitlesTranslateBurnRecipe.id) {
       return { ok: true, data: videoSubtitlesTranslateBurnRecipe };
+    }
+    const savedById = await this.recipeStore.get(trimmed);
+    if (savedById) {
+      return { ok: true, data: savedById.recipe };
     }
     // Single-line workspace relative path to .yaml/.yml/.json file
     if (
@@ -461,6 +519,101 @@ export class McpRegistryBridge {
                   {
                     adapters: catalog.summaries,
                     loadErrors: catalog.loadErrors,
+                  },
+                  null,
+                  2,
+                ),
+              },
+            ],
+          };
+        }
+
+        if (entry.targetId === "list_recipes") {
+          const [saved, license] = await Promise.all([
+            this.recipeStore.list(),
+            this.getLicense(),
+          ]);
+          return {
+            content: [
+              {
+                type: "text",
+                text: JSON.stringify(
+                  {
+                    tier: license.tier,
+                    freeLimit: FREE_SAVED_RECIPE_LIMIT,
+                    saved,
+                    builtinIds: [
+                      videoSubtitlesTranslateBurnRecipe.id,
+                      ...NATIVE_MEDIA_TEMPLATES.map((t) => t.id),
+                    ],
+                  },
+                  null,
+                  2,
+                ),
+              },
+            ],
+          };
+        }
+
+        if (entry.targetId === "save_recipe") {
+          const parsed = saveRecipeInputSchema.parse(rawArgs);
+          let rawObj: unknown = parsed.recipe;
+          if (typeof rawObj === "string") {
+            const p = parseRecipeText(rawObj);
+            if (!p.ok) {
+              return {
+                isError: true,
+                content: [
+                  {
+                    type: "text",
+                    text: JSON.stringify({
+                      ok: false,
+                      error: "invalid_workflow",
+                      message: p.message,
+                    }),
+                  },
+                ],
+              };
+            }
+            rawObj = p.data;
+          }
+          const catalog = await buildHarnessCatalog(
+            this.workspace,
+            this.engineConfig,
+            this.trustStore,
+            this.deps,
+          );
+          const validation = await validateRecipeWithHarness(rawObj, catalog);
+          if (!validation.ok) {
+            return {
+              isError: true,
+              content: [
+                {
+                  type: "text",
+                  text: JSON.stringify(validation, null, 2),
+                },
+              ],
+            };
+          }
+          const recipe = recipeV2Schema.parse(rawObj);
+          const license = await this.getLicense();
+          const saved = await this.recipeStore.save({
+            recipe,
+            tags: parsed.tags,
+            sourceJobId: parsed.sourceJobId,
+            license,
+          });
+          return {
+            content: [
+              {
+                type: "text",
+                text: JSON.stringify(
+                  {
+                    ok: true,
+                    id: saved.id,
+                    name: saved.name,
+                    tags: saved.tags,
+                    filePath: saved.filePath,
                   },
                   null,
                   2,

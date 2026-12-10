@@ -121,6 +121,14 @@ export const workflowMessages = defineMessages<{
         "External local MCP tool call failed. Check the local MCP server status.",
       forbidden_network:
         "Blocked: external adapter attempted to access a non-loopback network endpoint.",
+      pro_required:
+        "This automation or library feature requires Dabang Local Pro (offline ES256 license).",
+      invalid_cron:
+        "Invalid 5-field cron expression. Expected minute hour day month weekday (e.g. '0 21 * * *').",
+      recipe_limit_reached:
+        "Free library limit reached (3 saved recipes). Update an existing recipe, run files directly, or upgrade to Pro for unlimited recipes.",
+      automation_paused_untrusted:
+        "Automation rule paused because a referenced adapter is untrusted or changed (SHA-256 mismatch). Re-inspect and trust it first.",
       internal_error:
         "Something went wrong while processing. Please try again.",
     },
@@ -216,6 +224,14 @@ export const workflowMessages = defineMessages<{
       external_mcp_failed:
         "外部本机 MCP 工具调用失败，请检查该本地 MCP 服务状态。",
       forbidden_network: "已拦截：外部适配器试图访问非本机回环的网络地址。",
+      pro_required:
+        "该持续自动化或高阶编排功能需要 Dabang Local Pro（017 离线 ES256 许可）。",
+      invalid_cron:
+        "无效的 5 段 Cron 表达式，需满足「分 时 日 月 周」（例如 0 21 * * *）。",
+      recipe_limit_reached:
+        "免费版 Recipe 库已达上限（最多保存 3 条）。你可更新已有 Recipe、直接运行外部 YAML 文件，或升级 Pro 解锁无限保存。",
+      automation_paused_untrusted:
+        "自动化规则已自动暂停：关联的外部适配器未获信任或文件已变更（SHA-256 不匹配），请先重新核验并授权。",
       internal_error: "处理过程中出现错误，请重试。",
     },
     back: "返回模板列表",

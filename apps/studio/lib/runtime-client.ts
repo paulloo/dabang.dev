@@ -160,6 +160,7 @@ export type LocalAdapterSummary = {
     input?: string;
     inputs?: Readonly<Record<string, string>>;
     output: string;
+    optionsSchema?: Record<string, unknown>;
   }[];
 };
 
@@ -552,14 +553,17 @@ export async function streamLocalLlmChat(
 
 export async function submitLocalJob(
   body: {
-    targetType: "template" | "capability";
+    targetType: "template" | "capability" | "recipe";
     targetId: string;
     rootId?: string;
     inputs: readonly { relPath: string }[];
+    outputSubdir?: string;
     options?: Record<string, unknown>;
+    recipe?: unknown;
+    approveDestructive?: boolean;
   },
   fetchImpl: typeof fetch = fetch,
-): Promise<{ jobId: string }> {
+): Promise<{ jobId: string; outputDir?: string; reviewUrl?: string }> {
   const res = await fetchImpl("/api/v1/jobs", {
     method: "POST",
     headers: authHeaders({ "content-type": "application/json" }),
@@ -569,7 +573,11 @@ export async function submitLocalJob(
     const payload = (await res.json().catch(() => ({}))) as { error?: string };
     throw new Error(payload.error ?? `job_submit_failed_${res.status}`);
   }
-  return (await res.json()) as { jobId: string };
+  return (await res.json()) as {
+    jobId: string;
+    outputDir?: string;
+    reviewUrl?: string;
+  };
 }
 
 export async function cancelLocalJob(
@@ -609,4 +617,401 @@ export async function streamLocalJobEvents(
       if (parsed.type === "job-done") return;
     }
   }
+}
+
+// --- Spec 021: Offline Pro License, Recipe Library & Automations ---
+
+export type LocalProLicense = {
+  tier: "free" | "pro";
+  mode?: "test" | "prod";
+  instanceId?: string;
+  maskedKey?: string;
+  iat?: number;
+};
+
+export type SavedRecipeSummary = {
+  id: string;
+  name: string;
+  description?: string;
+  tags: string[];
+  sourceJobId?: string;
+  createdAt?: string;
+  updatedAt?: string;
+  filePath?: string;
+  stepCount: number;
+};
+
+export type RecipeDetailPayload = SavedRecipeSummary & {
+  source: "saved" | "builtin";
+  recipe: Record<string, unknown>;
+  yaml: string;
+};
+
+export type RecipeDiagnosticItem = {
+  severity: "error" | "warning";
+  code: string;
+  stepId?: string;
+  field?: string;
+  expected?: string;
+  actual?: string;
+  hint: string;
+};
+
+export type RecipeValidationPayload = {
+  ok: boolean;
+  diagnostics: RecipeDiagnosticItem[];
+  executionOrder?: string[];
+  requiredEngines?: string[];
+  recipe?: Record<string, unknown>;
+};
+
+export type AutomationTriggerPayload =
+  | {
+      type: "watch";
+      rootId: string;
+      relDir: string;
+      glob: string;
+      recursive: boolean;
+      debounceMs: number;
+      settleMs: number;
+    }
+  | {
+      type: "schedule";
+      cron: string;
+      rootId: string;
+      relDir: string;
+      glob: string;
+      recursive: boolean;
+    };
+
+export type AutomationRulePayload = {
+  id: string;
+  name: string;
+  enabled: boolean;
+  recipeId: string;
+  params: Record<string, unknown>;
+  outputSubdir?: string;
+  trigger: AutomationTriggerPayload;
+  pausedReason?: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type AutomationRunHistoryItem = {
+  id: string;
+  ruleId: string;
+  ruleName: string;
+  triggerType: "watch" | "schedule" | "manual";
+  status: "triggered" | "noop" | "paused" | "failed";
+  jobId?: string;
+  reviewUrl?: string;
+  fileCount: number;
+  message?: string;
+  timestamp: string;
+};
+
+export type AutomationDryRunPayload = {
+  ruleId?: string;
+  matchedFiles: string[];
+  newOrChangedFiles: string[];
+  skippedAlreadyProcessed: string[];
+  nextRuns: string[];
+  validation: RecipeValidationPayload;
+};
+
+export async function fetchLocalLicense(
+  fetchImpl: typeof fetch = fetch,
+): Promise<{ license: LocalProLicense; freeSavedRecipeLimit: number }> {
+  const res = await fetchImpl("/api/v1/license", { headers: authHeaders() });
+  if (!res.ok) throw new Error(`license_fetch_failed_${res.status}`);
+  return (await res.json()) as {
+    license: LocalProLicense;
+    freeSavedRecipeLimit: number;
+  };
+}
+
+export async function syncLocalLicenseToken(
+  token: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<LocalProLicense> {
+  const res = await fetchImpl("/api/v1/license", {
+    method: "POST",
+    headers: authHeaders({ "content-type": "application/json" }),
+    body: JSON.stringify({ token }),
+  });
+  const data = (await res.json().catch(() => ({}))) as {
+    ok?: boolean;
+    error?: string;
+    license?: LocalProLicense;
+  };
+  if (!res.ok || !data.license) {
+    throw new Error(data.error ?? `license_sync_failed_${res.status}`);
+  }
+  return data.license;
+}
+
+export async function clearLocalLicenseToken(
+  fetchImpl: typeof fetch = fetch,
+): Promise<void> {
+  const res = await fetchImpl("/api/v1/license", {
+    method: "DELETE",
+    headers: authHeaders(),
+  });
+  if (!res.ok) throw new Error(`license_clear_failed_${res.status}`);
+}
+
+export async function fetchRecipesLibrary(
+  fetchImpl: typeof fetch = fetch,
+): Promise<{
+  saved: SavedRecipeSummary[];
+  builtins: SavedRecipeSummary[];
+  freeLimit: number;
+  license: LocalProLicense;
+}> {
+  const res = await fetchImpl("/api/v1/recipes", { headers: authHeaders() });
+  if (!res.ok) throw new Error(`recipes_fetch_failed_${res.status}`);
+  return (await res.json()) as {
+    saved: SavedRecipeSummary[];
+    builtins: SavedRecipeSummary[];
+    freeLimit: number;
+    license: LocalProLicense;
+  };
+}
+
+export async function fetchRecipeDetail(
+  id: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<RecipeDetailPayload> {
+  const res = await fetchImpl(`/api/v1/recipes/${encodeURIComponent(id)}`, {
+    headers: authHeaders(),
+  });
+  if (!res.ok) throw new Error(`recipe_detail_failed_${res.status}`);
+  return (await res.json()) as RecipeDetailPayload;
+}
+
+export async function validateRecipeOnRuntime(
+  recipe: string | Record<string, unknown>,
+  params?: Record<string, unknown>,
+  fetchImpl: typeof fetch = fetch,
+): Promise<RecipeValidationPayload> {
+  const res = await fetchImpl("/api/v1/recipes/validate", {
+    method: "POST",
+    headers: authHeaders({ "content-type": "application/json" }),
+    body: JSON.stringify({ recipe, params }),
+  });
+  return (await res.json()) as RecipeValidationPayload;
+}
+
+export async function saveRecipeToLibrary(
+  body: {
+    recipe: string | Record<string, unknown>;
+    tags?: string[];
+    sourceJobId?: string;
+  },
+  fetchImpl: typeof fetch = fetch,
+): Promise<
+  | {
+      ok: true;
+      recipe: RecipeDetailPayload;
+    }
+  | {
+      ok: false;
+      status: number;
+      error: string;
+      diagnostics?: RecipeDiagnosticItem[];
+    }
+> {
+  const res = await fetchImpl("/api/v1/recipes", {
+    method: "POST",
+    headers: authHeaders({ "content-type": "application/json" }),
+    body: JSON.stringify(body),
+  });
+  const data = (await res.json().catch(() => ({}))) as {
+    ok?: boolean;
+    error?: string;
+    recipe?: RecipeDetailPayload;
+    diagnostics?: RecipeDiagnosticItem[];
+  };
+  if (!res.ok || !data.recipe) {
+    return {
+      ok: false,
+      status: res.status,
+      error: data.error ?? `save_recipe_failed_${res.status}`,
+      diagnostics: data.diagnostics,
+    };
+  }
+  return { ok: true, recipe: data.recipe };
+}
+
+export async function deleteSavedRecipe(
+  id: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<void> {
+  const res = await fetchImpl(`/api/v1/recipes/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+    headers: authHeaders(),
+  });
+  if (!res.ok) throw new Error(`delete_recipe_failed_${res.status}`);
+}
+
+export async function exportRecipesPack(
+  ids?: string[],
+  fetchImpl: typeof fetch = fetch,
+): Promise<Record<string, unknown>> {
+  const res = await fetchImpl("/api/v1/recipes/export", {
+    method: "POST",
+    headers: authHeaders({ "content-type": "application/json" }),
+    body: JSON.stringify({ ids }),
+  });
+  const data = (await res.json().catch(() => ({}))) as {
+    error?: string;
+    pack?: Record<string, unknown>;
+  };
+  if (!res.ok || !data.pack) {
+    throw new Error(data.error ?? `export_pack_failed_${res.status}`);
+  }
+  return data.pack;
+}
+
+export async function importRecipesPack(
+  pack: unknown,
+  strategy: "skip" | "overwrite" = "skip",
+  fetchImpl: typeof fetch = fetch,
+): Promise<{
+  imported: string[];
+  skipped: string[];
+  failed: { id: string; reason: string }[];
+}> {
+  const res = await fetchImpl("/api/v1/recipes/import", {
+    method: "POST",
+    headers: authHeaders({ "content-type": "application/json" }),
+    body: JSON.stringify({ pack, strategy }),
+  });
+  const data = (await res.json().catch(() => ({}))) as {
+    error?: string;
+    imported?: string[];
+    skipped?: string[];
+    failed?: { id: string; reason: string }[];
+  };
+  if (!res.ok) {
+    throw new Error(data.error ?? `import_pack_failed_${res.status}`);
+  }
+  return {
+    imported: data.imported ?? [],
+    skipped: data.skipped ?? [],
+    failed: data.failed ?? [],
+  };
+}
+
+export async function fetchAutomations(
+  fetchImpl: typeof fetch = fetch,
+): Promise<{
+  rules: AutomationRulePayload[];
+  history: AutomationRunHistoryItem[];
+  license: LocalProLicense;
+}> {
+  const res = await fetchImpl("/api/v1/automations", {
+    headers: authHeaders(),
+  });
+  if (!res.ok) throw new Error(`automations_fetch_failed_${res.status}`);
+  return (await res.json()) as {
+    rules: AutomationRulePayload[];
+    history: AutomationRunHistoryItem[];
+    license: LocalProLicense;
+  };
+}
+
+export async function saveAutomationRule(
+  rule: {
+    id?: string;
+    name: string;
+    enabled: boolean;
+    recipeId: string;
+    params?: Record<string, unknown>;
+    outputSubdir?: string;
+    trigger: AutomationTriggerPayload;
+  },
+  fetchImpl: typeof fetch = fetch,
+): Promise<AutomationRulePayload> {
+  const url = rule.id
+    ? `/api/v1/automations/${encodeURIComponent(rule.id)}`
+    : "/api/v1/automations";
+  const res = await fetchImpl(url, {
+    method: rule.id ? "PUT" : "POST",
+    headers: authHeaders({ "content-type": "application/json" }),
+    body: JSON.stringify(rule),
+  });
+  const data = (await res.json().catch(() => ({}))) as {
+    error?: string;
+    rule?: AutomationRulePayload;
+  };
+  if (!res.ok || !data.rule) {
+    throw new Error(data.error ?? `save_automation_failed_${res.status}`);
+  }
+  return data.rule;
+}
+
+export async function deleteAutomationRule(
+  id: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<void> {
+  const res = await fetchImpl(`/api/v1/automations/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+    headers: authHeaders(),
+  });
+  if (!res.ok) throw new Error(`delete_automation_failed_${res.status}`);
+}
+
+export async function dryRunAutomationRule(
+  ruleOrId:
+    | string
+    | {
+        name: string;
+        enabled: boolean;
+        recipeId: string;
+        params?: Record<string, unknown>;
+        trigger: AutomationTriggerPayload;
+      },
+  fetchImpl: typeof fetch = fetch,
+): Promise<AutomationDryRunPayload> {
+  const isId = typeof ruleOrId === "string";
+  const res = await fetchImpl(
+    isId
+      ? `/api/v1/automations/${encodeURIComponent(ruleOrId)}/dry-run`
+      : "/api/v1/automations/dry-run",
+    {
+      method: "POST",
+      headers: authHeaders({ "content-type": "application/json" }),
+      body: isId ? undefined : JSON.stringify(ruleOrId),
+    },
+  );
+  const data = (await res.json().catch(() => ({}))) as {
+    error?: string;
+    preview?: AutomationDryRunPayload;
+  };
+  if (!res.ok || !data.preview) {
+    throw new Error(data.error ?? `dry_run_failed_${res.status}`);
+  }
+  return data.preview;
+}
+
+export async function triggerAutomationRule(
+  id: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<AutomationRunHistoryItem> {
+  const res = await fetchImpl(
+    `/api/v1/automations/${encodeURIComponent(id)}/trigger`,
+    {
+      method: "POST",
+      headers: authHeaders(),
+    },
+  );
+  const data = (await res.json().catch(() => ({}))) as {
+    error?: string;
+    record?: AutomationRunHistoryItem;
+  };
+  if (!res.ok || !data.record) {
+    throw new Error(data.error ?? `trigger_automation_failed_${res.status}`);
+  }
+  return data.record;
 }

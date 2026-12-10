@@ -20,12 +20,15 @@ import { Route as ImageMosaicRouteImport } from './../routes/image-mosaic'
 import { Route as ImageAdjustRouteImport } from './../routes/image-adjust'
 import { Route as EnginesRouteImport } from './../routes/engines'
 import { Route as BackgroundRemoverRouteImport } from './../routes/background-remover'
+import { Route as AutomationsRouteImport } from './../routes/automations'
 import { Route as AiChatRouteImport } from './../routes/ai-chat'
 import { Route as IndexRouteImport } from './../routes/index'
 import { Route as WorkflowsIndexRouteImport } from './../routes/workflows/index'
+import { Route as RecipesIndexRouteImport } from './../routes/recipes/index'
 import { Route as ProIndexRouteImport } from './../routes/pro/index'
 import { Route as WorkflowsTemplateIdRouteImport } from './../routes/workflows/$templateId'
 import { Route as ReviewJobIdRouteImport } from './../routes/review/$jobId'
+import { Route as RecipesRecipeIdRouteImport } from './../routes/recipes/$recipeId'
 import { Route as ProSuccessRouteImport } from './../routes/pro/success'
 
 const VideoResizeRoute = VideoResizeRouteImport.update({
@@ -83,6 +86,11 @@ const BackgroundRemoverRoute = BackgroundRemoverRouteImport.update({
   path: '/background-remover',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AutomationsRoute = AutomationsRouteImport.update({
+  id: '/automations',
+  path: '/automations',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AiChatRoute = AiChatRouteImport.update({
   id: '/ai-chat',
   path: '/ai-chat',
@@ -96,6 +104,11 @@ const IndexRoute = IndexRouteImport.update({
 const WorkflowsIndexRoute = WorkflowsIndexRouteImport.update({
   id: '/workflows/',
   path: '/workflows/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RecipesIndexRoute = RecipesIndexRouteImport.update({
+  id: '/recipes/',
+  path: '/recipes/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ProIndexRoute = ProIndexRouteImport.update({
@@ -113,6 +126,11 @@ const ReviewJobIdRoute = ReviewJobIdRouteImport.update({
   path: '/review/$jobId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RecipesRecipeIdRoute = RecipesRecipeIdRouteImport.update({
+  id: '/recipes/$recipeId',
+  path: '/recipes/$recipeId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProSuccessRoute = ProSuccessRouteImport.update({
   id: '/pro/success',
   path: '/pro/success',
@@ -122,6 +140,7 @@ const ProSuccessRoute = ProSuccessRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/ai-chat': typeof AiChatRoute
+  '/automations': typeof AutomationsRoute
   '/background-remover': typeof BackgroundRemoverRoute
   '/engines': typeof EnginesRoute
   '/image-adjust': typeof ImageAdjustRoute
@@ -134,14 +153,17 @@ export interface FileRoutesByFullPath {
   '/video-compress': typeof VideoCompressRoute
   '/video-resize': typeof VideoResizeRoute
   '/pro/success': typeof ProSuccessRoute
+  '/recipes/$recipeId': typeof RecipesRecipeIdRoute
   '/review/$jobId': typeof ReviewJobIdRoute
   '/workflows/$templateId': typeof WorkflowsTemplateIdRoute
   '/pro/': typeof ProIndexRoute
+  '/recipes/': typeof RecipesIndexRoute
   '/workflows/': typeof WorkflowsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/ai-chat': typeof AiChatRoute
+  '/automations': typeof AutomationsRoute
   '/background-remover': typeof BackgroundRemoverRoute
   '/engines': typeof EnginesRoute
   '/image-adjust': typeof ImageAdjustRoute
@@ -154,15 +176,18 @@ export interface FileRoutesByTo {
   '/video-compress': typeof VideoCompressRoute
   '/video-resize': typeof VideoResizeRoute
   '/pro/success': typeof ProSuccessRoute
+  '/recipes/$recipeId': typeof RecipesRecipeIdRoute
   '/review/$jobId': typeof ReviewJobIdRoute
   '/workflows/$templateId': typeof WorkflowsTemplateIdRoute
   '/pro': typeof ProIndexRoute
+  '/recipes': typeof RecipesIndexRoute
   '/workflows': typeof WorkflowsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/ai-chat': typeof AiChatRoute
+  '/automations': typeof AutomationsRoute
   '/background-remover': typeof BackgroundRemoverRoute
   '/engines': typeof EnginesRoute
   '/image-adjust': typeof ImageAdjustRoute
@@ -175,9 +200,11 @@ export interface FileRoutesById {
   '/video-compress': typeof VideoCompressRoute
   '/video-resize': typeof VideoResizeRoute
   '/pro/success': typeof ProSuccessRoute
+  '/recipes/$recipeId': typeof RecipesRecipeIdRoute
   '/review/$jobId': typeof ReviewJobIdRoute
   '/workflows/$templateId': typeof WorkflowsTemplateIdRoute
   '/pro/': typeof ProIndexRoute
+  '/recipes/': typeof RecipesIndexRoute
   '/workflows/': typeof WorkflowsIndexRoute
 }
 export interface FileRouteTypes {
@@ -185,6 +212,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/ai-chat'
+    | '/automations'
     | '/background-remover'
     | '/engines'
     | '/image-adjust'
@@ -197,14 +225,17 @@ export interface FileRouteTypes {
     | '/video-compress'
     | '/video-resize'
     | '/pro/success'
+    | '/recipes/$recipeId'
     | '/review/$jobId'
     | '/workflows/$templateId'
     | '/pro/'
+    | '/recipes/'
     | '/workflows/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/ai-chat'
+    | '/automations'
     | '/background-remover'
     | '/engines'
     | '/image-adjust'
@@ -217,14 +248,17 @@ export interface FileRouteTypes {
     | '/video-compress'
     | '/video-resize'
     | '/pro/success'
+    | '/recipes/$recipeId'
     | '/review/$jobId'
     | '/workflows/$templateId'
     | '/pro'
+    | '/recipes'
     | '/workflows'
   id:
     | '__root__'
     | '/'
     | '/ai-chat'
+    | '/automations'
     | '/background-remover'
     | '/engines'
     | '/image-adjust'
@@ -237,15 +271,18 @@ export interface FileRouteTypes {
     | '/video-compress'
     | '/video-resize'
     | '/pro/success'
+    | '/recipes/$recipeId'
     | '/review/$jobId'
     | '/workflows/$templateId'
     | '/pro/'
+    | '/recipes/'
     | '/workflows/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AiChatRoute: typeof AiChatRoute
+  AutomationsRoute: typeof AutomationsRoute
   BackgroundRemoverRoute: typeof BackgroundRemoverRoute
   EnginesRoute: typeof EnginesRoute
   ImageAdjustRoute: typeof ImageAdjustRoute
@@ -258,9 +295,11 @@ export interface RootRouteChildren {
   VideoCompressRoute: typeof VideoCompressRoute
   VideoResizeRoute: typeof VideoResizeRoute
   ProSuccessRoute: typeof ProSuccessRoute
+  RecipesRecipeIdRoute: typeof RecipesRecipeIdRoute
   ReviewJobIdRoute: typeof ReviewJobIdRoute
   WorkflowsTemplateIdRoute: typeof WorkflowsTemplateIdRoute
   ProIndexRoute: typeof ProIndexRoute
+  RecipesIndexRoute: typeof RecipesIndexRoute
   WorkflowsIndexRoute: typeof WorkflowsIndexRoute
 }
 
@@ -343,6 +382,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BackgroundRemoverRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/automations': {
+      id: '/automations'
+      path: '/automations'
+      fullPath: '/automations'
+      preLoaderRoute: typeof AutomationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/ai-chat': {
       id: '/ai-chat'
       path: '/ai-chat'
@@ -362,6 +408,13 @@ declare module '@tanstack/react-router' {
       path: '/workflows'
       fullPath: '/workflows/'
       preLoaderRoute: typeof WorkflowsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/recipes/': {
+      id: '/recipes/'
+      path: '/recipes'
+      fullPath: '/recipes/'
+      preLoaderRoute: typeof RecipesIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/pro/': {
@@ -385,6 +438,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ReviewJobIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/recipes/$recipeId': {
+      id: '/recipes/$recipeId'
+      path: '/recipes/$recipeId'
+      fullPath: '/recipes/$recipeId'
+      preLoaderRoute: typeof RecipesRecipeIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/pro/success': {
       id: '/pro/success'
       path: '/pro/success'
@@ -398,6 +458,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AiChatRoute: AiChatRoute,
+  AutomationsRoute: AutomationsRoute,
   BackgroundRemoverRoute: BackgroundRemoverRoute,
   EnginesRoute: EnginesRoute,
   ImageAdjustRoute: ImageAdjustRoute,
@@ -410,9 +471,11 @@ const rootRouteChildren: RootRouteChildren = {
   VideoCompressRoute: VideoCompressRoute,
   VideoResizeRoute: VideoResizeRoute,
   ProSuccessRoute: ProSuccessRoute,
+  RecipesRecipeIdRoute: RecipesRecipeIdRoute,
   ReviewJobIdRoute: ReviewJobIdRoute,
   WorkflowsTemplateIdRoute: WorkflowsTemplateIdRoute,
   ProIndexRoute: ProIndexRoute,
+  RecipesIndexRoute: RecipesIndexRoute,
   WorkflowsIndexRoute: WorkflowsIndexRoute,
 }
 export const routeTree = rootRouteImport

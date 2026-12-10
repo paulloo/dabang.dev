@@ -1,6 +1,7 @@
 import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { z } from "zod";
 import {
   NATIVE_CAPABILITY_DESCRIPTORS,
   compileDeclarativeOptionsSchema,
@@ -76,6 +77,7 @@ export type AdapterSummary = {
     input?: string;
     inputs?: Record<string, string>;
     output: string;
+    optionsSchema?: Record<string, unknown>;
   }[];
 };
 
@@ -154,6 +156,10 @@ export async function buildHarnessCatalog(
         input: c.input,
         inputs: c.inputs ? { ...c.inputs } : undefined,
         output: c.output,
+        optionsSchema: z.toJSONSchema(c.optionsSchema) as Record<
+          string,
+          unknown
+        >,
       })),
     });
   }
@@ -175,6 +181,7 @@ export async function buildHarnessCatalog(
       description: c.description,
       input: c.input,
       output: c.output,
+      optionsSchema: z.toJSONSchema(c.optionsSchema) as Record<string, unknown>,
     })),
   });
 
@@ -237,6 +244,7 @@ export async function buildHarnessCatalog(
         input: cap.input,
         inputs: cap.inputs ? { ...cap.inputs } : undefined,
         output: cap.output,
+        optionsSchema: cap.optionsSchema as Record<string, unknown> | undefined,
       });
     }
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -12,19 +12,28 @@ import {
 import {
   ALL_WORKFLOW_TEMPLATES,
   normalizeWorkflowToRecipe,
+  recipeV2Schema,
   videoSubtitlesTranslateBurnRecipe,
   type RecipeV2,
 } from "@repo/workflow-core";
 import { parseRecipeText } from "@repo/workflow-core/recipe-yaml";
+import { AutomationEngine } from "./automation/engine";
 import { isLoopbackHost, parseCliArgs } from "./config";
 import {
   buildHarnessCatalog,
   validateRecipeWithHarness,
 } from "./harness/registry";
 import { JobManager } from "./jobs/manager";
+import {
+  FREE_SAVED_RECIPE_LIMIT,
+  clearOfflineLicense,
+  loadOfflineLicenseStatus,
+  saveOfflineLicenseToken,
+} from "./license/offline-verify";
 import { loadPresetsMap, McpRegistryBridge } from "./mcp/registry-bridge";
 import { DabangMcpServer } from "./mcp/server";
 import { runMcpStdio } from "./mcp/stdio";
+import { RecipeStore } from "./recipes/store";
 import { TrustStore } from "./security/trust-store";
 import { WorkspaceGuard } from "./security/workspace-guard";
 import { createLocalRuntimeApp, RUNTIME_VERSION } from "./server/app";
@@ -42,10 +51,14 @@ Usage:
   dabang-local serve    [--dir <path>] [--host 127.0.0.1] [--port 4173] [--auth-token <token>] [--presets <file>]
   dabang-local mcp      [--dir <path>] [--presets <file>]
   dabang-local doctor   [--json]
-  dabang-local adapters [list] [--dir <path>] [--json]
-  dabang-local trust    <adapter-id-or-path> [--dir <path>] [--revoke] [--list] [--json]
-  dabang-local skill    [status|install|uninstall] [--agent detected|all|agents|claude|codex|cursor] [--target <dir>] [--json]
-  dabang-local validate <recipe.yaml|template-id> [--dir <path>] [--param k=v] [--approve-destructive] [--json]
+  dabang-local adapters    [list] [--dir <path>] [--json]
+  dabang-local trust       <adapter-id-or-path> [--dir <path>] [--revoke] [--list] [--json]
+  dabang-local skill       [status|install|uninstall] [--agent detected|all|agents|claude|codex|cursor] [--target <dir>] [--json]
+  dabang-local license     [status|import|clear] [--token <es256-jws>] [--json]
+  dabang-local recipes     [list|show|save|delete|export|import] [id|file] [--tag <t>] [--file <pack.json>] [--json]
+  dabang-local watch       <recipe> --dir <path> [--subdir <rel>] [--input <glob>] [--dry-run] [--json]
+  dabang-local automations [list|dry-run|enable|disable|delete] [id] [--dir <path>] [--json]
+  dabang-local validate    <recipe.yaml|template-id|saved-id> [--dir <path>] [--param k=v] [--approve-destructive] [--json]
   dabang-local plan     <recipe.yaml|template-id> --dir <path> [--input <glob>] [--param k=v] [--json]
   dabang-local run      <recipe.yaml|template-id> --dir <path> [--input <glob>] [--out <relDir>] [--param k=v] [--approve-destructive] [--json]
 
@@ -63,6 +76,7 @@ function defaultStudioDistDir(): string {
 
 async function resolveRecipeInput(
   target: string,
+  recipeStore?: RecipeStore,
 ): Promise<
   { ok: true; data: unknown; label: string } | { ok: false; message: string }
 > {
@@ -72,6 +86,12 @@ async function resolveRecipeInput(
       data: videoSubtitlesTranslateBurnRecipe,
       label: target,
     };
+  }
+  if (recipeStore) {
+    const saved = await recipeStore.get(target);
+    if (saved) {
+      return { ok: true, data: saved.recipe, label: saved.id };
+    }
   }
   const tpl = ALL_WORKFLOW_TEMPLATES.find((t) => t.id === target);
   if (tpl) {
@@ -108,6 +128,163 @@ async function main(): Promise<void> {
 
   const engineConfig = await loadLocalEngineConfig();
   const trustStore = new TrustStore(engineConfig.homeDir);
+  const recipeStore = new RecipeStore(engineConfig.homeDir);
+
+  if (cfg.command === "license") {
+    const action = cfg.positional[0] ?? "status";
+    if (action === "status") {
+      const license = await loadOfflineLicenseStatus(engineConfig.homeDir);
+      if (cfg.json) {
+        console.log(
+          JSON.stringify(
+            { license, freeSavedRecipeLimit: FREE_SAVED_RECIPE_LIMIT },
+            null,
+            2,
+          ),
+        );
+      } else {
+        console.log(
+          license.tier === "pro"
+            ? `License: PRO (${license.mode ?? "prod"}, instance=${license.instanceId ?? "-"}, key=${license.maskedKey ?? "-"})`
+            : `License: FREE (up to ${FREE_SAVED_RECIPE_LIMIT} saved recipes; unlimited external recipes)`,
+        );
+      }
+      return;
+    }
+    if (action === "import") {
+      const rawToken = cfg.token ?? cfg.positional[1];
+      if (!rawToken) throw new Error("Missing --token <es256-jws>.");
+      const res = await saveOfflineLicenseToken(engineConfig.homeDir, rawToken);
+      if (!res.ok) {
+        throw new Error(`License import failed: ${res.code}`);
+      }
+      if (cfg.json) {
+        console.log(JSON.stringify(res, null, 2));
+      } else {
+        console.log(
+          `Pro license verified offline and saved (${res.status.maskedKey}).`,
+        );
+      }
+      return;
+    }
+    if (action === "clear") {
+      await clearOfflineLicense(engineConfig.homeDir);
+      if (cfg.json) {
+        console.log(JSON.stringify({ ok: true, tier: "free" }, null, 2));
+      } else {
+        console.log("Cleared local Pro license.");
+      }
+      return;
+    }
+    throw new Error(
+      `Unknown license action "${action}". Expected status, import, or clear.`,
+    );
+  }
+
+  if (cfg.command === "recipes") {
+    const action = cfg.positional[0] ?? "list";
+    const license = await loadOfflineLicenseStatus(engineConfig.homeDir);
+    if (action === "list") {
+      const saved = await recipeStore.list();
+      if (cfg.json) {
+        console.log(
+          JSON.stringify(
+            {
+              dir: recipeStore.dir,
+              tier: license.tier,
+              freeLimit: FREE_SAVED_RECIPE_LIMIT,
+              saved,
+            },
+            null,
+            2,
+          ),
+        );
+      } else if (saved.length === 0) {
+        console.log(`No saved recipes yet in ${recipeStore.dir}.`);
+      } else {
+        for (const r of saved) {
+          const tags = r.tags.length > 0 ? ` [${r.tags.join(", ")}]` : "";
+          console.log(`  ${r.id} — ${r.name} (${r.stepCount} steps)${tags}`);
+        }
+      }
+      return;
+    }
+    if (action === "show") {
+      const id = cfg.positional[1];
+      if (!id) throw new Error("Usage: dabang-local recipes show <id>");
+      const detail = await recipeStore.get(id);
+      if (!detail) throw new Error(`Saved recipe '${id}' not found.`);
+      console.log(cfg.json ? JSON.stringify(detail, null, 2) : detail.yaml);
+      return;
+    }
+    if (action === "save") {
+      const target = cfg.positional[1];
+      if (!target) {
+        throw new Error("Usage: dabang-local recipes save <recipe.yaml>");
+      }
+      const loaded = await resolveRecipeInput(target, recipeStore);
+      if (!loaded.ok) throw new Error(loaded.message);
+      const recipe = recipeV2Schema.parse(loaded.data);
+      const saved = await recipeStore.save({
+        recipe,
+        tags: cfg.tags,
+        license,
+      });
+      console.log(
+        cfg.json
+          ? JSON.stringify({ ok: true, recipe: saved }, null, 2)
+          : `Saved recipe '${saved.id}' -> ${saved.filePath}`,
+      );
+      return;
+    }
+    if (action === "delete") {
+      const id = cfg.positional[1];
+      if (!id) throw new Error("Usage: dabang-local recipes delete <id>");
+      const ok = await recipeStore.delete(id);
+      console.log(
+        cfg.json
+          ? JSON.stringify({ ok, id }, null, 2)
+          : ok
+            ? `Deleted saved recipe '${id}'.`
+            : `Saved recipe '${id}' not found.`,
+      );
+      return;
+    }
+    if (action === "export") {
+      const pack = await recipeStore.exportPack({ license });
+      const outFile = cfg.file ?? cfg.positional[1];
+      if (outFile) {
+        await writeFile(outFile, JSON.stringify(pack, null, 2) + "\n", "utf8");
+        console.log(
+          cfg.json
+            ? JSON.stringify(
+                { ok: true, file: outFile, count: pack.recipes.length },
+                null,
+                2,
+              )
+            : `Exported ${pack.recipes.length} recipe(s) to ${outFile}`,
+        );
+      } else {
+        console.log(JSON.stringify(pack, null, 2));
+      }
+      return;
+    }
+    if (action === "import") {
+      const inFile = cfg.file ?? cfg.positional[1];
+      if (!inFile) {
+        throw new Error("Usage: dabang-local recipes import <pack.json>");
+      }
+      const raw = JSON.parse(await readFile(inFile, "utf8")) as unknown;
+      const res = await recipeStore.importPack({
+        pack: raw,
+        strategy: cfg.strategy ?? "skip",
+        license,
+      });
+      console.log(JSON.stringify(res, null, 2));
+      return;
+    }
+    throw new Error(`Unknown recipes action "${action}".`);
+  }
 
   if (cfg.command === "skill") {
     const action = cfg.positional[0] ?? "status";
@@ -313,6 +490,148 @@ async function main(): Promise<void> {
     return;
   }
 
+  if (cfg.command === "watch") {
+    const recipeTarget = cfg.positional[0];
+    if (!recipeTarget) {
+      throw new Error(
+        "Usage: dabang-local watch <recipe-id|file> --dir <path> [--subdir <rel>] [--input <glob>] [--dry-run]",
+      );
+    }
+    const jobs = new JobManager(
+      workspace,
+      engineConfig,
+      cfg.concurrency,
+      {},
+      trustStore,
+    );
+    const engine = new AutomationEngine({
+      homeDir: engineConfig.homeDir,
+      workspace,
+      engineConfig,
+      trustStore,
+      recipeStore,
+      jobs,
+      getLicense: () => loadOfflineLicenseStatus(engineConfig.homeDir),
+      getReviewBaseUrl: () => `http://127.0.0.1:${cfg.port}`,
+    });
+    const glob = cfg.inputs[0] ?? "*";
+    const draftTrigger = {
+      type: "watch" as const,
+      rootId: "default",
+      relDir: cfg.subdir ?? "",
+      glob,
+      recursive: cfg.recursive,
+      debounceMs: 500,
+      settleMs: 1500,
+    };
+
+    if (cfg.dryRun) {
+      const preview = await engine.dryRun({
+        id: "",
+        recipeId: recipeTarget,
+        params: cfg.params,
+        trigger: draftTrigger,
+      });
+      console.log(JSON.stringify(preview, null, 2));
+      return;
+    }
+
+    const rule = await engine.createOrUpdateRule({
+      name: `CLI Watch (${recipeTarget})`,
+      enabled: true,
+      recipeId: recipeTarget,
+      params: cfg.params,
+      outputSubdir: cfg.outputSubdir,
+      trigger: draftTrigger,
+    });
+    engine.subscribe((ev) => {
+      console.log(
+        cfg.json
+          ? JSON.stringify(ev)
+          : `[watch:${ev.ruleId}] ${ev.type}${ev.type === "rule-triggered" ? ` job=${ev.jobId} review=${ev.reviewUrl}` : ""}`,
+      );
+    });
+    await engine.start();
+    await engine.runRulePass(rule.id, "watch");
+    console.log(
+      `Watching '${cfg.subdir || "."}' (${glob}) for recipe '${recipeTarget}'. Press Ctrl+C to stop.`,
+    );
+    await new Promise<void>((resolve) => {
+      const stop = () => {
+        void engine.shutdown().finally(() => resolve());
+      };
+      process.once("SIGINT", stop);
+      process.once("SIGTERM", stop);
+    });
+    return;
+  }
+
+  if (cfg.command === "automations") {
+    const action = cfg.positional[0] ?? "list";
+    const jobs = new JobManager(
+      workspace,
+      engineConfig,
+      cfg.concurrency,
+      {},
+      trustStore,
+    );
+    const engine = new AutomationEngine({
+      homeDir: engineConfig.homeDir,
+      workspace,
+      engineConfig,
+      trustStore,
+      recipeStore,
+      jobs,
+      getLicense: () => loadOfflineLicenseStatus(engineConfig.homeDir),
+      getReviewBaseUrl: () => `http://127.0.0.1:${cfg.port}`,
+    });
+    if (action === "list") {
+      const [rules, history] = await Promise.all([
+        engine.store.list(),
+        engine.ledger.getHistory(),
+      ]);
+      if (cfg.json) {
+        console.log(JSON.stringify({ rules, history }, null, 2));
+      } else if (rules.length === 0) {
+        console.log("No automation rules configured.");
+      } else {
+        for (const r of rules) {
+          console.log(
+            `  [${r.enabled ? "ON" : "OFF"}] ${r.id} (${r.trigger.type}) recipe=${r.recipeId} dir=${r.trigger.relDir || "."}/${r.trigger.glob}`,
+          );
+        }
+      }
+      return;
+    }
+    const id = cfg.positional[1];
+    if (!id) {
+      throw new Error(`Usage: dabang-local automations ${action} <rule-id>`);
+    }
+    if (action === "dry-run") {
+      const rule = await engine.store.get(id);
+      if (!rule) throw new Error(`Automation rule '${id}' not found.`);
+      const preview = await engine.dryRun(rule);
+      console.log(JSON.stringify(preview, null, 2));
+      return;
+    }
+    if (action === "enable" || action === "disable") {
+      const rule = await engine.store.get(id);
+      if (!rule) throw new Error(`Automation rule '${id}' not found.`);
+      const updated = await engine.createOrUpdateRule({
+        ...rule,
+        enabled: action === "enable",
+      });
+      console.log(JSON.stringify({ ok: true, rule: updated }, null, 2));
+      return;
+    }
+    if (action === "delete") {
+      const ok = await engine.deleteRule(id);
+      console.log(JSON.stringify({ ok, id }, null, 2));
+      return;
+    }
+    throw new Error(`Unknown automations action "${action}".`);
+  }
+
   if (
     cfg.command === "validate" ||
     cfg.command === "plan" ||
@@ -324,7 +643,7 @@ async function main(): Promise<void> {
         `Missing recipe file or template ID for '${cfg.command}'.`,
       );
     }
-    const loadedRecipe = await resolveRecipeInput(target);
+    const loadedRecipe = await resolveRecipeInput(target, recipeStore);
     if (!loadedRecipe.ok) {
       const errOut = {
         ok: false,
@@ -530,7 +849,10 @@ async function main(): Promise<void> {
     studioDistDir: cfg.studioDistDir ?? defaultStudioDistDir(),
     presets,
     trustStore,
+    recipeStore,
   });
+
+  await bundle.automations.start();
 
   const engines = await detectAllLocalEngines(engineConfig);
   const server = Bun.serve({
@@ -540,6 +862,7 @@ async function main(): Promise<void> {
   });
 
   const shutdown = () => {
+    void bundle.automations.shutdown();
     bundle.downloads.cancelAll();
     terminateActiveChildren();
     void server.stop(true);

@@ -9,11 +9,12 @@ Dabang Local is a **deterministic, local-first execution harness** that lets you
 
 ## Core Operating Loop (Follow in Order)
 
-1. **Discover available adapters & typed contracts**
-   - MCP: call `dabang_list_adapters` (and `dabang_list_workspace_files` if you need to inspect input paths).
-   - CLI: run `dabang-local adapters list --dir <workspace> --json`.
+1. **Discover available adapters, saved recipes & typed contracts**
+   - MCP: call `dabang_list_adapters` and `dabang_list_recipes` (reuse the user's saved recipes by ID whenever one already fits — 0-token, deterministic!).
+   - CLI: run `dabang-local adapters list --dir <workspace> --json` and `dabang-local recipes list --json`.
 2. **Compile a declarative Recipe v2 DAG (`.yaml` or `.json`)**
-   - Prefer an existing template (`video-subtitles-translate-burn`) or starter recipe in [`examples/`](./examples/) (`docs-to-markdown-digest`, `image-batch-webp-watermark`, `image-ocr-summary`, `pdf-ocr-optimize`), or author a compact YAML recipe (`version: 2`) wiring `$input.<slot>` and `$steps.<id>.output`.
+   - Prefer an existing saved recipe ID, builtin template (`video-subtitles-translate-burn`), or starter recipe in [`examples/`](./examples/) (`docs-to-markdown-digest`, `image-batch-webp-watermark`, `image-ocr-summary`, `pdf-ocr-optimize`), or author a compact YAML recipe (`version: 2`) wiring `$input.<slot>` and `$steps.<id>.output`.
+   - When the user asks to save a verified recipe for reuse, call `dabang_save_recipe` (or `dabang-local recipes save <file>`).
    - Keep recipes strictly declarative — never write arbitrary bash/Python glue when a Recipe DAG fits.
    - See [references/recipe-syntax.md](./references/recipe-syntax.md) for the exact grammar and examples.
 3. **Statically validate BEFORE executing (0-token self-repair)**
