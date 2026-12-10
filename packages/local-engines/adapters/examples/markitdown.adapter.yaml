@@ -1,0 +1,29 @@
+apiVersion: dabang.dev/adapter/v1
+id: markitdown
+name: MarkItDown Document Converter (Community Example)
+description: Convert PDFs, Office files, and HTML into Markdown via locally installed Microsoft MarkItDown CLI.
+license: MIT
+transport: cli
+permissions:
+  filesystem: workspace-only
+  network: none
+
+detect:
+  envOverride: DABANG_MARKITDOWN_PATH
+  binary: markitdown
+  versionArgs: ["--version"]
+  installHint: "Install via `pipx install markitdown` or `uv tool install markitdown`."
+
+capabilities:
+  - id: markitdown.to-markdown
+    description: Convert a local PDF or Office file to Markdown using markitdown.
+    input: file-ref
+    output: text
+    outputMime: text/markdown
+    optionsSchema:
+      type: object
+      properties: {}
+    exec:
+      argv: ["{{in.path}}", "-o", "{{out.path}}"]
+      outputExt: ".md"
+      timeoutSec: 180

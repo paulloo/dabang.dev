@@ -19,7 +19,21 @@ export type JobProgressEvent =
       stepCount: number;
       capabilityId: string;
     }
-  | { type: "step-progress"; index: number; stepIndex: number; pct: number }
+  | {
+      type: "step-progress";
+      index: number;
+      stepIndex: number;
+      pct: number;
+      detail?: string;
+    }
+  | {
+      type: "log";
+      index: number;
+      stepIndex?: number;
+      level: "info" | "warn" | "error";
+      message: string;
+      ts: number;
+    }
   | { type: "item-done"; index: number; outputs: readonly JobOutputRef[] }
   | {
       type: "item-error";

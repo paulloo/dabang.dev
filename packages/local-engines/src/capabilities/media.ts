@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { EngineId } from "@repo/workflow-core";
+import type { EngineId, Kind } from "@repo/workflow-core";
 
 export const extractAudioOptionsSchema = z.object({
   sampleRate: z
@@ -60,7 +60,7 @@ export const translateSubtitlesOptionsSchema = z.object({
     .int()
     .min(1)
     .max(50)
-    .default(20)
+    .default(8)
     .describe("Number of subtitle cues translated per local LLM request."),
   model: z
     .string()
@@ -83,7 +83,7 @@ export const summarizeTranscriptOptionsSchema = z.object({
     .default("same")
     .describe("Summary language ('same' keeps the transcript language)."),
   style: z
-    .enum(["meeting-notes", "bullet-summary"])
+    .enum(["meeting-notes", "bullet-summary", "executive-brief"])
     .default("meeting-notes")
     .describe("Markdown summary layout style."),
   model: z
@@ -160,6 +160,9 @@ export type NativeCapabilityDescriptor = {
   description: string;
   runtime: "native-only" | "any";
   requiredEngines: readonly EngineId[];
+  input?: Kind;
+  inputs?: Readonly<Record<string, Kind>>;
+  output: Kind;
   optionsSchema: z.ZodType;
 };
 
@@ -172,7 +175,20 @@ export const NATIVE_CAPABILITY_DESCRIPTORS: readonly NativeCapabilityDescriptor[
         "Extract uncompressed mono PCM WAV audio from a local video or audio file using native FFmpeg.",
       runtime: "native-only",
       requiredEngines: ["ffmpeg"],
+      input: "file-ref",
+      output: "file-ref",
       optionsSchema: extractAudioOptionsSchema,
+    },
+    {
+      id: "ffmpeg.mux-subtitles",
+      title: "Mux / Burn Subtitles (FFmpeg)",
+      description:
+        "Soft-mux or burn subtitles back into a source video file using native FFmpeg.",
+      runtime: "native-only",
+      requiredEngines: ["ffmpeg"],
+      inputs: { video: "file-ref", subtitles: "subtitles" },
+      output: "file-ref",
+      optionsSchema: muxSubtitlesOptionsSchema,
     },
     {
       id: "ffmpeg.transcode",
@@ -181,6 +197,8 @@ export const NATIVE_CAPABILITY_DESCRIPTORS: readonly NativeCapabilityDescriptor[
         "Resize and compress a local video file with native FFmpeg (H.264 + AAC) without browser memory limits.",
       runtime: "native-only",
       requiredEngines: ["ffmpeg"],
+      input: "file-ref",
+      output: "file-ref",
       optionsSchema: transcodeVideoOptionsSchema,
     },
     {
@@ -190,24 +208,30 @@ export const NATIVE_CAPABILITY_DESCRIPTORS: readonly NativeCapabilityDescriptor[
         "Transcribe a local audio or video file into timestamped SRT/VTT subtitles offline using whisper.cpp.",
       runtime: "native-only",
       requiredEngines: ["whisper-cpp"],
+      input: "file-ref",
+      output: "subtitles",
       optionsSchema: whisperTranscribeOptionsSchema,
     },
     {
       id: "llm.translate-subtitles",
       title: "Translate Subtitles (Local LLM)",
       description:
-        "Translate an SRT/VTT subtitle file locally via Ollama or LM Studio while preserving timestamps.",
+        "Translate an SRT/VTT subtitle file locally via Ollama, LM Studio, or Strata while preserving timestamps.",
       runtime: "native-only",
       requiredEngines: ["ollama-compat"],
+      input: "subtitles",
+      output: "subtitles",
       optionsSchema: translateSubtitlesOptionsSchema,
     },
     {
       id: "llm.summarize-transcript",
-      title: "Summarize Transcript (Local LLM)",
+      title: "Summarize Transcript or Document (Local LLM)",
       description:
-        "Summarize a transcript or subtitle file into structured Markdown notes via local Ollama or LM Studio.",
+        "Summarize a transcript, subtitle file, or Markdown document into structured Markdown notes via local Ollama, LM Studio, or Strata.",
       runtime: "native-only",
       requiredEngines: ["ollama-compat"],
+      input: "text",
+      output: "text",
       optionsSchema: summarizeTranscriptOptionsSchema,
     },
     {
@@ -217,6 +241,8 @@ export const NATIVE_CAPABILITY_DESCRIPTORS: readonly NativeCapabilityDescriptor[
         "Losslessly strip EXIF, GPS, XMP, and comment metadata from a local JPEG, PNG, or WebP image.",
       runtime: "any",
       requiredEngines: [],
+      input: "file-ref",
+      output: "file-ref",
       optionsSchema: stripExifOptionsSchema,
     },
     {
@@ -226,6 +252,8 @@ export const NATIVE_CAPABILITY_DESCRIPTORS: readonly NativeCapabilityDescriptor[
         "Resize a local JPEG/PNG image and encode it to WebP locally using Rust/Wasm (no browser required).",
       runtime: "any",
       requiredEngines: [],
+      input: "file-ref",
+      output: "file-ref",
       optionsSchema: optimizeImageWasmOptionsSchema,
     },
   ];

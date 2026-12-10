@@ -4,13 +4,18 @@ import { useCallback, useEffect, useState } from "react";
 import { NativeOnlyBanner } from "../components/local-runtime/NativeOnlyBanner";
 import {
   cancelLocalEngineDownload,
+  fetchLocalAdapters,
   fetchLocalEngines,
   isLocalRuntimeHosted,
   setLocalSessionToken,
   startLocalEngineDownload,
   subscribeEngineDownloads,
+  trustLocalAdapter,
   type EngineDownloadSnapshot,
+  type HardwareProfileInfo,
+  type LocalAdapterSummary,
   type LocalEngineInfo,
+  type LocalLlmProviderInfo,
   type WhisperCatalogItem,
 } from "../lib/runtime-client";
 
@@ -39,6 +44,12 @@ const enginesMessages = defineMessages({
       "Open the tokenized URL printed in your terminal, or paste the Session Token below to connect.",
     tokenPlaceholder: "Paste Session Token from terminal…",
     connect: "Connect",
+    hardwareTitle: "Hardware Advisor",
+    recommendedWhisper: "Recommended Whisper",
+    recommendedLlm: "Recommended Local LLM",
+    adaptersTitle: "Declarative & Local Adapters",
+    approveTrust: "Approve & Trust",
+    llmProviders: "Local LLM Providers",
   },
   zh: {
     title: "本地引擎",
@@ -64,6 +75,12 @@ const enginesMessages = defineMessages({
       "请直接打开终端打印的「Open Studio」带 Token 链接，或把终端里的 Session Token 粘贴到下方连接。",
     tokenPlaceholder: "粘贴终端输出的 Session Token…",
     connect: "连接",
+    hardwareTitle: "硬件与模型档位建议",
+    recommendedWhisper: "推荐 Whisper 模型",
+    recommendedLlm: "推荐本地 LLM 档位",
+    adaptersTitle: "声明式与本地适配器（Adapters）",
+    approveTrust: "确认并信任",
+    llmProviders: "本地大模型服务探测",
   },
 });
 
@@ -71,6 +88,9 @@ export function EnginesPage() {
   const m = useMessages(enginesMessages);
   const localHosted = isLocalRuntimeHosted();
   const [engines, setEngines] = useState<LocalEngineInfo[]>([]);
+  const [llmProviders, setLlmProviders] = useState<LocalLlmProviderInfo[]>([]);
+  const [hardware, setHardware] = useState<HardwareProfileInfo | null>(null);
+  const [adapters, setAdapters] = useState<LocalAdapterSummary[]>([]);
   const [catalog, setCatalog] = useState<WhisperCatalogItem[]>([]);
   const [downloads, setDownloads] = useState<
     Record<string, EngineDownloadSnapshot>
@@ -83,9 +103,15 @@ export function EnginesPage() {
     if (!localHosted) return;
     setError(null);
     try {
-      const res = await fetchLocalEngines();
+      const [res, adaptersRes] = await Promise.all([
+        fetchLocalEngines(),
+        fetchLocalAdapters().catch(() => ({ adapters: [], loadErrors: [] })),
+      ]);
       setNeedsAuth(false);
       setEngines(res.engines);
+      setLlmProviders(res.llmProviders);
+      setHardware(res.hardware);
+      setAdapters(adaptersRes.adapters);
       setCatalog(res.whisperCatalog);
       setDownloads(
         Object.fromEntries(res.activeDownloads.map((d) => [d.assetId, d])),
@@ -201,6 +227,34 @@ export function EnginesPage() {
       ) : (
         <>
           {error && <p role="alert">{error}</p>}
+          {hardware && (
+            <section
+              className="wf-panel"
+              style={{ padding: "1rem", display: "grid", gap: "0.4rem" }}
+            >
+              <strong>{m.hardwareTitle}</strong>
+              <div style={{ fontSize: "0.85rem", opacity: 0.85 }}>
+                {hardware.platform}/{hardware.arch} · {hardware.totalMemoryGb}{" "}
+                GB RAM · {hardware.accelerator.toUpperCase()}
+              </div>
+              <div style={{ fontSize: "0.85rem" }}>
+                {m.recommendedWhisper}:{" "}
+                <code>{hardware.recommendedWhisperModel}</code> ·{" "}
+                {m.recommendedLlm}: <code>{hardware.recommendedLlmTier}</code>
+              </div>
+              {llmProviders.length > 0 && (
+                <div style={{ fontSize: "0.8rem", opacity: 0.8 }}>
+                  {m.llmProviders}:{" "}
+                  {llmProviders
+                    .map(
+                      (p) =>
+                        `${p.provider} (${p.available ? m.ready : m.missing})`,
+                    )
+                    .join(" · ")}
+                </div>
+              )}
+            </section>
+          )}
           <div style={{ display: "grid", gap: "1rem" }}>
             {engines.map((engine) => (
               <article
@@ -308,6 +362,50 @@ export function EnginesPage() {
                   </div>
                 );
               })}
+            </section>
+          )}
+          {adapters.length > 0 && (
+            <section
+              className="wf-panel"
+              style={{ padding: "1rem", display: "grid", gap: "0.65rem" }}
+            >
+              <h2>{m.adaptersTitle}</h2>
+              {adapters.map((adapter) => (
+                <div
+                  key={adapter.id}
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    gap: "0.75rem",
+                    flexWrap: "wrap",
+                  }}
+                >
+                  <div>
+                    <strong>{adapter.id}</strong>{" "}
+                    <small style={{ opacity: 0.75 }}>
+                      ({adapter.transport} · {adapter.trust})
+                    </small>
+                    <div style={{ fontSize: "0.8rem", opacity: 0.75 }}>
+                      fs={adapter.permissions.filesystem} · net=
+                      {adapter.permissions.network} ·{" "}
+                      {adapter.capabilities.map((c) => c.id).join(", ")}
+                    </div>
+                  </div>
+                  {(adapter.trust === "untrusted" ||
+                    adapter.trust === "hash-mismatch") && (
+                    <button
+                      type="button"
+                      className="wf-btn-primary"
+                      onClick={() => {
+                        void trustLocalAdapter(adapter.id).then(() => load());
+                      }}
+                    >
+                      {m.approveTrust}
+                    </button>
+                  )}
+                </div>
+              ))}
             </section>
           )}
         </>

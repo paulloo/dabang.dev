@@ -1,0 +1,43 @@
+apiVersion: dabang.dev/adapter/v1
+id: pandoc
+name: Pandoc Document Converter
+description: Convert local documents (DOCX, HTML, EPUB, RTF, ODT) to clean GitHub-Flavored Markdown offline using user-installed Pandoc.
+license: GPL-2.0-or-later
+transport: cli
+permissions:
+  filesystem: workspace-only
+  network: none
+
+detect:
+  envOverride: DABANG_PANDOC_PATH
+  binary: pandoc
+  versionArgs: ["--version"]
+  versionRegex: "pandoc(?:\\.exe)?\\s+([0-9.]+)"
+  installHint: "Install via `brew install pandoc`, `winget install JohnMacFarlane.Pandoc`, or https://pandoc.org/installing.html"
+
+capabilities:
+  - id: pandoc.to-markdown
+    description: Convert a local document (DOCX/HTML/EPUB/RTF) to clean GitHub-Flavored Markdown.
+    input: file-ref
+    output: text
+    outputMime: text/markdown
+    optionsSchema:
+      type: object
+      properties:
+        wrap:
+          type: string
+          enum: ["auto", "none", "preserve"]
+          default: "none"
+          description: Line wrapping behavior in generated Markdown.
+    exec:
+      argv:
+        [
+          "{{in.path}}",
+          "-t",
+          "gfm",
+          "--wrap={{opt.wrap}}",
+          "-o",
+          "{{out.path}}",
+        ]
+      outputExt: ".md"
+      timeoutSec: 120

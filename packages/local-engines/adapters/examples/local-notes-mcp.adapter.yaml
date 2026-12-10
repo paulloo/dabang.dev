@@ -1,0 +1,33 @@
+apiVersion: dabang.dev/adapter/v1
+id: mcp:local-notes
+name: Local Notes MCP Bridge (Example)
+description: Forward structured Markdown digests into any local stdio MCP server without writing TypeScript code.
+license: MIT
+transport: external-mcp
+permissions:
+  filesystem: declared-by-server
+  network: none
+
+server:
+  mode: stdio
+  command: "bun"
+  args: ["run", "{{workspace.root}}/scripts/local-notes-mcp.ts"]
+
+capabilities:
+  - id: mcp:local-notes.save_digest
+    mcpTool: save_note
+    description: Save a Markdown digest via an external local MCP server.
+    input: text
+    output: json
+    optionsSchema:
+      type: object
+      properties:
+        folder:
+          type: string
+          default: "dabang-digests"
+          description: Target logical folder name inside the notes server.
+    argMapping:
+      title: "{{in.name}}"
+      content: "{{in.content}}"
+      folder: "{{opt.folder}}"
+    timeoutSec: 60

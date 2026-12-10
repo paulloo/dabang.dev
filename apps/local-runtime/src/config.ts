@@ -1,9 +1,20 @@
 import path from "node:path";
 
-export type CliCommand = "serve" | "mcp" | "doctor" | "help";
+export type CliCommand =
+  | "serve"
+  | "mcp"
+  | "doctor"
+  | "validate"
+  | "plan"
+  | "run"
+  | "trust"
+  | "adapters"
+  | "help";
 
 export type RuntimeCliConfig = {
   command: CliCommand;
+  /** First positional argument (e.g. recipe path, adapter id, or `list` sub-verb). */
+  positional: string[];
   dirs: string[];
   host: string;
   port: number;
@@ -14,6 +25,12 @@ export type RuntimeCliConfig = {
   devProxy?: string;
   concurrency: number;
   json: boolean;
+  inputs: string[];
+  outputSubdir?: string;
+  params: Record<string, string | number | boolean>;
+  approveDestructive: boolean;
+  revoke: boolean;
+  list: boolean;
 };
 
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1"]);
@@ -22,26 +39,48 @@ export function isLoopbackHost(host: string): boolean {
   return LOOPBACK_HOSTS.has(host.trim().toLowerCase());
 }
 
+function parseParamPair(raw: string): [string, string | number | boolean] {
+  const eq = raw.indexOf("=");
+  if (eq <= 0) {
+    throw new Error(`Invalid --param "${raw}": expected key=value.`);
+  }
+  const key = raw.slice(0, eq).trim();
+  const valRaw = raw.slice(eq + 1);
+  if (valRaw === "true") return [key, true];
+  if (valRaw === "false") return [key, false];
+  if (/^-?\d+(?:\.\d+)?$/.test(valRaw)) return [key, Number(valRaw)];
+  return [key, valRaw];
+}
+
+const VALID_COMMANDS = new Set<string>([
+  "serve",
+  "mcp",
+  "doctor",
+  "validate",
+  "plan",
+  "run",
+  "trust",
+  "adapters",
+  "help",
+]);
+
 export function parseCliArgs(
   argv: readonly string[],
   env: NodeJS.ProcessEnv = process.env,
 ): RuntimeCliConfig {
   const args = [...argv];
   let command: CliCommand = "serve";
-  if (
-    args[0] === "serve" ||
-    args[0] === "mcp" ||
-    args[0] === "doctor" ||
-    args[0] === "help" ||
-    args[0] === "--help" ||
-    args[0] === "-h"
-  ) {
-    const first = args.shift()!;
-    command =
-      first === "--help" || first === "-h" ? "help" : (first as CliCommand);
+  if (args[0] === "--help" || args[0] === "-h") {
+    args.shift();
+    command = "help";
+  } else if (args[0] && VALID_COMMANDS.has(args[0])) {
+    command = args.shift() as CliCommand;
   }
 
+  const positional: string[] = [];
   const dirs: string[] = [];
+  const inputs: string[] = [];
+  const params: Record<string, string | number | boolean> = {};
   let host = env.DABANG_HOST?.trim() || "127.0.0.1";
   let port = Number(env.DABANG_PORT || 4173);
   let authToken = env.DABANG_AUTH_TOKEN?.trim() || undefined;
@@ -51,6 +90,10 @@ export function parseCliArgs(
   let devProxy = env.DABANG_DEV_PROXY?.trim() || undefined;
   let concurrency = Number(env.DABANG_CONCURRENCY || 1);
   let json = false;
+  let outputSubdir: string | undefined;
+  let approveDestructive = false;
+  let revoke = false;
+  let list = false;
 
   for (let i = 0; i < args.length; i++) {
     const flag = args[i]!;
@@ -79,15 +122,35 @@ export function parseCliArgs(
       concurrency = Math.max(1, Math.floor(Number(next())));
     } else if (flag === "--json") {
       json = true;
+    } else if (flag === "--input" || flag === "-i") {
+      inputs.push(next());
+    } else if (flag === "--out" || flag === "-o") {
+      outputSubdir = next();
+    } else if (flag === "--param") {
+      const [k, v] = parseParamPair(next());
+      params[k] = v;
+    } else if (flag === "--approve-destructive") {
+      approveDestructive = true;
+    } else if (flag === "--revoke") {
+      revoke = true;
+    } else if (flag === "--list") {
+      list = true;
     } else if (flag === "--help" || flag === "-h") {
       command = "help";
+    } else if (!flag.startsWith("-")) {
+      positional.push(flag);
     }
   }
 
   if (dirs.length === 0 && env.DABANG_WORKSPACE_DIR?.trim()) {
     dirs.push(path.resolve(env.DABANG_WORKSPACE_DIR.trim()));
   }
-  if (dirs.length === 0 && command !== "doctor" && command !== "help") {
+  if (
+    dirs.length === 0 &&
+    command !== "doctor" &&
+    command !== "help" &&
+    command !== "trust"
+  ) {
     dirs.push(process.cwd());
   }
 
@@ -104,6 +167,7 @@ export function parseCliArgs(
 
   return {
     command,
+    positional,
     dirs,
     host,
     port,
@@ -115,5 +179,11 @@ export function parseCliArgs(
     concurrency:
       Number.isFinite(concurrency) && concurrency >= 1 ? concurrency : 1,
     json,
+    inputs,
+    outputSubdir,
+    params,
+    approveDestructive,
+    revoke,
+    list,
   };
 }

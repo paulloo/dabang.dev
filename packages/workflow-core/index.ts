@@ -1,20 +1,26 @@
+export { ALL_KINDS } from "./src/kinds";
 export type {
   AnyValue,
   BytesValue,
   FileRefValue,
+  FileSetValue,
   ImageValue,
+  JsonValue,
   Kind,
   KindValue,
+  NamedInputMap,
   SubtitlesValue,
   TextValue,
 } from "./src/kinds";
 export { WORKFLOW_ERROR_CODES, codeOf, failure } from "./src/errors";
 export type { WorkflowErrorCode } from "./src/errors";
-export { defineCapability } from "./src/capability";
+export { BUILTIN_ENGINE_IDS, defineCapability } from "./src/capability";
 export type {
   AnyCapability,
+  BuiltinEngineId,
   Capability,
   CapabilityRuntime,
+  CapabilitySpec,
   Codecs,
   EngineId,
   ImageFormat,
@@ -78,12 +84,50 @@ export { FORMAT_INFO, baseName, withExtension } from "./src/filename";
 export { ASPECTS, aspectRatio, planFit, planResize } from "./src/geometry";
 export type { Aspect, FitMode, FitPlan, ResizePlan } from "./src/geometry";
 export {
+  identifierSchema,
+  kindSchema,
+  normalizeWorkflowToRecipe,
+  parseParamReference,
+  parseValueReference,
+  recipeInputDefSchema,
+  recipeOutputDefSchema,
+  recipeParamDefSchema,
+  recipeStepSchema,
+  recipeV2Schema,
+  resolveStepOptions,
+} from "./src/recipe";
+export type {
+  ParsedReference,
+  RecipeInputDef,
+  RecipeOutputDef,
+  RecipeParamDef,
+  RecipeStep,
+  RecipeV2,
+} from "./src/recipe";
+export { validateRecipe } from "./src/dag-validator";
+export type {
+  EngineAvailability,
+  RecipeValidationResult,
+  SensitiveAction,
+  ValidateRecipeContext,
+  ValidationDiagnostic,
+} from "./src/dag-validator";
+export { runRecipeDag } from "./src/dag-runner";
+export type {
+  DagOutputRecord,
+  DagStepExecutor,
+  DagStepRecord,
+  RunRecipeDagArgs,
+  RunRecipeDagResult,
+} from "./src/dag-runner";
+export {
   ALL_WORKFLOW_TEMPLATES,
   NATIVE_MEDIA_TEMPLATES,
   WORKFLOW_TEMPLATES,
   findAnyTemplate,
   findTemplate,
 } from "./src/templates/index";
+export { videoSubtitlesTranslateBurnRecipe } from "./src/templates/native-media";
 export {
   REMOVE_BACKGROUND_STEP,
   effectiveWorkflow,

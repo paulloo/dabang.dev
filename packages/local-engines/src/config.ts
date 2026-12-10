@@ -7,6 +7,7 @@ import type { LocalEngineConfig } from "./types";
 export const DEFAULT_LLM_ENDPOINTS = [
   "http://127.0.0.1:11434",
   "http://127.0.0.1:1234",
+  "http://127.0.0.1:8080",
 ] as const;
 
 const persistedConfigSchema = z

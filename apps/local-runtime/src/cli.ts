@@ -1,35 +1,95 @@
 #!/usr/bin/env bun
+import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  adviseHardwareProfile,
   detectAllLocalEngines,
+  detectLocalLlmProviders,
   loadLocalEngineConfig,
   terminateActiveChildren,
 } from "@repo/local-engines";
+import {
+  ALL_WORKFLOW_TEMPLATES,
+  normalizeWorkflowToRecipe,
+  videoSubtitlesTranslateBurnRecipe,
+  type RecipeV2,
+} from "@repo/workflow-core";
+import { parseRecipeText } from "@repo/workflow-core/recipe-yaml";
 import { isLoopbackHost, parseCliArgs } from "./config";
+import {
+  buildHarnessCatalog,
+  validateRecipeWithHarness,
+} from "./harness/registry";
+import { JobManager } from "./jobs/manager";
 import { loadPresetsMap, McpRegistryBridge } from "./mcp/registry-bridge";
 import { DabangMcpServer } from "./mcp/server";
 import { runMcpStdio } from "./mcp/stdio";
-import { createLocalRuntimeApp, RUNTIME_VERSION } from "./server/app";
+import { TrustStore } from "./security/trust-store";
 import { WorkspaceGuard } from "./security/workspace-guard";
+import { createLocalRuntimeApp, RUNTIME_VERSION } from "./server/app";
 
 const HELP_TEXT = `
-Dabang Local Runtime v${RUNTIME_VERSION}
+Dabang Local Runtime v${RUNTIME_VERSION} — AI-First Local Workflow Harness
 
 Usage:
-  dabang-local serve [--dir <path>] [--host 127.0.0.1] [--port 4173] [--auth-token <token>] [--presets <file>]
-  dabang-local mcp   [--dir <path>] [--presets <file>]
-  dabang-local doctor [--json]
+  dabang-local serve    [--dir <path>] [--host 127.0.0.1] [--port 4173] [--auth-token <token>] [--presets <file>]
+  dabang-local mcp      [--dir <path>] [--presets <file>]
+  dabang-local doctor   [--json]
+  dabang-local adapters [list] [--dir <path>] [--json]
+  dabang-local trust    <adapter-id-or-path> [--dir <path>] [--revoke] [--list] [--json]
+  dabang-local validate <recipe.yaml|template-id> [--dir <path>] [--param k=v] [--approve-destructive] [--json]
+  dabang-local plan     <recipe.yaml|template-id> --dir <path> [--input <glob>] [--param k=v] [--json]
+  dabang-local run      <recipe.yaml|template-id> --dir <path> [--input <glob>] [--out <relDir>] [--param k=v] [--approve-destructive] [--json]
 
 Security:
   - Default bind is 127.0.0.1 with an ephemeral per-session token.
   - Non-loopback hosts (e.g. --host 0.0.0.0) require --auth-token or DABANG_AUTH_TOKEN.
   - Only files inside explicit --dir roots are accessible.
+  - Non-builtin declarative adapters require explicit SHA-256 pinned approval via \`dabang-local trust\`.
 `.trim();
 
 function defaultStudioDistDir(): string {
   const here = path.dirname(fileURLToPath(import.meta.url));
   return path.resolve(here, "../../studio/dist");
+}
+
+async function resolveRecipeInput(
+  target: string,
+): Promise<
+  { ok: true; data: unknown; label: string } | { ok: false; message: string }
+> {
+  if (target === videoSubtitlesTranslateBurnRecipe.id) {
+    return {
+      ok: true,
+      data: videoSubtitlesTranslateBurnRecipe,
+      label: target,
+    };
+  }
+  const tpl = ALL_WORKFLOW_TEMPLATES.find((t) => t.id === target);
+  if (tpl) {
+    const normalized: RecipeV2 = normalizeWorkflowToRecipe(tpl.workflow, {
+      inputKind: tpl.runtime === "native-only" ? "file-ref" : "bytes",
+      accept: tpl.acceptedExtensions,
+      description: tpl.description.en,
+    });
+    return { ok: true, data: normalized, label: tpl.id };
+  }
+
+  try {
+    const raw = await readFile(path.resolve(target), "utf8");
+    const ext = path.extname(target).toLowerCase();
+    const parsed = parseRecipeText(raw, ext === ".json" ? "json" : "yaml");
+    if (!parsed.ok) {
+      return { ok: false, message: parsed.message };
+    }
+    return { ok: true, data: parsed.data, label: target };
+  } catch (error) {
+    return {
+      ok: false,
+      message: error instanceof Error ? error.message : String(error),
+    };
+  }
 }
 
 async function main(): Promise<void> {
@@ -40,15 +100,22 @@ async function main(): Promise<void> {
   }
 
   const engineConfig = await loadLocalEngineConfig();
+  const trustStore = new TrustStore(engineConfig.homeDir);
 
   if (cfg.command === "doctor") {
-    const engines = await detectAllLocalEngines(engineConfig);
+    const [engines, llmProviders] = await Promise.all([
+      detectAllLocalEngines(engineConfig),
+      detectLocalLlmProviders(engineConfig),
+    ]);
+    const hardware = adviseHardwareProfile({ engines });
     if (cfg.json) {
       console.log(
         JSON.stringify(
           {
             version: RUNTIME_VERSION,
             homeDir: engineConfig.homeDir,
+            hardware,
+            llmProviders,
             engines,
           },
           null,
@@ -59,6 +126,12 @@ async function main(): Promise<void> {
     }
     console.log(`Dabang Local Runtime v${RUNTIME_VERSION}`);
     console.log(`Home: ${engineConfig.homeDir}`);
+    console.log(
+      `Hardware: ${hardware.platform}/${hardware.arch} · ${hardware.totalMemoryGb} GB RAM · ${hardware.accelerator.toUpperCase()}`,
+    );
+    console.log(
+      `Recommended: Whisper=${hardware.recommendedWhisperModel} · LLM=${hardware.recommendedLlmTier}`,
+    );
     for (const eng of engines) {
       const icon = eng.available ? "OK" : "MISSING";
       const detail = eng.available
@@ -69,11 +142,300 @@ async function main(): Promise<void> {
     return;
   }
 
+  if (cfg.command === "trust") {
+    await trustStore.load();
+    if (cfg.list || cfg.positional.length === 0) {
+      const list = trustStore.list();
+      if (cfg.json) {
+        console.log(JSON.stringify({ trusted: list }, null, 2));
+      } else if (list.length === 0) {
+        console.log("No non-builtin adapters trusted yet.");
+      } else {
+        for (const item of list) {
+          console.log(
+            `  [TRUSTED] ${item.id} (${item.transport}) sha256=${item.sha256.slice(0, 12)}...`,
+          );
+        }
+      }
+      return;
+    }
+
+    const target = cfg.positional[0]!;
+    if (cfg.revoke) {
+      const removed = await trustStore.revoke(target);
+      if (cfg.json) {
+        console.log(JSON.stringify({ revoked: removed, id: target }, null, 2));
+      } else {
+        console.log(
+          removed
+            ? `Revoked trust for adapter '${target}'.`
+            : `Adapter '${target}' was not in the trust store.`,
+        );
+      }
+      return;
+    }
+
+    const wsDirs = cfg.dirs.length > 0 ? cfg.dirs : [process.cwd()];
+    const ws = await WorkspaceGuard.create(wsDirs);
+    const catalog = await buildHarnessCatalog(ws, engineConfig, trustStore);
+    const resolvedTargetPath = path.resolve(target);
+    const found =
+      catalog.declarativeAdapters.get(target) ??
+      Array.from(catalog.declarativeAdapters.values()).find(
+        (a) => path.resolve(a.filePath) === resolvedTargetPath,
+      );
+    if (!found) {
+      throw new Error(
+        `Adapter '${target}' not found in builtin, workspace (.dabang/adapters), or ~/.dabang/adapters.`,
+      );
+    }
+    const entry = await trustStore.trust(found);
+    if (cfg.json) {
+      console.log(JSON.stringify({ trusted: entry }, null, 2));
+    } else {
+      console.log(`Trusted adapter '${entry.id}' (${entry.transport})`);
+      console.log(`  File:        ${entry.sourcePath}`);
+      console.log(`  SHA-256:     ${entry.sha256}`);
+      console.log(
+        `  Permissions: filesystem=${entry.permissions.filesystem}, network=${entry.permissions.network}`,
+      );
+    }
+    return;
+  }
+
   const workspace = await WorkspaceGuard.create(cfg.dirs);
   const presets = await loadPresetsMap(cfg.presetsPath);
 
+  if (cfg.command === "adapters") {
+    const catalog = await buildHarnessCatalog(
+      workspace,
+      engineConfig,
+      trustStore,
+    );
+    if (cfg.json) {
+      console.log(
+        JSON.stringify(
+          {
+            adapters: catalog.summaries,
+            loadErrors: catalog.loadErrors,
+          },
+          null,
+          2,
+        ),
+      );
+      return;
+    }
+    for (const adapter of catalog.summaries) {
+      const avail = adapter.available ? "READY" : "MISSING";
+      console.log(
+        `[${avail}] ${adapter.id} (${adapter.transport} · trust=${adapter.trust})`,
+      );
+      for (const cap of adapter.capabilities) {
+        const inDesc = cap.inputs
+          ? `{${Object.entries(cap.inputs)
+              .map(([k, v]) => `${k}:${v}`)
+              .join(", ")}}`
+          : (cap.input ?? "any");
+        console.log(`    - ${cap.id}: ${inDesc} -> ${cap.output}`);
+      }
+    }
+    return;
+  }
+
+  if (
+    cfg.command === "validate" ||
+    cfg.command === "plan" ||
+    cfg.command === "run"
+  ) {
+    const target = cfg.positional[0];
+    if (!target) {
+      throw new Error(
+        `Missing recipe file or template ID for '${cfg.command}'.`,
+      );
+    }
+    const loadedRecipe = await resolveRecipeInput(target);
+    if (!loadedRecipe.ok) {
+      const errOut = {
+        ok: false,
+        diagnostics: [
+          {
+            severity: "error",
+            code: "invalid_workflow",
+            hint: loadedRecipe.message,
+          },
+        ],
+      };
+      if (cfg.json) {
+        console.log(JSON.stringify(errOut, null, 2));
+      } else {
+        process.stderr.write(`Recipe parse error: ${loadedRecipe.message}\n`);
+      }
+      process.exit(1);
+    }
+
+    const catalog = await buildHarnessCatalog(
+      workspace,
+      engineConfig,
+      trustStore,
+    );
+    const validation = await validateRecipeWithHarness(
+      loadedRecipe.data,
+      catalog,
+      {
+        paramOverrides: cfg.params,
+        approveDestructive: cfg.approveDestructive,
+      },
+    );
+
+    if (cfg.command === "validate") {
+      if (cfg.json) {
+        console.log(JSON.stringify(validation, null, 2));
+      } else if (validation.ok) {
+        console.log(
+          `OK: ${validation.recipe?.id} (${validation.executionOrder.join(" -> ")})`,
+        );
+      } else {
+        for (const d of validation.diagnostics) {
+          console.error(
+            `[${d.severity.toUpperCase()}] ${d.code}${d.stepId ? ` @ ${d.stepId}` : ""}${d.field ? ` (${d.field})` : ""}: ${d.hint}`,
+          );
+        }
+      }
+      if (!validation.ok) process.exit(1);
+      return;
+    }
+
+    // Expand input globs (or auto-discover matching accept extensions when omitted).
+    let matchedFiles: string[] = [];
+    if (cfg.inputs.length > 0) {
+      matchedFiles = await workspace.expandGlobs(cfg.inputs);
+    } else if (validation.recipe) {
+      const firstInput = Object.values(validation.recipe.inputs)[0];
+      const accept = firstInput?.accept ?? [];
+      if (accept.length > 0) {
+        matchedFiles = await workspace.expandGlobs(
+          accept.map((ext) => `**/*${ext}`),
+        );
+      }
+    }
+
+    if (cfg.command === "plan") {
+      const planOut = {
+        ok: validation.ok,
+        recipeId: validation.recipe?.id ?? null,
+        executionOrder: validation.executionOrder,
+        requiredEngines: validation.requiredEngines,
+        resolvedParams: validation.resolvedParams,
+        matchedInputs: matchedFiles,
+        outputDir: cfg.outputSubdir ?? "dabang-output/<jobId>",
+        sensitiveActions: validation.sensitiveActions,
+        diagnostics: validation.diagnostics,
+      };
+      if (cfg.json) {
+        console.log(JSON.stringify(planOut, null, 2));
+      } else {
+        console.log(`Plan for ${planOut.recipeId ?? target}`);
+        console.log(`  Steps:   ${planOut.executionOrder.join(" -> ")}`);
+        console.log(
+          `  Engines: ${planOut.requiredEngines.join(", ") || "none"}`,
+        );
+        console.log(`  Inputs:  ${matchedFiles.length} file(s)`);
+        for (const d of validation.diagnostics) {
+          console.error(`  [${d.severity}] ${d.code}: ${d.hint}`);
+        }
+      }
+      if (!validation.ok) process.exit(1);
+      return;
+    }
+
+    // `run` command
+    if (!validation.ok || !validation.recipe) {
+      if (cfg.json) {
+        console.log(JSON.stringify(validation, null, 2));
+      } else {
+        for (const d of validation.diagnostics) {
+          console.error(`[${d.code}] ${d.hint}`);
+        }
+      }
+      process.exit(1);
+    }
+    if (matchedFiles.length === 0) {
+      const msg = "No matching input files found in authorized workspace.";
+      if (cfg.json) {
+        console.log(JSON.stringify({ ok: false, error: msg }, null, 2));
+      } else {
+        console.error(msg);
+      }
+      process.exit(1);
+    }
+
+    const jobs = new JobManager(
+      workspace,
+      engineConfig,
+      cfg.concurrency,
+      {},
+      trustStore,
+    );
+    const { jobId, outputDirRel } = jobs.submit({
+      targetType: "recipe",
+      targetId: validation.recipe.id,
+      inputs: matchedFiles.map((relPath) => ({ relPath })),
+      outputSubdir: cfg.outputSubdir,
+      options: validation.resolvedParams,
+      recipe: validation.recipe,
+      approveDestructive: cfg.approveDestructive,
+    });
+    const record = jobs.get(jobId)!;
+    await record.donePromise;
+    const manifest = await jobs.getReviewManifest(jobId);
+    const reviewUrl = `http://127.0.0.1:${cfg.port}/review/${jobId}`;
+    const hasErrors =
+      manifest?.items.some((i) => i.status === "error") ?? false;
+
+    if (cfg.json) {
+      console.log(
+        JSON.stringify(
+          {
+            ok: !hasErrors,
+            jobId,
+            outputDir: outputDirRel,
+            reviewUrl,
+            items: manifest?.items ?? [],
+          },
+          null,
+          2,
+        ),
+      );
+    } else {
+      console.log(`Job ${jobId} finished (${outputDirRel})`);
+      for (const item of manifest?.items ?? []) {
+        console.log(
+          `  [${item.status.toUpperCase()}] ${item.inputRelPath} -> ${item.outputs.map((o) => o.relPath).join(", ") || item.errorCode || ""}`,
+        );
+      }
+      console.log(`Review in Studio: ${reviewUrl}`);
+    }
+    if (hasErrors) process.exit(1);
+    return;
+  }
+
   if (cfg.command === "mcp") {
-    const bridge = new McpRegistryBridge(workspace, engineConfig, presets);
+    const jobs = new JobManager(
+      workspace,
+      engineConfig,
+      cfg.concurrency,
+      {},
+      trustStore,
+    );
+    const bridge = new McpRegistryBridge(
+      workspace,
+      engineConfig,
+      presets,
+      {},
+      jobs,
+      trustStore,
+      `http://127.0.0.1:${cfg.port}`,
+    );
     const server = new DabangMcpServer(bridge, {
       name: "dabang-local",
       version: RUNTIME_VERSION,
@@ -96,6 +458,7 @@ async function main(): Promise<void> {
     concurrency: cfg.concurrency,
     studioDistDir: cfg.studioDistDir ?? defaultStudioDistDir(),
     presets,
+    trustStore,
   });
 
   const engines = await detectAllLocalEngines(engineConfig);

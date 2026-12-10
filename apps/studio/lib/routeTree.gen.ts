@@ -25,6 +25,7 @@ import { Route as IndexRouteImport } from './../routes/index'
 import { Route as WorkflowsIndexRouteImport } from './../routes/workflows/index'
 import { Route as ProIndexRouteImport } from './../routes/pro/index'
 import { Route as WorkflowsTemplateIdRouteImport } from './../routes/workflows/$templateId'
+import { Route as ReviewJobIdRouteImport } from './../routes/review/$jobId'
 import { Route as ProSuccessRouteImport } from './../routes/pro/success'
 
 const VideoResizeRoute = VideoResizeRouteImport.update({
@@ -107,6 +108,11 @@ const WorkflowsTemplateIdRoute = WorkflowsTemplateIdRouteImport.update({
   path: '/workflows/$templateId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ReviewJobIdRoute = ReviewJobIdRouteImport.update({
+  id: '/review/$jobId',
+  path: '/review/$jobId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProSuccessRoute = ProSuccessRouteImport.update({
   id: '/pro/success',
   path: '/pro/success',
@@ -128,6 +134,7 @@ export interface FileRoutesByFullPath {
   '/video-compress': typeof VideoCompressRoute
   '/video-resize': typeof VideoResizeRoute
   '/pro/success': typeof ProSuccessRoute
+  '/review/$jobId': typeof ReviewJobIdRoute
   '/workflows/$templateId': typeof WorkflowsTemplateIdRoute
   '/pro/': typeof ProIndexRoute
   '/workflows/': typeof WorkflowsIndexRoute
@@ -147,6 +154,7 @@ export interface FileRoutesByTo {
   '/video-compress': typeof VideoCompressRoute
   '/video-resize': typeof VideoResizeRoute
   '/pro/success': typeof ProSuccessRoute
+  '/review/$jobId': typeof ReviewJobIdRoute
   '/workflows/$templateId': typeof WorkflowsTemplateIdRoute
   '/pro': typeof ProIndexRoute
   '/workflows': typeof WorkflowsIndexRoute
@@ -167,6 +175,7 @@ export interface FileRoutesById {
   '/video-compress': typeof VideoCompressRoute
   '/video-resize': typeof VideoResizeRoute
   '/pro/success': typeof ProSuccessRoute
+  '/review/$jobId': typeof ReviewJobIdRoute
   '/workflows/$templateId': typeof WorkflowsTemplateIdRoute
   '/pro/': typeof ProIndexRoute
   '/workflows/': typeof WorkflowsIndexRoute
@@ -188,6 +197,7 @@ export interface FileRouteTypes {
     | '/video-compress'
     | '/video-resize'
     | '/pro/success'
+    | '/review/$jobId'
     | '/workflows/$templateId'
     | '/pro/'
     | '/workflows/'
@@ -207,6 +217,7 @@ export interface FileRouteTypes {
     | '/video-compress'
     | '/video-resize'
     | '/pro/success'
+    | '/review/$jobId'
     | '/workflows/$templateId'
     | '/pro'
     | '/workflows'
@@ -226,6 +237,7 @@ export interface FileRouteTypes {
     | '/video-compress'
     | '/video-resize'
     | '/pro/success'
+    | '/review/$jobId'
     | '/workflows/$templateId'
     | '/pro/'
     | '/workflows/'
@@ -246,6 +258,7 @@ export interface RootRouteChildren {
   VideoCompressRoute: typeof VideoCompressRoute
   VideoResizeRoute: typeof VideoResizeRoute
   ProSuccessRoute: typeof ProSuccessRoute
+  ReviewJobIdRoute: typeof ReviewJobIdRoute
   WorkflowsTemplateIdRoute: typeof WorkflowsTemplateIdRoute
   ProIndexRoute: typeof ProIndexRoute
   WorkflowsIndexRoute: typeof WorkflowsIndexRoute
@@ -365,6 +378,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WorkflowsTemplateIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/review/$jobId': {
+      id: '/review/$jobId'
+      path: '/review/$jobId'
+      fullPath: '/review/$jobId'
+      preLoaderRoute: typeof ReviewJobIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/pro/success': {
       id: '/pro/success'
       path: '/pro/success'
@@ -390,6 +410,7 @@ const rootRouteChildren: RootRouteChildren = {
   VideoCompressRoute: VideoCompressRoute,
   VideoResizeRoute: VideoResizeRoute,
   ProSuccessRoute: ProSuccessRoute,
+  ReviewJobIdRoute: ReviewJobIdRoute,
   WorkflowsTemplateIdRoute: WorkflowsTemplateIdRoute,
   ProIndexRoute: ProIndexRoute,
   WorkflowsIndexRoute: WorkflowsIndexRoute,

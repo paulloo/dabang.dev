@@ -1,6 +1,7 @@
 {
   "name": "@repo/plugin-ai-chat",
   "version": "0.1.0",
+  "deprecated": "Superseded by ADR-004 Local Workflow Harness and local LLM adapters (Ollama / LM Studio / Strata).",
   "private": true,
   "type": "module",
   "exports": {

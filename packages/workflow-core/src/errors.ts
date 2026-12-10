@@ -11,6 +11,15 @@ export const WORKFLOW_ERROR_CODES = [
   "process_failed",
   "checksum_mismatch",
   "unsupported_runtime",
+  "dag_cycle",
+  "unknown_step_ref",
+  "kind_mismatch",
+  "invalid_options",
+  "adapter_untrusted",
+  "adapter_hash_mismatch",
+  "approval_required",
+  "external_mcp_failed",
+  "forbidden_network",
   "internal_error",
 ] as const;
 

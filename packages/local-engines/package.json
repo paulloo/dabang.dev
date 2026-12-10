@@ -17,6 +17,7 @@
     "@repo/plugin-image-optimize": "workspace:*",
     "@repo/plugin-image-privacy": "workspace:*",
     "@repo/workflow-core": "workspace:*",
+    "yaml": "^2.9.1",
     "zod": "^4.3.4"
   },
   "devDependencies": {

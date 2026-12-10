@@ -184,6 +184,7 @@ export type MuxSubtitlesOptions = {
   outputPath: string;
   mode: "soft" | "burn";
   signal?: AbortSignal;
+  onProgress?: (pct: number) => void;
 };
 
 /** Escapes a local file path for FFmpeg's libass `subtitles=` filtergraph syntax (including Windows drive letters and spaces). */
@@ -220,6 +221,10 @@ export async function muxSubtitlesWithFfmpeg(
           "copy",
           "-c:s",
           "mov_text",
+          "-disposition:s:0",
+          "default",
+          "-movflags",
+          "+faststart",
           options.outputPath,
         ]
       : [
@@ -230,13 +235,46 @@ export async function muxSubtitlesWithFfmpeg(
           options.videoPath,
           "-vf",
           `subtitles='${escapeFfmpegSubtitlesFilterPath(options.subtitlesPath)}'`,
+          "-c:v",
+          "libx264",
+          "-crf",
+          "20",
+          "-preset",
+          "veryfast",
+          "-pix_fmt",
+          "yuv420p",
           "-c:a",
           "copy",
+          "-movflags",
+          "+faststart",
           options.outputPath,
         ];
 
-  const res = await run(resolved.path, argv, { signal: options.signal });
+  let durationSeconds = 0;
+  const res = await run(resolved.path, argv, {
+    signal: options.signal,
+    onStderrLine: (line) => {
+      const durMatch = /Duration:\s*(\d{2}):(\d{2}):(\d{2}(?:\.\d+)?)/.exec(
+        line,
+      );
+      if (durMatch) {
+        durationSeconds =
+          Number(durMatch[1]) * 3600 +
+          Number(durMatch[2]) * 60 +
+          Number(durMatch[3]);
+      }
+      if (durationSeconds > 0 && options.onProgress) {
+        const current = parseFfmpegTimeSeconds(line);
+        if (current !== null) {
+          options.onProgress(
+            Math.min(99, Math.round((current / durationSeconds) * 100)),
+          );
+        }
+      }
+    },
+  });
   if (res.exitCode !== 0) throw failure("process_failed");
+  options.onProgress?.(100);
   return options.outputPath;
 }
 

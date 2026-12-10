@@ -9,8 +9,20 @@ import {
   whisperTranscribeOptionsSchema,
   type LocalEngineConfig,
 } from "@repo/local-engines";
-import { NATIVE_MEDIA_TEMPLATES, codeOf } from "@repo/workflow-core";
-import { runNativeItem, type NativeRunnerDeps } from "../jobs/runner";
+import {
+  NATIVE_MEDIA_TEMPLATES,
+  codeOf,
+  videoSubtitlesTranslateBurnRecipe,
+} from "@repo/workflow-core";
+import { parseRecipeText } from "@repo/workflow-core/recipe-yaml";
+import {
+  buildHarnessCatalog,
+  validateRecipeWithHarness,
+  type HarnessDeps,
+} from "../harness/registry";
+import { JobManager, type JobManagerDeps } from "../jobs/manager";
+import { runNativeItem } from "../jobs/runner";
+import { TrustStore } from "../security/trust-store";
 import type { WorkspaceGuard } from "../security/workspace-guard";
 
 export type McpToolDefinition = {
@@ -41,6 +53,57 @@ const listFilesInputSchema = z.object({
 
 const listEnginesInputSchema = z.object({});
 
+const listAdaptersInputSchema = z.object({});
+
+const validateRecipeInputSchema = z.object({
+  recipe: z
+    .union([z.string().min(1), z.record(z.string(), z.unknown())])
+    .describe(
+      "Recipe v2 YAML/JSON text, JSON object, or relative path inside the workspace.",
+    ),
+  rootId: z.string().default("default"),
+  params: z
+    .record(z.string(), z.union([z.string(), z.number(), z.boolean()]))
+    .optional()
+    .describe("Optional parameter overrides for recipe.params."),
+  approveDestructive: z
+    .boolean()
+    .default(false)
+    .describe(
+      "Set true only after explicit human approval when recipe uses in-place mode.",
+    ),
+});
+
+const runRecipeInputSchema = z.object({
+  recipe: z
+    .union([z.string().min(1), z.record(z.string(), z.unknown())])
+    .describe(
+      "Recipe v2 YAML/JSON text, JSON object, built-in recipe ID (e.g. 'video-subtitles-translate-burn'), or workspace-relative file path.",
+    ),
+  inputs: z
+    .array(z.string().min(1))
+    .min(1)
+    .max(500)
+    .describe(
+      "One or more relative file paths or POSIX globs inside the authorized workspace (e.g. ['*.mp4']).",
+    ),
+  rootId: z.string().default("default"),
+  outputDir: z
+    .string()
+    .optional()
+    .describe("Optional isolated output subdirectory inside workspace."),
+  params: z
+    .record(z.string(), z.union([z.string(), z.number(), z.boolean()]))
+    .optional()
+    .describe("Optional parameter overrides for recipe.params."),
+  approveDestructive: z.boolean().default(false),
+});
+
+const jobIdInputSchema = z.object({
+  jobId: z.string().min(1).describe("Job ID returned by dabang_run_recipe."),
+  rootId: z.string().default("default"),
+});
+
 function toSafeToolName(prefix: string, id: string): string {
   return `${prefix}_${id.replace(/[^a-zA-Z0-9]+/g, "_")}`;
 }
@@ -55,8 +118,21 @@ function buildInputSchema(
     inputPath: z
       .string()
       .min(1)
+      .optional()
       .describe(
-        "Relative path to the input file inside the authorized workspace.",
+        "Relative path to a single input file inside the authorized workspace.",
+      ),
+    inputs: z
+      .array(z.string().min(1))
+      .optional()
+      .describe(
+        "Optional list of workspace-relative file paths or globs for batch execution.",
+      ),
+    async: z
+      .boolean()
+      .optional()
+      .describe(
+        "When true (or when multiple inputs are provided), enqueue asynchronously and return jobId + reviewUrl immediately.",
       ),
     rootId: z
       .string()
@@ -129,6 +205,8 @@ export class McpRegistryBridge {
       targetId: string;
     }
   >();
+  private readonly jobs: JobManager;
+  private readonly trustStore: TrustStore;
 
   constructor(
     private readonly workspace: WorkspaceGuard,
@@ -137,8 +215,14 @@ export class McpRegistryBridge {
       string,
       Record<string, unknown>
     > = new Map(),
-    private readonly deps: NativeRunnerDeps = {},
+    private readonly deps: JobManagerDeps & HarnessDeps = {},
+    jobs?: JobManager,
+    trustStore?: TrustStore,
+    private readonly reviewBaseUrl = "http://127.0.0.1:4173",
   ) {
+    this.trustStore = trustStore ?? new TrustStore(engineConfig.homeDir);
+    this.jobs =
+      jobs ?? new JobManager(workspace, engineConfig, 1, deps, this.trustStore);
     this.registerAll();
   }
 
@@ -163,8 +247,78 @@ export class McpRegistryBridge {
       def: {
         name: "dabang_list_engines",
         description:
-          "Inspect detected local engines (FFmpeg, whisper.cpp, Ollama/LM Studio) and available models.",
+          "Inspect detected local engines (FFmpeg, whisper.cpp, Ollama/LM Studio/Strata) and available models.",
         inputSchema: z.toJSONSchema(listEnginesInputSchema) as Record<
+          string,
+          unknown
+        >,
+      },
+    });
+
+    this.toolMap.set("dabang_list_adapters", {
+      targetType: "builtin",
+      targetId: "list_adapters",
+      def: {
+        name: "dabang_list_adapters",
+        description:
+          "List all builtin and declarative adapters (CLI, Local HTTP, external MCP), their trust status, and typed capability I/O contracts.",
+        inputSchema: z.toJSONSchema(listAdaptersInputSchema) as Record<
+          string,
+          unknown
+        >,
+      },
+    });
+
+    this.toolMap.set("dabang_validate_recipe", {
+      targetType: "builtin",
+      targetId: "validate_recipe",
+      def: {
+        name: "dabang_validate_recipe",
+        description:
+          "Statically validate a Recipe v2 DAG (YAML/JSON) in <50ms without running external tools. Returns machine-readable diagnostics for self-repair.",
+        inputSchema: z.toJSONSchema(validateRecipeInputSchema) as Record<
+          string,
+          unknown
+        >,
+      },
+    });
+
+    this.toolMap.set("dabang_run_recipe", {
+      targetType: "builtin",
+      targetId: "run_recipe",
+      def: {
+        name: "dabang_run_recipe",
+        description:
+          "Validate and asynchronously execute a Recipe v2 DAG over one or more workspace files/globs. Returns jobId and Studio reviewUrl immediately.",
+        inputSchema: z.toJSONSchema(runRecipeInputSchema) as Record<
+          string,
+          unknown
+        >,
+      },
+    });
+
+    this.toolMap.set("dabang_job_status", {
+      targetType: "builtin",
+      targetId: "job_status",
+      def: {
+        name: "dabang_job_status",
+        description:
+          "Query async job progress, per-file outputs, error codes, and Studio reviewUrl.",
+        inputSchema: z.toJSONSchema(jobIdInputSchema) as Record<
+          string,
+          unknown
+        >,
+      },
+    });
+
+    this.toolMap.set("dabang_job_cancel", {
+      targetType: "builtin",
+      targetId: "job_cancel",
+      def: {
+        name: "dabang_job_cancel",
+        description:
+          "Cancel a running or queued Dabang Local job and terminate active child processes cleanly.",
+        inputSchema: z.toJSONSchema(jobIdInputSchema) as Record<
           string,
           unknown
         >,
@@ -197,6 +351,39 @@ export class McpRegistryBridge {
         },
       });
     }
+  }
+
+  private async resolveRecipeArg(
+    raw: string | Record<string, unknown>,
+    rootId: string,
+  ): Promise<{ ok: true; data: unknown } | { ok: false; message: string }> {
+    if (typeof raw !== "string") {
+      return { ok: true, data: raw };
+    }
+    const trimmed = raw.trim();
+    if (trimmed === videoSubtitlesTranslateBurnRecipe.id) {
+      return { ok: true, data: videoSubtitlesTranslateBurnRecipe };
+    }
+    // Single-line workspace relative path to .yaml/.yml/.json file
+    if (
+      !trimmed.includes("\n") &&
+      /\.(ya?ml|json)$/i.test(trimmed) &&
+      !trimmed.startsWith("{")
+    ) {
+      const resolved = await this.workspace.resolveRead(trimmed, rootId);
+      const fileText = await readFile(resolved.absPath, "utf8");
+      const parsed = parseRecipeText(
+        fileText,
+        trimmed.toLowerCase().endsWith(".json") ? "json" : "yaml",
+      );
+      return parsed.ok
+        ? { ok: true, data: parsed.data }
+        : { ok: false, message: parsed.message };
+    }
+    const parsed = parseRecipeText(trimmed);
+    return parsed.ok
+      ? { ok: true, data: parsed.data }
+      : { ok: false, message: parsed.message };
   }
 
   listTools(): McpToolDefinition[] {
@@ -246,19 +433,323 @@ export class McpRegistryBridge {
             ],
           };
         }
-        const engines = await detectAllLocalEngines(
-          this.engineConfig,
-          this.deps,
-        );
+
+        if (entry.targetId === "list_engines") {
+          const engines = await detectAllLocalEngines(
+            this.engineConfig,
+            this.deps,
+          );
+          return {
+            content: [
+              { type: "text", text: JSON.stringify({ engines }, null, 2) },
+            ],
+          };
+        }
+
+        if (entry.targetId === "list_adapters") {
+          const catalog = await buildHarnessCatalog(
+            this.workspace,
+            this.engineConfig,
+            this.trustStore,
+            this.deps,
+          );
+          return {
+            content: [
+              {
+                type: "text",
+                text: JSON.stringify(
+                  {
+                    adapters: catalog.summaries,
+                    loadErrors: catalog.loadErrors,
+                  },
+                  null,
+                  2,
+                ),
+              },
+            ],
+          };
+        }
+
+        if (entry.targetId === "validate_recipe") {
+          const parsed = validateRecipeInputSchema.parse(rawArgs);
+          const resolvedRecipe = await this.resolveRecipeArg(
+            parsed.recipe,
+            parsed.rootId,
+          );
+          if (!resolvedRecipe.ok) {
+            return {
+              isError: true,
+              content: [
+                {
+                  type: "text",
+                  text: JSON.stringify({
+                    ok: false,
+                    diagnostics: [
+                      {
+                        severity: "error",
+                        code: "invalid_workflow",
+                        hint: resolvedRecipe.message,
+                      },
+                    ],
+                  }),
+                },
+              ],
+            };
+          }
+          const catalog = await buildHarnessCatalog(
+            this.workspace,
+            this.engineConfig,
+            this.trustStore,
+            this.deps,
+          );
+          const result = await validateRecipeWithHarness(
+            resolvedRecipe.data,
+            catalog,
+            {
+              paramOverrides: parsed.params,
+              approveDestructive: parsed.approveDestructive,
+            },
+          );
+          return {
+            isError: !result.ok,
+            content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
+          };
+        }
+
+        if (entry.targetId === "run_recipe") {
+          const parsed = runRecipeInputSchema.parse(rawArgs);
+          const resolvedRecipe = await this.resolveRecipeArg(
+            parsed.recipe,
+            parsed.rootId,
+          );
+          if (!resolvedRecipe.ok) {
+            return {
+              isError: true,
+              content: [
+                {
+                  type: "text",
+                  text: JSON.stringify({
+                    ok: false,
+                    error: "invalid_workflow",
+                    message: resolvedRecipe.message,
+                  }),
+                },
+              ],
+            };
+          }
+          const catalog = await buildHarnessCatalog(
+            this.workspace,
+            this.engineConfig,
+            this.trustStore,
+            this.deps,
+          );
+          const validation = await validateRecipeWithHarness(
+            resolvedRecipe.data,
+            catalog,
+            {
+              paramOverrides: parsed.params,
+              approveDestructive: parsed.approveDestructive,
+            },
+          );
+          if (!validation.ok || !validation.recipe) {
+            return {
+              isError: true,
+              content: [
+                { type: "text", text: JSON.stringify(validation, null, 2) },
+              ],
+            };
+          }
+
+          const matched = await this.workspace.expandGlobs(
+            parsed.inputs,
+            parsed.rootId,
+          );
+          if (matched.length === 0) {
+            return {
+              isError: true,
+              content: [
+                {
+                  type: "text",
+                  text: JSON.stringify({
+                    ok: false,
+                    error: "no_matching_inputs",
+                    inputs: parsed.inputs,
+                  }),
+                },
+              ],
+            };
+          }
+          if (parsed.outputDir) {
+            await this.workspace.resolveWrite(parsed.outputDir, parsed.rootId);
+          }
+
+          const { jobId, outputDirRel } = this.jobs.submit({
+            targetType: "recipe",
+            targetId: validation.recipe.id,
+            rootId: parsed.rootId,
+            inputs: matched.map((relPath) => ({ relPath })),
+            outputSubdir: parsed.outputDir,
+            options: validation.resolvedParams,
+            recipe: validation.recipe,
+            approveDestructive: parsed.approveDestructive,
+          });
+          const reviewUrl = `${this.reviewBaseUrl}/review/${jobId}`;
+          return {
+            content: [
+              {
+                type: "text",
+                text: JSON.stringify(
+                  {
+                    ok: true,
+                    jobId,
+                    status: "queued",
+                    totalItems: matched.length,
+                    outputDir: outputDirRel,
+                    reviewUrl,
+                  },
+                  null,
+                  2,
+                ),
+              },
+            ],
+          };
+        }
+
+        if (entry.targetId === "job_status") {
+          const parsed = jobIdInputSchema.parse(rawArgs);
+          const manifest = await this.jobs.getReviewManifest(
+            parsed.jobId,
+            parsed.rootId,
+          );
+          if (!manifest) {
+            return {
+              isError: true,
+              content: [
+                {
+                  type: "text",
+                  text: JSON.stringify({
+                    error: "not_found",
+                    jobId: parsed.jobId,
+                  }),
+                },
+              ],
+            };
+          }
+          return {
+            content: [
+              {
+                type: "text",
+                text: JSON.stringify(
+                  {
+                    ok: true,
+                    jobId: manifest.jobId,
+                    status: manifest.status,
+                    outputDir: manifest.outputDirRel,
+                    reviewUrl: `${this.reviewBaseUrl}/review/${manifest.jobId}`,
+                    items: manifest.items,
+                  },
+                  null,
+                  2,
+                ),
+              },
+            ],
+          };
+        }
+
+        if (entry.targetId === "job_cancel") {
+          const parsed = jobIdInputSchema.parse(rawArgs);
+          const cancelled = this.jobs.cancel(parsed.jobId);
+          return {
+            isError: !cancelled,
+            content: [
+              {
+                type: "text",
+                text: JSON.stringify({ ok: cancelled, jobId: parsed.jobId }),
+              },
+            ],
+          };
+        }
+      }
+
+      // Existing 019 single-capability / template tools (with optional batch + async support).
+      const rootId =
+        typeof rawArgs.rootId === "string" && rawArgs.rootId
+          ? rawArgs.rootId
+          : "default";
+      const outputDir =
+        typeof rawArgs.outputDir === "string" && rawArgs.outputDir
+          ? rawArgs.outputDir
+          : undefined;
+      const presetName =
+        typeof rawArgs.preset === "string" ? rawArgs.preset : undefined;
+      const presetOpts = presetName ? (this.presets.get(presetName) ?? {}) : {};
+      const asyncRequested = rawArgs.async === true;
+      const rawInputs = Array.isArray(rawArgs.inputs)
+        ? rawArgs.inputs.filter((v): v is string => typeof v === "string")
+        : [];
+      const inputPath =
+        typeof rawArgs.inputPath === "string" ? rawArgs.inputPath.trim() : "";
+
+      const mergedOptions: Record<string, unknown> = {
+        ...presetOpts,
+        ...rawArgs,
+      };
+      delete mergedOptions.inputPath;
+      delete mergedOptions.inputs;
+      delete mergedOptions.async;
+      delete mergedOptions.rootId;
+      delete mergedOptions.outputDir;
+      delete mergedOptions.preset;
+
+      if (rawInputs.length > 0 || asyncRequested) {
+        const patterns =
+          rawInputs.length > 0 ? rawInputs : inputPath ? [inputPath] : [];
+        if (patterns.length === 0) {
+          return {
+            isError: true,
+            content: [
+              {
+                type: "text",
+                text: JSON.stringify({
+                  error: "invalid_workflow",
+                  message: "inputPath or inputs is required",
+                }),
+              },
+            ],
+          };
+        }
+        const matched = await this.workspace.expandGlobs(patterns, rootId);
+        const { jobId, outputDirRel } = this.jobs.submit({
+          targetType:
+            entry.targetType === "capability" ? "capability" : "template",
+          targetId: entry.targetId,
+          rootId,
+          inputs: matched.map((relPath) => ({ relPath })),
+          outputSubdir: outputDir,
+          options: mergedOptions,
+        });
         return {
           content: [
-            { type: "text", text: JSON.stringify({ engines }, null, 2) },
+            {
+              type: "text",
+              text: JSON.stringify(
+                {
+                  ok: true,
+                  jobId,
+                  status: "queued",
+                  totalItems: matched.length,
+                  outputDir: outputDirRel,
+                  reviewUrl: `${this.reviewBaseUrl}/review/${jobId}`,
+                },
+                null,
+                2,
+              ),
+            },
           ],
         };
       }
 
-      const inputPath = rawArgs.inputPath;
-      if (typeof inputPath !== "string" || inputPath.trim().length === 0) {
+      if (!inputPath) {
         return {
           isError: true,
           content: [
@@ -273,34 +764,14 @@ export class McpRegistryBridge {
         };
       }
 
-      const rootId =
-        typeof rawArgs.rootId === "string" && rawArgs.rootId
-          ? rawArgs.rootId
-          : "default";
-      const outputDir =
-        typeof rawArgs.outputDir === "string" && rawArgs.outputDir
-          ? rawArgs.outputDir
-          : undefined;
-      const presetName =
-        typeof rawArgs.preset === "string" ? rawArgs.preset : undefined;
-      const presetOpts = presetName ? (this.presets.get(presetName) ?? {}) : {};
-
-      const mergedOptions: Record<string, unknown> = {
-        ...presetOpts,
-        ...rawArgs,
-      };
-      delete mergedOptions.inputPath;
-      delete mergedOptions.rootId;
-      delete mergedOptions.outputDir;
-      delete mergedOptions.preset;
-
       const start = Date.now();
       const result = await runNativeItem(
         this.workspace,
         this.engineConfig,
         {
           jobId: `mcp_${Date.now()}`,
-          targetType: entry.targetType,
+          targetType:
+            entry.targetType === "capability" ? "capability" : "template",
           targetId: entry.targetId,
           rootId,
           relPath: inputPath,
