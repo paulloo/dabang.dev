@@ -6,6 +6,7 @@ import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { codeOf } from "@repo/workflow-core";
 import type { LocalEngineConfig } from "@repo/local-engines";
+import { downloadContentDisposition } from "./server/app";
 import {
   DabangMcpServer,
   McpRegistryBridge,
@@ -110,6 +111,23 @@ function makeMockMediaDeps() {
 }
 
 describe("CLI security & WorkspaceGuard", () => {
+  it("rejects drive-relative and alternate data stream paths for reads and writes", async () => {
+    const guard = await WorkspaceGuard.create([await makeTempDir()]);
+    for (const rel of [
+      "C:foo",
+      "c:foo",
+      "file.txt:ads",
+      "nested/file.txt:ads",
+    ]) {
+      await expect(guard.resolveRead(rel)).rejects.toThrow(
+        "wf:path_outside_workspace",
+      );
+      await expect(guard.resolveWrite(rel)).rejects.toThrow(
+        "wf:path_outside_workspace",
+      );
+    }
+  });
+
   it("refuses binding to non-loopback host without explicit auth token", () => {
     expect(() =>
       parseCliArgs(["serve", "--host", "0.0.0.0", "--dir", "/tmp"], {}),
@@ -215,6 +233,43 @@ describe("CLI security & WorkspaceGuard", () => {
 });
 
 describe("Hono HTTP/SSE API & security middleware", () => {
+  it("sanitizes download filenames and prevents MIME sniffing", async () => {
+    const unsafe = 'a"\\\r\n\0\x7f文件.txt';
+    const disposition = downloadContentDisposition(unsafe);
+    expect(disposition).toBe(
+      `attachment; filename="a.txt"; filename*=UTF-8''${encodeURIComponent(unsafe)}`,
+    );
+    expect(downloadContentDisposition("'()*")).toContain(
+      "filename*=UTF-8''%27%28%29%2A",
+    );
+    const wsDir = await makeTempDir();
+    const name = "文件 name.txt";
+    await writeFile(path.join(wsDir, name), "download");
+    const bundle = createLocalRuntimeApp({
+      workspace: await WorkspaceGuard.create([wsDir]),
+      engineConfig: makeEngineConfig(await makeTempDir()),
+      host: "127.0.0.1",
+      port: 4173,
+      authToken: "download-token",
+      deps: makeMockMediaDeps(),
+    });
+    const response = await bundle.app.request(
+      `http://127.0.0.1:4173/api/v1/workspace/download?path=${encodeURIComponent(name)}`,
+      {
+        headers: {
+          host: "127.0.0.1:4173",
+          authorization: "Bearer download-token",
+        },
+      },
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(response.headers.get("content-disposition")).toBe(
+      downloadContentDisposition(name),
+    );
+    expect(await response.text()).toBe("download");
+  });
+
   it("enforces bearer token, Host header, and Origin allowlist", async () => {
     const wsDir = await makeTempDir();
     const homeDir = await makeTempDir();

@@ -1,4 +1,4 @@
-import { readdir, readFile } from "node:fs/promises";
+import { readdir, readFile, realpath } from "node:fs/promises";
 import path from "node:path";
 import { failure } from "@repo/workflow-core";
 import {
@@ -189,13 +189,51 @@ export async function transcribeWithWhisper(
   options: TranscribeOptions,
   deps: WhisperDeps = {},
 ): Promise<{ content: string; outputPath: string }> {
-  const resolved = await resolveWhisperExecutable(config, deps);
-  if (!resolved) throw failure("engine_missing");
+  if (
+    !/^[a-zA-Z0-9._-]+$/.test(options.model) ||
+    options.model.includes("..")
+  ) {
+    throw failure("path_outside_workspace");
+  }
 
+  const modelsDir = path.resolve(whisperModelsDir(config));
+  const canonicalOrMissing = async (filePath: string): Promise<string> => {
+    try {
+      return await realpath(filePath);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return filePath;
+      throw failure("path_outside_workspace");
+    }
+  };
+  const isInsideModels = (root: string, target: string): boolean => {
+    const relative = path.relative(
+      process.platform === "win32" ? root.toLowerCase() : root,
+      process.platform === "win32" ? target.toLowerCase() : target,
+    );
+    return (
+      relative !== "" &&
+      relative !== ".." &&
+      !relative.startsWith(`..${path.sep}`) &&
+      !path.isAbsolute(relative)
+    );
+  };
   const modelFile = options.model.endsWith(".bin")
     ? options.model
     : `${options.model}.bin`;
-  const modelPath = path.join(whisperModelsDir(config), modelFile);
+  const modelPath = path.resolve(modelsDir, modelFile);
+  if (
+    !isInsideModels(modelsDir, modelPath) ||
+    !isInsideModels(
+      await canonicalOrMissing(modelsDir),
+      await canonicalOrMissing(modelPath),
+    )
+  ) {
+    throw failure("path_outside_workspace");
+  }
+
+  const resolved = await resolveWhisperExecutable(config, deps);
+  if (!resolved) throw failure("engine_missing");
+
   if (!(await (deps.isExecutable ?? isExecutableFile)(modelPath))) {
     // Models are regular readable files; re-check with readFile-style existence check via listInstalled.
     const installed = await listInstalledWhisperModels(config);

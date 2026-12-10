@@ -45,6 +45,9 @@ export function guessMime(filename: string): string {
 }
 
 function assertCleanRelativePath(relPath: string): void {
+  if (/^[a-zA-Z]:/.test(relPath) || relPath.includes(":")) {
+    throw failure("path_outside_workspace");
+  }
   if (relPath.includes("\0")) throw failure("path_outside_workspace");
   if (path.isAbsolute(relPath)) throw failure("path_outside_workspace");
   const normalized = relPath.replaceAll("\\", "/");

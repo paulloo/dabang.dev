@@ -60,6 +60,13 @@ export function spawnSafe(
   argv: readonly string[],
   options: SpawnSafeOptions = {},
 ): Promise<SpawnSafeResult> {
+  if (process.platform === "win32" && /\.(cmd|bat)$/i.test(executable)) {
+    return Promise.reject(
+      new Error(
+        "Windows .cmd/.bat scripts are not allowed; use a native .exe executable",
+      ),
+    );
+  }
   if (options.signal?.aborted) {
     return Promise.reject(failure("cancelled"));
   }
@@ -167,10 +174,7 @@ export async function findInPath(
 ): Promise<string | null> {
   const pathEnv = env.PATH ?? env.Path ?? "";
   const dirs = pathEnv.split(path.delimiter).filter(Boolean);
-  const exts =
-    process.platform === "win32"
-      ? (env.PATHEXT ?? ".EXE;.CMD;.BAT").split(";").filter(Boolean)
-      : [""];
+  const exts = process.platform === "win32" ? [".exe"] : [""];
 
   for (const dir of dirs) {
     for (const name of names) {

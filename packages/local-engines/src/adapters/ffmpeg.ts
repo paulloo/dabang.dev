@@ -10,6 +10,8 @@ import {
 } from "../process";
 import type { EngineStatus, LocalEngineConfig } from "../types";
 
+const LOCAL_INPUT_FLAGS = ["-nostdin", "-protocol_whitelist", "file,pipe,data"];
+
 export type FfmpegDeps = {
   spawn?: (
     executable: string,
@@ -132,6 +134,7 @@ export async function extractAudioWithFfmpeg(
     "-hide_banner",
     "-loglevel",
     "info",
+    ...LOCAL_INPUT_FLAGS,
     "-i",
     options.inputPath,
     "-vn",
@@ -207,8 +210,10 @@ export async function muxSubtitlesWithFfmpeg(
       ? [
           "-y",
           "-hide_banner",
+          ...LOCAL_INPUT_FLAGS,
           "-i",
           options.videoPath,
+          ...LOCAL_INPUT_FLAGS,
           "-i",
           options.subtitlesPath,
           "-c",
@@ -220,6 +225,7 @@ export async function muxSubtitlesWithFfmpeg(
       : [
           "-y",
           "-hide_banner",
+          ...LOCAL_INPUT_FLAGS,
           "-i",
           options.videoPath,
           "-vf",
@@ -251,7 +257,13 @@ export async function transcodeWithFfmpeg(
   if (!resolved) throw failure("engine_missing");
 
   const run = deps.spawn ?? spawnSafe;
-  const argv = ["-y", "-hide_banner", "-i", options.inputPath];
+  const argv = [
+    "-y",
+    "-hide_banner",
+    ...LOCAL_INPUT_FLAGS,
+    "-i",
+    options.inputPath,
+  ];
   if (options.maxWidth) {
     argv.push("-vf", `scale='min(${options.maxWidth},iw)':-2`);
   }

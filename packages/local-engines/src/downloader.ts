@@ -36,13 +36,21 @@ export async function downloadVerifiedAsset(
   }
 
   const headerTotal = Number(response.headers.get("content-length") ?? 0);
+  const maxBytes =
+    spec.sizeBytes > 0
+      ? Math.max(Math.ceil(spec.sizeBytes * 1.1), spec.sizeBytes + 1024 * 1024)
+      : Infinity;
+  if (headerTotal > maxBytes) {
+    await response.body.cancel().catch(() => {});
+    throw failure("size_limit_unreachable");
+  }
   const totalBytes = headerTotal > 0 ? headerTotal : spec.sizeBytes;
   const hash = createHash("sha256");
   const writer = await open(partPath, "w");
   let receivedBytes = 0;
+  const reader = response.body.getReader();
 
   try {
-    const reader = response.body.getReader();
     while (true) {
       if (options.signal?.aborted) {
         await reader.cancel();
@@ -52,6 +60,7 @@ export async function downloadVerifiedAsset(
       if (done) break;
       hash.update(value);
       receivedBytes += value.byteLength;
+      if (receivedBytes > maxBytes) throw failure("size_limit_unreachable");
       await writer.writeFile(value);
       options.onProgress?.({
         assetId: spec.id,
@@ -95,8 +104,11 @@ export async function downloadVerifiedAsset(
     });
     return targetPath;
   } catch (error) {
+    await reader.cancel().catch(() => {});
     await writer.close().catch(() => {});
     await unlink(partPath).catch(() => {});
     throw error;
+  } finally {
+    reader.releaseLock();
   }
 }

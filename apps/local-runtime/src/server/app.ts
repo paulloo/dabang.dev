@@ -103,6 +103,21 @@ function injectLocalRuntimeMeta(html: string): string {
   return html.replace("</head>", `  ${tag}\n</head>`);
 }
 
+export function downloadContentDisposition(filename: string): string {
+  const fallback =
+    Array.from(filename)
+      .filter((char) => {
+        const code = char.charCodeAt(0);
+        return code >= 32 && code < 127 && char !== '"' && char !== "\\";
+      })
+      .join("") || "download";
+  const encoded = encodeURIComponent(filename).replace(
+    /['()*]/g,
+    (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
+  return `attachment; filename="${fallback}"; filename*=UTF-8''${encoded}`;
+}
+
 export function createLocalRuntimeApp(
   options: CreateLocalRuntimeAppOptions,
 ): LocalRuntimeAppBundle {
@@ -196,7 +211,10 @@ export function createLocalRuntimeApp(
         status: 200,
         headers: {
           "content-type": guessMime(resolved.absPath),
-          "content-disposition": `attachment; filename="${path.basename(resolved.absPath)}"`,
+          "content-disposition": downloadContentDisposition(
+            path.basename(resolved.absPath),
+          ),
+          "x-content-type-options": "nosniff",
         },
       });
     } catch (error) {

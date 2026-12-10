@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto";
+import * as fs from "node:fs/promises";
 import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { codeOf } from "@repo/workflow-core";
 import {
@@ -13,19 +14,28 @@ import {
   downloadVerifiedAsset,
   escapeFfmpegSubtitlesFilterPath,
   extractAudioWithFfmpeg,
+  findInPath,
   formatSubtitles,
   isAllowlistedLlmEndpoint,
   loadLocalEngineConfig,
+  muxSubtitlesWithFfmpeg,
   optimizeImageToWebpNative,
   parseBatchTranslationJson,
   parseSubtitles,
   spawnSafe,
   stripImageMetadataNative,
   summarizeTranscriptLocal,
+  transcodeWithFfmpeg,
+  transcribeWithWhisper,
   translateSubtitlesLocal,
   type LocalEngineConfig,
   type ManagedAssetSpec,
 } from "../index";
+
+vi.mock("node:fs/promises", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:fs/promises")>();
+  return { ...actual, realpath: vi.fn(actual.realpath) };
+});
 
 const tempDirs: string[] = [];
 
@@ -51,6 +61,46 @@ function baseConfig(homeDir: string): LocalEngineConfig {
 }
 
 describe("spawnSafe & process safety", () => {
+  it.runIf(process.platform === "win32")(
+    "rejects explicit Windows batch scripts regardless of case",
+    async () => {
+      for (const executable of [
+        "tool.cmd",
+        "tool.CMD",
+        "tool.bat",
+        "tool.BaT",
+      ]) {
+        await expect(
+          spawnSafe(executable, ["& echo injected"]),
+        ).rejects.toThrow("Windows .cmd/.bat scripts are not allowed");
+      }
+    },
+  );
+
+  it.runIf(process.platform === "win32")(
+    "ignores PATHEXT scripts and resolves only exe files",
+    async () => {
+      const scripts = await makeTempDir();
+      const binaries = await makeTempDir();
+      for (const ext of ["cmd", "bat", "com", "vbs"]) {
+        await writeFile(path.join(scripts, `tool.${ext}`), "");
+      }
+      const env = { PATH: scripts, PATHEXT: ".CMD;.BAT;.COM;.VBS" };
+      expect(await findInPath(["tool"], env)).toBeNull();
+      const exe = path.join(binaries, "tool.exe");
+      await writeFile(exe, "");
+      expect(
+        await findInPath(["tool"], {
+          ...env,
+          PATH: [scripts, binaries].join(path.delimiter),
+        }),
+      ).toBe(exe);
+      expect(await findInPath(["tool.EXE"], { PATH: binaries })).toBe(
+        path.join(binaries, "tool.EXE"),
+      );
+    },
+  );
+
   it("passes special characters literally via argv without shell interpretation", async () => {
     const marker = "hello; echo INJECTED $(whoami)";
     const res = await spawnSafe(process.execPath, [
@@ -75,6 +125,55 @@ describe("spawnSafe & process safety", () => {
 });
 
 describe("downloadVerifiedAsset", () => {
+  it.each(["stream", "header"] as const)(
+    "rejects an oversized %s and cancels its body without leaving partial files",
+    async (mode) => {
+      const dir = await makeTempDir();
+      const sizeBytes = 100;
+      const cap = sizeBytes + 1024 * 1024;
+      let cancelled = false;
+      let redirects: RequestRedirect | undefined;
+      const body = new ReadableStream<Uint8Array>({
+        start(stream) {
+          stream.enqueue(new Uint8Array(64));
+          stream.enqueue(new Uint8Array(cap));
+        },
+        cancel() {
+          cancelled = true;
+        },
+      });
+      await expect(
+        downloadVerifiedAsset(
+          {
+            id: "oversized",
+            label: "Oversized",
+            kind: "model",
+            url: "https://example.invalid/model.bin",
+            filename: "model.bin",
+            sha256: "0".repeat(64),
+            sizeBytes,
+            license: "MIT",
+          },
+          {
+            destDir: dir,
+            fetchImpl: (async (_url: unknown, init?: RequestInit) => {
+              redirects = init?.redirect;
+              return new Response(body, {
+                headers:
+                  mode === "header"
+                    ? { "content-length": String(cap + 1) }
+                    : {},
+              });
+            }) as unknown as typeof fetch,
+          },
+        ),
+      ).rejects.toThrow("wf:size_limit_unreachable");
+      expect(redirects).toBe("follow");
+      expect(cancelled).toBe(true);
+      expect(await readdir(dir)).toEqual([]);
+    },
+  );
+
   it("closes the file before removing a cancelled download", async () => {
     const dir = await makeTempDir();
     const controller = new AbortController();
@@ -298,6 +397,102 @@ describe("subtitles & ollama-compat translation", () => {
 });
 
 describe("ffmpeg & whisper-cpp adapters", () => {
+  it("restricts protocols before every FFmpeg input while preserving subtitle filters", async () => {
+    const cfg = baseConfig(await makeTempDir());
+    const captured: string[][] = [];
+    const deps = {
+      findInPath: async () => "ffmpeg",
+      spawn: async (_exe: string, argv: readonly string[]) => {
+        captured.push([...argv]);
+        return { exitCode: 0, stdout: "", stderr: "" };
+      },
+    };
+    await extractAudioWithFfmpeg(
+      cfg,
+      { inputPath: "input.mp4", outputPath: "out.wav" },
+      deps,
+    );
+    await transcodeWithFfmpeg(
+      cfg,
+      { inputPath: "input.mp4", outputPath: "out.mp4" },
+      deps,
+    );
+    for (const mode of ["soft", "burn"] as const) {
+      await muxSubtitlesWithFfmpeg(
+        cfg,
+        {
+          videoPath: "input.mp4",
+          subtitlesPath: "D:\\media\\captions.srt",
+          outputPath: "out.mp4",
+          mode,
+        },
+        deps,
+      );
+    }
+    expect(captured).toHaveLength(4);
+    for (const argv of captured) {
+      expect(argv).toContain("-i");
+      for (const [idx, arg] of argv.entries()) {
+        if (arg === "-i") {
+          expect(argv.slice(idx - 3, idx)).toEqual([
+            "-nostdin",
+            "-protocol_whitelist",
+            "file,pipe,data",
+          ]);
+        }
+      }
+    }
+    expect(captured[3]).toContain("subtitles='D\\:/media/captions.srt'");
+  });
+
+  it.each([
+    "",
+    "../../evil.bin",
+    "..",
+    "ggml..bin",
+    "sub/model",
+    "sub\\model",
+    "C:evil",
+    "ggml\0.bin",
+  ])("rejects unsafe Whisper model %j before spawning", async (model) => {
+    await expect(
+      transcribeWithWhisper(baseConfig(await makeTempDir()), {
+        model,
+        audioPath: "audio.wav",
+        outputPrefix: "out",
+        format: "srt",
+      }),
+    ).rejects.toThrow("wf:path_outside_workspace");
+  });
+
+  it("rejects a Whisper model whose canonical path escapes the model directory", async () => {
+    const dir = await makeTempDir();
+    const cfg = baseConfig(dir);
+    const models = path.join(cfg.modelsDir, "whisper");
+    const outside = path.join(dir, "outside");
+    const canonical = vi
+      .mocked(fs.realpath)
+      .mockResolvedValueOnce(models)
+      .mockResolvedValueOnce(outside);
+    try {
+      await expect(
+        transcribeWithWhisper(cfg, {
+          model: "ggml-escape",
+          audioPath: "audio.wav",
+          outputPrefix: "out",
+          format: "srt",
+        }),
+      ).rejects.toThrow("wf:path_outside_workspace");
+      expect(canonical).toHaveBeenNthCalledWith(1, models);
+      expect(canonical).toHaveBeenNthCalledWith(
+        2,
+        path.join(models, "ggml-escape.bin"),
+      );
+    } finally {
+      canonical.mockRestore();
+    }
+  });
+
   it("detects ffmpeg and extracts audio with argv array and progress", async () => {
     const dir = await makeTempDir();
     const cfg = baseConfig(dir);
