@@ -9,6 +9,7 @@ export type CliCommand =
   | "run"
   | "trust"
   | "adapters"
+  | "skill"
   | "help";
 
 export type RuntimeCliConfig = {
@@ -31,6 +32,8 @@ export type RuntimeCliConfig = {
   approveDestructive: boolean;
   revoke: boolean;
   list: boolean;
+  agent?: string;
+  targetDir?: string;
 };
 
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1"]);
@@ -61,6 +64,7 @@ const VALID_COMMANDS = new Set<string>([
   "run",
   "trust",
   "adapters",
+  "skill",
   "help",
 ]);
 
@@ -94,6 +98,8 @@ export function parseCliArgs(
   let approveDestructive = false;
   let revoke = false;
   let list = false;
+  let agent: string | undefined;
+  let targetDir: string | undefined;
 
   for (let i = 0; i < args.length; i++) {
     const flag = args[i]!;
@@ -135,6 +141,10 @@ export function parseCliArgs(
       revoke = true;
     } else if (flag === "--list") {
       list = true;
+    } else if (flag === "--agent") {
+      agent = next();
+    } else if (flag === "--target") {
+      targetDir = path.resolve(next());
     } else if (flag === "--help" || flag === "-h") {
       command = "help";
     } else if (!flag.startsWith("-")) {
@@ -149,7 +159,8 @@ export function parseCliArgs(
     dirs.length === 0 &&
     command !== "doctor" &&
     command !== "help" &&
-    command !== "trust"
+    command !== "trust" &&
+    command !== "skill"
   ) {
     dirs.push(process.cwd());
   }
@@ -185,5 +196,7 @@ export function parseCliArgs(
     approveDestructive,
     revoke,
     list,
+    agent,
+    targetDir,
   };
 }

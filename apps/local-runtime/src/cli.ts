@@ -28,6 +28,12 @@ import { runMcpStdio } from "./mcp/stdio";
 import { TrustStore } from "./security/trust-store";
 import { WorkspaceGuard } from "./security/workspace-guard";
 import { createLocalRuntimeApp, RUNTIME_VERSION } from "./server/app";
+import {
+  getDabangSkillStatus,
+  installDabangSkill,
+  uninstallDabangSkill,
+  type SkillAgentId,
+} from "./skill-installer";
 
 const HELP_TEXT = `
 Dabang Local Runtime v${RUNTIME_VERSION} — AI-First Local Workflow Harness
@@ -38,6 +44,7 @@ Usage:
   dabang-local doctor   [--json]
   dabang-local adapters [list] [--dir <path>] [--json]
   dabang-local trust    <adapter-id-or-path> [--dir <path>] [--revoke] [--list] [--json]
+  dabang-local skill    [status|install|uninstall] [--agent detected|all|agents|claude|codex|cursor] [--target <dir>] [--json]
   dabang-local validate <recipe.yaml|template-id> [--dir <path>] [--param k=v] [--approve-destructive] [--json]
   dabang-local plan     <recipe.yaml|template-id> --dir <path> [--input <glob>] [--param k=v] [--json]
   dabang-local run      <recipe.yaml|template-id> --dir <path> [--input <glob>] [--out <relDir>] [--param k=v] [--approve-destructive] [--json]
@@ -101,6 +108,70 @@ async function main(): Promise<void> {
 
   const engineConfig = await loadLocalEngineConfig();
   const trustStore = new TrustStore(engineConfig.homeDir);
+
+  if (cfg.command === "skill") {
+    const action = cfg.positional[0] ?? "status";
+    if (action === "status") {
+      const status = await getDabangSkillStatus({ targetDir: cfg.targetDir });
+      if (cfg.json) {
+        console.log(JSON.stringify(status, null, 2));
+        return;
+      }
+      console.log(`Dabang Local Skill source: ${status.sourceDir}`);
+      for (const t of status.targets) {
+        const badge = t.installed
+          ? t.upToDate
+            ? "INSTALLED (up-to-date)"
+            : "INSTALLED (outdated)"
+          : t.agentHomeExists
+            ? "NOT INSTALLED"
+            : "ABSENT";
+        console.log(`  [${badge}] ${t.label} -> ${t.skillDir}`);
+      }
+      return;
+    }
+
+    if (action === "install") {
+      const res = await installDabangSkill({
+        agent: cfg.agent as SkillAgentId | "all" | "detected" | undefined,
+        targetDir: cfg.targetDir,
+        version: RUNTIME_VERSION,
+      });
+      if (cfg.json) {
+        console.log(JSON.stringify(res, null, 2));
+        return;
+      }
+      for (const spec of res.installed) {
+        console.log(`  [INSTALLED] ${spec.label} -> ${spec.skillDir}`);
+      }
+      for (const skip of res.skipped) {
+        console.log(`  [SKIPPED]   ${skip.agent}: ${skip.reason}`);
+      }
+      return;
+    }
+
+    if (action === "uninstall") {
+      const res = await uninstallDabangSkill({
+        agent: cfg.agent as SkillAgentId | "all" | undefined,
+        targetDir: cfg.targetDir,
+      });
+      if (cfg.json) {
+        console.log(JSON.stringify(res, null, 2));
+        return;
+      }
+      for (const spec of res.removed) {
+        console.log(`  [REMOVED]   ${spec.label} -> ${spec.skillDir}`);
+      }
+      if (res.removed.length === 0) {
+        console.log("No installed dabang-local skill found in target paths.");
+      }
+      return;
+    }
+
+    throw new Error(
+      `Unknown skill action "${action}". Expected one of: status, install, uninstall.`,
+    );
+  }
 
   if (cfg.command === "doctor") {
     const [engines, llmProviders] = await Promise.all([

@@ -1,0 +1,139 @@
+apiVersion: dabang.dev/adapter/v1
+id: imagemagick
+name: ImageMagick 7 CLI
+description: Batch resize, strip EXIF, convert (HEIC/RAW/TIFF/PNG/JPEG/WebP), and burn text watermarks offline using user-installed ImageMagick 7 (`magick`).
+license: ImageMagick
+transport: cli
+permissions:
+  filesystem: workspace-only
+  network: none
+
+detect:
+  envOverride: DABANG_MAGICK_PATH
+  binary: magick
+  versionArgs: ["--version"]
+  versionRegex: "ImageMagick\\s+([0-9.-]+)"
+  installHint: "Install via `brew install imagemagick`, `winget install ImageMagick.Q16`, or https://imagemagick.org"
+
+capabilities:
+  - id: imagemagick.convert
+    description: Auto-orient, strip EXIF metadata, resize within bounds, and encode a local image to WebP.
+    input: file-ref
+    output: file-ref
+    outputMime: image/webp
+    optionsSchema:
+      type: object
+      properties:
+        resize:
+          type: string
+          default: "1920x1920>"
+          description: ImageMagick geometry string (e.g. '1920x1920>' to shrink larger images without upscaling).
+        quality:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 88
+          description: Output WebP compression quality (1-100).
+    exec:
+      argv:
+        [
+          "{{in.path}}",
+          "-auto-orient",
+          "-strip",
+          "-resize",
+          "{{opt.resize}}",
+          "-quality",
+          "{{opt.quality}}",
+          "{{out.path}}",
+        ]
+      outputExt: ".webp"
+      timeoutSec: 120
+
+  - id: imagemagick.to-jpeg
+    description: Auto-orient, strip metadata, convert to sRGB, resize within bounds, and encode to JPEG.
+    input: file-ref
+    output: file-ref
+    outputMime: image/jpeg
+    optionsSchema:
+      type: object
+      properties:
+        resize:
+          type: string
+          default: "2048x2048>"
+          description: ImageMagick geometry string.
+        quality:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 90
+          description: Output JPEG quality (1-100).
+    exec:
+      argv:
+        [
+          "{{in.path}}",
+          "-auto-orient",
+          "-colorspace",
+          "sRGB",
+          "-strip",
+          "-resize",
+          "{{opt.resize}}",
+          "-quality",
+          "{{opt.quality}}",
+          "{{out.path}}",
+        ]
+      outputExt: ".jpg"
+      timeoutSec: 120
+
+  - id: imagemagick.watermark-text
+    description: Burn a corner or centered text watermark into a local image offline.
+    input: file-ref
+    output: file-ref
+    outputMime: image/png
+    optionsSchema:
+      type: object
+      properties:
+        text:
+          type: string
+          default: "CONFIDENTIAL"
+          description: Watermark text to render onto the image.
+        gravity:
+          type: string
+          enum:
+            [
+              "NorthWest",
+              "NorthEast",
+              "Center",
+              "SouthWest",
+              "SouthEast",
+              "South",
+            ]
+          default: "SouthEast"
+          description: Anchor position for the watermark text.
+        pointsize:
+          type: integer
+          minimum: 8
+          maximum: 240
+          default: 28
+          description: Font size in points.
+        fill:
+          type: string
+          default: "rgba(255,255,255,0.75)"
+          description: Text fill color in ImageMagick CSS/RGBA syntax.
+    exec:
+      argv:
+        [
+          "{{in.path}}",
+          "-auto-orient",
+          "-gravity",
+          "{{opt.gravity}}",
+          "-fill",
+          "{{opt.fill}}",
+          "-pointsize",
+          "{{opt.pointsize}}",
+          "-annotate",
+          "+24+24",
+          "{{opt.text}}",
+          "{{out.path}}",
+        ]
+      outputExt: ".png"
+      timeoutSec: 120

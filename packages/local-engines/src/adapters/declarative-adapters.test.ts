@@ -278,4 +278,122 @@ capabilities:
     });
     expect(lowMem.recommendedWhisperModel).toBe("ggml-tiny");
   });
+
+  it("ships all 5 offline builtin adapters and keeps outbound examples (yt-dlp) opt-in", async () => {
+    const tmp = await mkdtemp(path.join(os.tmpdir(), "dabang-builtins-"));
+    tempDirs.push(tmp);
+    const loaded = await loadDeclarativeAdapters({
+      workspaceDirs: [],
+      userHomeDir: tmp,
+    });
+    expect(loaded.errors).toEqual([]);
+
+    const builtinIds = loaded.adapters.map((a) => a.manifest.id).sort();
+    expect(builtinIds).toEqual([
+      "imagemagick",
+      "ocrmypdf",
+      "pandoc",
+      "qpdf",
+      "tesseract",
+    ]);
+
+    // Every auto-trusted builtin adapter MUST be strictly offline.
+    for (const item of loaded.adapters) {
+      expect(item.source).toBe("builtin");
+      expect(item.manifest.permissions.network).toBe("none");
+      expect(item.manifest.permissions.filesystem).toBe("workspace-only");
+    }
+
+    // Community examples parse cleanly, and yt-dlp explicitly declares outbound network.
+    const examplesDir = path.join(
+      path.dirname(loaded.adapters[0]!.filePath),
+      "examples",
+    );
+    const examples = await loadDeclarativeAdapters({
+      builtinDir: examplesDir,
+      workspaceDirs: [],
+      userHomeDir: tmp,
+    });
+    expect(examples.errors).toEqual([]);
+    expect(examples.adapters.map((a) => a.manifest.id).sort()).toEqual([
+      "markitdown",
+      "mcp:local-notes",
+      "yt-dlp",
+    ]);
+    const ytdlp = examples.adapters.find((a) => a.manifest.id === "yt-dlp");
+    expect(ytdlp?.manifest.permissions.network).toBe("outbound");
+  });
+
+  it("parses versions and runs stdout/file capabilities for imagemagick, qpdf, tesseract, and ocrmypdf", async () => {
+    const tmp = await mkdtemp(path.join(os.tmpdir(), "dabang-cli-eco-"));
+    tempDirs.push(tmp);
+    const loaded = await loadDeclarativeAdapters({
+      workspaceDirs: [],
+      userHomeDir: tmp,
+    });
+    const byId = new Map(
+      loaded.adapters.map((a) => [
+        a.manifest.id,
+        a.manifest as CliAdapterManifest,
+      ]),
+    );
+
+    const versionProbes: [string, string, string][] = [
+      [
+        "imagemagick",
+        "Version: ImageMagick 7.1.2-13 Q16 x64 https://imagemagick.org",
+        "7.1.2-13",
+      ],
+      ["qpdf", "qpdf version 11.9.1\n", "11.9.1"],
+      ["tesseract", "tesseract v5.4.1\n leptonica-1.84.1", "5.4.1"],
+      ["ocrmypdf", "16.5.0\n", "16.5.0"],
+    ];
+
+    for (const [id, stdout, expectedVersion] of versionProbes) {
+      const status = await detectCliAdapter(byId.get(id)!, {
+        findInPathFn: async () => `/usr/bin/${id}`,
+        spawn: async () => ({ exitCode: 0, stdout, stderr: "" }),
+      });
+      expect(status.available).toBe(true);
+      expect(status.version).toBe(expectedVersion);
+    }
+
+    // Verify tesseract.ocr-text reads UTF-8 stdout directly without touching output file.
+    let tessArgv: readonly string[] = [];
+    const ocrOut = await runCliAdapterCapability(
+      {
+        manifest: byId.get("tesseract")!,
+        capabilityId: "tesseract.ocr-text",
+        inputAbsPath: path.join(tmp, "receipt.png"),
+        inputName: "receipt.png",
+        outputAbsPath: path.join(tmp, "receipt.txt"),
+        outputRelPath: "dabang-output/receipt.txt",
+        rootId: "r0",
+        workspaceRootAbs: tmp,
+        rawOptions: { lang: "chi_sim+eng", psm: 6 },
+        signal: new AbortController().signal,
+      },
+      {
+        findInPathFn: async () => "/usr/bin/tesseract",
+        spawn: async (_exe, argv) => {
+          tessArgv = argv;
+          return { exitCode: 0, stdout: "Total: $42.00\n", stderr: "" };
+        },
+      },
+    );
+    expect(tessArgv).toEqual([
+      path.join(tmp, "receipt.png"),
+      "stdout",
+      "-l",
+      "chi_sim+eng",
+      "--psm",
+      "6",
+    ]);
+    expect(ocrOut).toEqual({
+      kind: "text",
+      name: "receipt.txt",
+      mime: "text/plain",
+      content: "Total: $42.00\n",
+    });
+  });
 });

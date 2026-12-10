@@ -1,0 +1,75 @@
+apiVersion: dabang.dev/adapter/v1
+id: tesseract
+name: Tesseract Offline OCR
+description: Extract plain text or structured TSV boxes from local images (screenshots, scans, receipts) completely offline via user-installed Tesseract OCR.
+license: Apache-2.0
+transport: cli
+permissions:
+  filesystem: workspace-only
+  network: none
+
+detect:
+  envOverride: DABANG_TESSERACT_PATH
+  binary: tesseract
+  versionArgs: ["--version"]
+  versionRegex: "tesseract\\s+v?([0-9.]+)"
+  installHint: "Install via `brew install tesseract`, `winget install UB-Mannheim.TesseractOCR`, or `apt install tesseract-ocr`"
+
+capabilities:
+  - id: tesseract.ocr-text
+    description: Run offline OCR on a local image and return extracted UTF-8 plain text.
+    input: file-ref
+    output: text
+    outputMime: text/plain
+    optionsSchema:
+      type: object
+      properties:
+        lang:
+          type: string
+          default: "eng"
+          description: Tesseract language code(s), e.g. 'eng', 'chi_sim', or 'chi_sim+eng'.
+        psm:
+          type: integer
+          minimum: 0
+          maximum: 13
+          default: 3
+          description: Page segmentation mode (3 = fully automatic, 6 = uniform block of text).
+    exec:
+      argv:
+        ["{{in.path}}", "stdout", "-l", "{{opt.lang}}", "--psm", "{{opt.psm}}"]
+      outputExt: ".txt"
+      timeoutSec: 120
+      readsStdout: true
+
+  - id: tesseract.ocr-tsv
+    description: Run offline OCR on a local image and output structured TSV word boxes and confidences.
+    input: file-ref
+    output: text
+    outputMime: text/plain
+    optionsSchema:
+      type: object
+      properties:
+        lang:
+          type: string
+          default: "eng"
+          description: Tesseract language code(s), e.g. 'eng' or 'chi_sim+eng'.
+        psm:
+          type: integer
+          minimum: 0
+          maximum: 13
+          default: 3
+          description: Page segmentation mode.
+    exec:
+      argv:
+        [
+          "{{in.path}}",
+          "stdout",
+          "-l",
+          "{{opt.lang}}",
+          "--psm",
+          "{{opt.psm}}",
+          "tsv",
+        ]
+      outputExt: ".tsv"
+      timeoutSec: 120
+      readsStdout: true

@@ -1,0 +1,77 @@
+apiVersion: dabang.dev/adapter/v1
+id: qpdf
+name: QPDF Structural PDF Tool
+description: Linearize, compress object streams, extract page ranges, and decrypt local PDFs losslessly offline via user-installed QPDF.
+license: Apache-2.0
+transport: cli
+permissions:
+  filesystem: workspace-only
+  network: none
+
+detect:
+  envOverride: DABANG_QPDF_PATH
+  binary: qpdf
+  versionArgs: ["--version"]
+  versionRegex: "qpdf\\s+version\\s+([0-9.]+)"
+  installHint: "Install via `brew install qpdf`, `winget install QPDF.QPDF`, or `apt install qpdf`"
+
+capabilities:
+  - id: qpdf.linearize
+    description: Optimize and linearize a PDF for fast web viewing with compressed object streams.
+    input: file-ref
+    output: file-ref
+    outputMime: application/pdf
+    optionsSchema:
+      type: object
+      properties: {}
+    exec:
+      argv:
+        [
+          "--linearize",
+          "--object-streams=generate",
+          "{{in.path}}",
+          "{{out.path}}",
+        ]
+      outputExt: ".pdf"
+      timeoutSec: 120
+
+  - id: qpdf.extract-pages
+    description: Extract a QPDF page range (e.g. '1-5' or '1,3,5-z') into a standalone PDF without rasterizing.
+    input: file-ref
+    output: file-ref
+    outputMime: application/pdf
+    optionsSchema:
+      type: object
+      properties:
+        pages:
+          type: string
+          default: "1-1"
+          description: QPDF page specification (e.g. '1-3', '1,4-6', '1-z').
+    exec:
+      argv:
+        ["{{in.path}}", "--pages", ".", "{{opt.pages}}", "--", "{{out.path}}"]
+      outputExt: ".pdf"
+      timeoutSec: 120
+
+  - id: qpdf.decrypt
+    description: Remove restrictions or decrypt a password-protected PDF locally.
+    input: file-ref
+    output: file-ref
+    outputMime: application/pdf
+    optionsSchema:
+      type: object
+      properties:
+        password:
+          type: string
+          default: ""
+          description: User password if required to open the PDF (leave empty to remove owner restrictions only).
+    exec:
+      argv:
+        [
+          "--password={{opt.password}}",
+          "--decrypt",
+          "{{in.path}}",
+          "{{out.path}}",
+        ]
+      outputExt: ".pdf"
+      timeoutSec: 120

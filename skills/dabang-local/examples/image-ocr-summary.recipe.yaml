@@ -1,0 +1,33 @@
+version: 2
+id: image-ocr-summary
+name: Screenshot / Scan Offline OCR + Local LLM Digest
+description: Extract text from local screenshots, scans, or receipts with Tesseract OCR, then summarize offline with a local LLM (Ollama / LM Studio / Strata).
+inputs:
+  image:
+    kind: file-ref
+    accept: [".png", ".jpg", ".jpeg", ".webp", ".tiff"]
+    batch: per-file
+params:
+  ocrLang:
+    type: string
+    default: "eng"
+  summaryLanguage:
+    type: string
+    default: "zh"
+steps:
+  - id: ocr
+    uses: tesseract.ocr-text
+    in: $input.image
+    with:
+      lang: $params.ocrLang
+      psm: 3
+  - id: summarize
+    uses: llm.summarize-transcript
+    in: $steps.ocr.output
+    with:
+      language: $params.summaryLanguage
+      style: executive-brief
+outputs:
+  - from: $steps.ocr.output
+  - from: $steps.summarize.output
+    role: review-primary
