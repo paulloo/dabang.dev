@@ -484,3 +484,184 @@ describe("Offline ES256 Pro license verification (017 compatible)", () => {
     expect(tampered.tier).toBe("free");
   });
 });
+
+describe("Background EngineDownloadManager & Streaming /api/v1/llm/chat", () => {
+  it("runs model download asynchronously (202), reports activeDownloads, and cancels only on explicit cancel", async () => {
+    const wsDir = await makeTempDir();
+    const homeDir = await makeTempDir();
+    const guard = await WorkspaceGuard.create([wsDir]);
+
+    // Simulate a slow stream that stays open until aborted.
+    let aborted = false;
+    let resolveStarted!: () => void;
+    const fetchStarted = new Promise<void>((r) => {
+      resolveStarted = r;
+    });
+    const slowFetch = (async (_url: string | URL, init?: RequestInit) => {
+      resolveStarted();
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new Uint8Array(1024));
+          init?.signal?.addEventListener("abort", () => {
+            aborted = true;
+            try {
+              controller.error(new DOMException("Aborted", "AbortError"));
+            } catch {
+              // ignore
+            }
+          });
+        },
+      });
+      return new Response(stream, {
+        status: 200,
+        headers: { "content-length": "4096" },
+      });
+    }) as unknown as typeof fetch;
+
+    const bundle = createLocalRuntimeApp({
+      workspace: guard,
+      engineConfig: makeEngineConfig(homeDir),
+      host: "127.0.0.1",
+      port: 4173,
+      authToken: "dl-tok",
+      deps: {
+        ...makeMockMediaDeps(),
+        whisper: {
+          ...makeMockMediaDeps().whisper,
+          fetchImpl: slowFetch,
+        },
+      },
+    });
+
+    const startRes = await bundle.app.request(
+      "http://127.0.0.1:4173/api/v1/engines/whisper-cpp/install",
+      {
+        method: "POST",
+        headers: {
+          host: "127.0.0.1:4173",
+          authorization: "Bearer dl-tok",
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ assetId: "ggml-tiny" }),
+      },
+    );
+    expect(startRes.status).toBe(202);
+    await fetchStarted;
+
+    // Even after POST response completes, download remains active in GET /api/v1/engines.
+    const enginesRes = await bundle.app.request(
+      "http://127.0.0.1:4173/api/v1/engines",
+      {
+        headers: {
+          host: "127.0.0.1:4173",
+          authorization: "Bearer dl-tok",
+        },
+      },
+    );
+    const enginesJson = (await enginesRes.json()) as {
+      activeDownloads: { assetId: string; status: string }[];
+    };
+    expect(
+      enginesJson.activeDownloads.find((d) => d.assetId === "ggml-tiny")
+        ?.status,
+    ).toBe("downloading");
+    expect(aborted).toBe(false);
+
+    // Explicit cancel aborts the download.
+    const cancelRes = await bundle.app.request(
+      "http://127.0.0.1:4173/api/v1/engines/downloads/ggml-tiny/cancel",
+      {
+        method: "POST",
+        headers: {
+          host: "127.0.0.1:4173",
+          authorization: "Bearer dl-tok",
+        },
+      },
+    );
+    expect(cancelRes.status).toBe(200);
+    await bundle.downloads.waitFor("ggml-tiny");
+    expect(aborted).toBe(true);
+    expect(bundle.downloads.get("ggml-tiny")?.status).toBe("cancelled");
+  });
+
+  it("streams local Ollama chat completions over SSE and blocks non-allowlisted endpoints", async () => {
+    const wsDir = await makeTempDir();
+    const homeDir = await makeTempDir();
+    const guard = await WorkspaceGuard.create([wsDir]);
+
+    const streamingFetch = (async (url: string | URL) => {
+      const s = String(url);
+      if (s.endsWith("/api/tags")) {
+        return new Response(
+          JSON.stringify({ models: [{ name: "qwen2.5:7b" }] }),
+          { status: 200 },
+        );
+      }
+      if (s.endsWith("/v1/chat/completions")) {
+        const sse = [
+          'data: {"choices":[{"delta":{"content":"Hello "}}]}\n\n',
+          'data: {"choices":[{"delta":{"content":"Ollama!"}}]}\n\n',
+          "data: [DONE]\n\n",
+        ].join("");
+        return new Response(sse, {
+          status: 200,
+          headers: { "content-type": "text/event-stream" },
+        });
+      }
+      return new Response(null, { status: 404 });
+    }) as unknown as typeof fetch;
+
+    const bundle = createLocalRuntimeApp({
+      workspace: guard,
+      engineConfig: makeEngineConfig(homeDir),
+      host: "127.0.0.1",
+      port: 4173,
+      authToken: "chat-tok",
+      deps: {
+        ...makeMockMediaDeps(),
+        ollama: { fetchImpl: streamingFetch },
+      },
+    });
+
+    // Reject SSRF external endpoint
+    const blocked = await bundle.app.request(
+      "http://127.0.0.1:4173/api/v1/llm/chat",
+      {
+        method: "POST",
+        headers: {
+          host: "127.0.0.1:4173",
+          authorization: "Bearer chat-tok",
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          model: "qwen2.5:7b",
+          endpoint: "https://evil.example.com",
+          messages: [{ role: "user", content: "hi" }],
+        }),
+      },
+    );
+    expect(blocked.status).toBe(403);
+
+    // Valid local Ollama stream
+    const okRes = await bundle.app.request(
+      "http://127.0.0.1:4173/api/v1/llm/chat",
+      {
+        method: "POST",
+        headers: {
+          host: "127.0.0.1:4173",
+          authorization: "Bearer chat-tok",
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          model: "qwen2.5:7b",
+          messages: [{ role: "user", content: "hi" }],
+        }),
+      },
+    );
+    expect(okRes.status).toBe(200);
+    const text = await okRes.text();
+    expect(text).toContain('"delta":"Hello "');
+    expect(text).toContain('"delta":"Ollama!"');
+    expect(text).toContain('"done":true');
+  });
+});

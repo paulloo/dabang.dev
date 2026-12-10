@@ -6,11 +6,13 @@ import { z } from "zod";
 import {
   NATIVE_CAPABILITY_DESCRIPTORS,
   detectAllLocalEngines,
-  installWhisperModel,
+  detectOllamaCompat,
+  isAllowlistedLlmEndpoint,
   listAvailableWhisperCatalog,
   type LocalEngineConfig,
 } from "@repo/local-engines";
 import { ALL_WORKFLOW_TEMPLATES, codeOf } from "@repo/workflow-core";
+import { EngineDownloadManager } from "../engines/download-manager";
 import { JobManager } from "../jobs/manager";
 import type { NativeRunnerDeps } from "../jobs/runner";
 import {
@@ -44,6 +46,21 @@ const installEngineBodySchema = z.object({
   assetId: z.string().min(1),
 });
 
+const llmChatBodySchema = z.object({
+  model: z.string().min(1),
+  endpoint: z.string().url().optional(),
+  temperature: z.number().min(0).max(2).default(0.7),
+  maxTokens: z.number().int().min(1).max(32768).default(2048),
+  messages: z
+    .array(
+      z.object({
+        role: z.enum(["system", "user", "assistant"]),
+        content: z.string(),
+      }),
+    )
+    .min(1),
+});
+
 export type CreateLocalRuntimeAppOptions = {
   workspace: WorkspaceGuard;
   engineConfig: LocalEngineConfig;
@@ -62,6 +79,7 @@ export type LocalRuntimeAppBundle = {
   app: Hono;
   token: string;
   jobs: JobManager;
+  downloads: EngineDownloadManager;
   mcpServer: DabangMcpServer;
 };
 
@@ -97,6 +115,9 @@ export function createLocalRuntimeApp(
     options.concurrency ?? 1,
     options.deps,
   );
+  const downloads = new EngineDownloadManager(options.engineConfig, {
+    fetchImpl: options.deps?.whisper?.fetchImpl,
+  });
   const bridge = new McpRegistryBridge(
     options.workspace,
     options.engineConfig,
@@ -195,7 +216,33 @@ export function createLocalRuntimeApp(
     return c.json({
       engines,
       whisperCatalog: listAvailableWhisperCatalog(),
+      activeDownloads: downloads.list(),
     });
+  });
+
+  app.get("/api/v1/engines/downloads/events", (c) => {
+    return streamSSE(c, async (stream) => {
+      let writeChain = Promise.resolve();
+      await new Promise<void>((resolve) => {
+        const unsubscribe = downloads.subscribe((snapshot) => {
+          writeChain = writeChain.then(() =>
+            stream.writeSSE({
+              event: "download",
+              data: JSON.stringify(snapshot),
+            }),
+          );
+        });
+        stream.onAbort(() => {
+          unsubscribe();
+          void writeChain.finally(() => resolve());
+        });
+      });
+    });
+  });
+
+  app.post("/api/v1/engines/downloads/:assetId/cancel", (c) => {
+    const cancelled = downloads.cancel(c.req.param("assetId"));
+    return c.json({ ok: cancelled }, cancelled ? 200 : 404);
   });
 
   app.post("/api/v1/engines/:id/install", async (c) => {
@@ -209,37 +256,103 @@ export function createLocalRuntimeApp(
       return c.json({ error: "invalid_workflow" }, 400);
     }
 
+    const download = downloads.start("whisper-cpp", parsed.data.assetId);
+    return c.json({ ok: true, download }, 202);
+  });
+
+  app.post("/api/v1/llm/chat", async (c) => {
+    const body = await c.req.json().catch(() => null);
+    const parsed = llmChatBodySchema.safeParse(body);
+    if (!parsed.success) {
+      return c.json({ error: "invalid_workflow" }, 400);
+    }
+
+    const fetchFn = options.deps?.ollama?.fetchImpl ?? fetch;
+    let endpoint = parsed.data.endpoint?.replace(/\/+$/, "");
+    if (!endpoint) {
+      const detected = await detectOllamaCompat(
+        options.engineConfig,
+        options.deps?.ollama,
+      );
+      if (!detected.available || !detected.endpoint) {
+        return c.json({ error: "ollama_unreachable" }, 503);
+      }
+      endpoint = detected.endpoint;
+    }
+
+    if (!isAllowlistedLlmEndpoint(endpoint, options.engineConfig)) {
+      return c.json({ error: "host_not_allowed" }, 403);
+    }
+
+    const upstreamController = new AbortController();
+    const upstream = await fetchFn(`${endpoint}/v1/chat/completions`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      redirect: "error",
+      signal: upstreamController.signal,
+      body: JSON.stringify({
+        model: parsed.data.model,
+        messages: parsed.data.messages,
+        temperature: parsed.data.temperature,
+        max_tokens: parsed.data.maxTokens,
+        stream: true,
+      }),
+    }).catch(() => null);
+
+    if (!upstream || !upstream.ok || !upstream.body) {
+      return c.json({ error: "ollama_unreachable" }, 502);
+    }
+
     return streamSSE(c, async (stream) => {
-      const controller = new AbortController();
-      stream.onAbort(() => controller.abort());
+      stream.onAbort(() => upstreamController.abort());
+      const reader = upstream.body!.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+
       try {
-        const installedPath = await installWhisperModel(
-          options.engineConfig,
-          parsed.data.assetId,
-          {
-            signal: controller.signal,
-            fetchImpl: options.deps?.whisper?.fetchImpl,
-            onProgress: (progress) => {
-              void stream.writeSSE({
-                event: "progress",
-                data: JSON.stringify(progress),
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split("\n");
+          buffer = lines.pop() ?? "";
+          for (const rawLine of lines) {
+            const line = rawLine.trim();
+            if (!line.startsWith("data:")) continue;
+            const payload = line.slice(5).trim();
+            if (payload === "[DONE]") {
+              await stream.writeSSE({
+                event: "done",
+                data: JSON.stringify({ done: true }),
               });
-            },
-          },
-        );
+              return;
+            }
+            try {
+              const chunk = JSON.parse(payload) as {
+                choices?: {
+                  delta?: { content?: string; reasoning_content?: string };
+                }[];
+              };
+              const delta = chunk.choices?.[0]?.delta?.content ?? "";
+              const reasoning =
+                chunk.choices?.[0]?.delta?.reasoning_content ?? "";
+              if (delta || reasoning) {
+                await stream.writeSSE({
+                  event: "delta",
+                  data: JSON.stringify({ delta, reasoning }),
+                });
+              }
+            } catch {
+              // Ignore non-JSON keepalive fragments.
+            }
+          }
+        }
         await stream.writeSSE({
           event: "done",
-          data: JSON.stringify({
-            ok: true,
-            assetId: parsed.data.assetId,
-            filename: path.basename(installedPath),
-          }),
+          data: JSON.stringify({ done: true }),
         });
-      } catch (error) {
-        await stream.writeSSE({
-          event: "error",
-          data: JSON.stringify({ error: codeOf(error) }),
-        });
+      } catch {
+        // Stream closed by client.
       }
     });
   });
@@ -370,5 +483,5 @@ export function createLocalRuntimeApp(
     });
   }
 
-  return { app, token, jobs, mcpServer };
+  return { app, token, jobs, downloads, mcpServer };
 }

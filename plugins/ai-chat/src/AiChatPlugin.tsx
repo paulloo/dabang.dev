@@ -5,6 +5,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type ChangeEvent,
   type DragEvent,
   type FormEvent,
@@ -13,7 +14,6 @@ import {
 } from "react";
 import type {
   ChatCompletionMessageParam,
-  InitProgressReport,
   WebWorkerMLCEngine,
 } from "@mlc-ai/web-llm";
 import { useLocale, useMessages } from "@repo/i18n";
@@ -66,11 +66,39 @@ import {
   type AiChatMessages,
   type CacheStatusKey,
   type EngineStatusKey,
-  type LoadNoteKey,
 } from "./messages";
+import {
+  clearWebLlmError,
+  ensureWebGpuChecked,
+  getWebLlmEngine,
+  getWebLlmSnapshot,
+  setWebLlmError,
+  startWebLlmModelLoad,
+  subscribeWebLlm,
+  syncWebLlmNoteForSelection,
+  type DeviceInfo,
+  type LoadNote,
+} from "./lib/webllm-store";
+
+export type ExternalLlmProvider = {
+  id: string;
+  label: { en: string; zh: string };
+  endpoint?: string;
+  models: readonly string[];
+  streamChat(params: {
+    model: string;
+    messages: readonly {
+      role: "system" | "user" | "assistant";
+      content: string;
+    }[];
+    signal?: AbortSignal;
+    onDelta: (chunk: { delta: string; reasoning: string }) => void;
+  }): Promise<void>;
+};
 
 export interface AiChatPluginProps {
   onNavigate?: (path: string) => void;
+  externalLlm?: ExternalLlmProvider | null;
   renderWorkflowAction?: (props: {
     templateId: string;
     initialFiles: readonly File[];
@@ -102,25 +130,7 @@ type UiMessage = {
   needModelPrompt?: boolean;
 };
 
-type DeviceInfo = { name: string | null; detail: string };
-// Stored as data, rendered at paint time so a locale switch re-translates it.
-type LoadNote = { key: LoadNoteKey } | { stage: string } | { error: unknown };
-type ErrorState = { error: unknown } | null;
-
 const createId = () => `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-
-function createInitialCacheMap(): Record<string, CacheStatus> {
-  return Object.fromEntries(
-    LOCAL_MODELS.map((model) => [model.id, "checking" as const]),
-  );
-}
-
-function cacheStatusNote(cacheStatus: CacheStatus): LoadNote {
-  if (cacheStatus === "cached") return { key: "cached" };
-  if (cacheStatus === "missing") return { key: "firstDownload" };
-  if (cacheStatus === "checking") return { key: "checkingCache" };
-  return { key: "cacheUnknown" };
-}
 
 function describeLoadNote(note: LoadNote, m: AiChatMessages): string {
   if ("key" in note) return m.loadNotes[note.key];
@@ -294,6 +304,10 @@ function WorkbenchRail({
   loadNote,
   isGenerating,
   m,
+  locale,
+  externalLlm,
+  activeExternalModel,
+  onSelectExternalModel,
   onSelectModel,
   onLoadModel,
 }: {
@@ -310,6 +324,10 @@ function WorkbenchRail({
   loadNote: LoadNote;
   isGenerating: boolean;
   m: AiChatMessages;
+  locale: "en" | "zh";
+  externalLlm?: ExternalLlmProvider | null;
+  activeExternalModel: string | null;
+  onSelectExternalModel: (model: string | null) => void;
   onSelectModel: (id: string) => void;
   onLoadModel: (id: string) => void;
 }) {
@@ -363,6 +381,65 @@ function WorkbenchRail({
             <span>{railBadgeLabel}</span>
           </span>
         </div>
+
+        {externalLlm && externalLlm.models.length > 0 && (
+          <div
+            className="ai-external-llm-box"
+            style={{
+              padding: "0.75rem",
+              borderRadius: "10px",
+              border: "1px solid rgba(15, 118, 110, 0.28)",
+              background: "rgba(15, 118, 110, 0.06)",
+              marginBottom: "0.75rem",
+              display: "grid",
+              gap: "0.5rem",
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                gap: "0.5rem",
+              }}
+            >
+              <strong style={{ fontSize: "0.82rem" }}>
+                {externalLlm.label[locale]}
+              </strong>
+              <span
+                className="ai-rail-pill is-ready"
+                style={{ fontSize: "0.7rem" }}
+              >
+                {locale === "zh"
+                  ? `${externalLlm.models.length} 个模型 · 零下载`
+                  : `${externalLlm.models.length} models · Ready`}
+              </span>
+            </div>
+            <select
+              aria-label={externalLlm.label[locale]}
+              value={activeExternalModel ?? ""}
+              disabled={isGenerating}
+              onChange={(e) => onSelectExternalModel(e.target.value || null)}
+              style={{
+                width: "100%",
+                padding: "0.4rem 0.5rem",
+                borderRadius: "6px",
+                fontSize: "0.82rem",
+              }}
+            >
+              <option value="">
+                {locale === "zh"
+                  ? "切换回浏览器 WebGPU 模型…"
+                  : "Use Browser WebGPU model…"}
+              </option>
+              {externalLlm.models.map((modelName) => (
+                <option key={modelName} value={modelName}>
+                  {modelName}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
 
         <div
           className="ai-model-list"
@@ -539,6 +616,7 @@ function WorkbenchRail({
  */
 export function AiChatPlugin({
   onNavigate,
+  externalLlm,
   renderWorkflowAction,
 }: AiChatPluginProps = {}) {
   const locale = useLocale();
@@ -550,19 +628,40 @@ export function AiChatPlugin({
   const [selectedModelId, setSelectedModelId] = useState<string>(() =>
     loadSavedModelId(),
   );
-  const [loadedModelId, setLoadedModelId] = useState<string | null>(null);
-  const [loadingModelId, setLoadingModelId] = useState<string | null>(null);
-  const [cacheMap, setCacheMap] = useState<Record<string, CacheStatus>>(
-    createInitialCacheMap,
+  const store = useSyncExternalStore(
+    subscribeWebLlm,
+    getWebLlmSnapshot,
+    getWebLlmSnapshot,
   );
-  const [status, setStatus] = useState<EngineStatus>("checking");
-  const [device, setDevice] = useState<DeviceInfo | null>(null);
-  const [progress, setProgress] = useState(0);
-  const [loadSeconds, setLoadSeconds] = useState(0);
-  const [loadNote, setLoadNote] = useState<LoadNote>({
-    key: "checkingDevice",
-  });
-  const [errorState, setErrorState] = useState<ErrorState>(null);
+  const {
+    loadedModelId,
+    loadingModelId,
+    cacheMap,
+    status,
+    device,
+    progress,
+    loadSeconds,
+    loadNote,
+    errorState,
+  } = store;
+
+  // undefined = auto-prefer first detected local Ollama model when WebLLM is idle;
+  // null = user explicitly switched back to browser WebGPU; string = chosen external model.
+  const [externalChoice, setExternalChoice] = useState<
+    string | null | undefined
+  >(undefined);
+  const activeExternalModel = useMemo(() => {
+    if (!externalLlm || externalLlm.models.length === 0) return null;
+    if (externalChoice === null) return null;
+    if (
+      typeof externalChoice === "string" &&
+      externalLlm.models.includes(externalChoice)
+    ) {
+      return externalChoice;
+    }
+    if (status === "loaded" || status === "loading") return null;
+    return externalLlm.models[0] ?? null;
+  }, [externalChoice, externalLlm, status]);
 
   const [railOpen, setRailOpen] = useState(true);
   const [messages, setMessages] = useState<UiMessage[]>([]);
@@ -578,8 +677,7 @@ export function AiChatPlugin({
   const [copiedTranscript, setCopiedTranscript] = useState(false);
 
   const selectedModelIdRef = useRef(selectedModelId);
-  const engineRef = useRef<WebWorkerMLCEngine | null>(null);
-  const workerRef = useRef<Worker | null>(null);
+  const externalAbortRef = useRef<AbortController | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -602,88 +700,7 @@ export function AiChatPlugin({
   }, [selectedModelId]);
 
   useEffect(() => {
-    let cancelled = false;
-
-    async function checkWebGpu() {
-      if (!navigator.gpu) {
-        if (!cancelled) {
-          setStatus("unsupported");
-          setLoadNote({ key: "noWebGpu" });
-          setCacheMap(
-            Object.fromEntries(
-              LOCAL_MODELS.map((model) => [model.id, "unknown" as const]),
-            ),
-          );
-        }
-        return;
-      }
-
-      try {
-        const adapter = await navigator.gpu.requestAdapter({
-          powerPreference: "high-performance",
-        });
-        if (!adapter) throw new Error("No GPU adapter found");
-        const description =
-          adapter.info.description || adapter.info.device || null;
-        const vendor = adapter.info.vendor || "WebGPU";
-        if (!cancelled) {
-          setDevice({ name: description, detail: vendor });
-          setStatus("ready");
-          setLoadNote({ key: "checkingCache" });
-        }
-
-        try {
-          const { hasModelInCache } = await import("@mlc-ai/web-llm");
-          const entries = await Promise.all(
-            LOCAL_MODELS.map(async (model) => {
-              try {
-                const cached = await hasModelInCache(model.id);
-                return [
-                  model.id,
-                  cached ? ("cached" as const) : ("missing" as const),
-                ] as const;
-              } catch {
-                return [model.id, "unknown" as const] as const;
-              }
-            }),
-          );
-          if (!cancelled) {
-            const nextMap = Object.fromEntries(entries) as Record<
-              string,
-              CacheStatus
-            >;
-            setCacheMap(nextMap);
-            const activeCache =
-              nextMap[selectedModelIdRef.current] ?? "unknown";
-            setLoadNote(cacheStatusNote(activeCache));
-          }
-        } catch {
-          if (!cancelled) {
-            setCacheMap(
-              Object.fromEntries(
-                LOCAL_MODELS.map((model) => [model.id, "unknown" as const]),
-              ),
-            );
-            setLoadNote({ key: "cacheUnknown" });
-          }
-        }
-      } catch (error) {
-        if (!cancelled) {
-          setStatus("unsupported");
-          setLoadNote({ error });
-          setCacheMap(
-            Object.fromEntries(
-              LOCAL_MODELS.map((model) => [model.id, "unknown" as const]),
-            ),
-          );
-        }
-      }
-    }
-
-    void checkWebGpu();
-    return () => {
-      cancelled = true;
-    };
+    void ensureWebGpuChecked(selectedModelIdRef.current);
   }, []);
 
   useEffect(() => {
@@ -703,7 +720,9 @@ export function AiChatPlugin({
   useEffect(() => {
     const urls = objectUrlsRef.current;
     return () => {
-      workerRef.current?.terminate();
+      // Keep the module-level WebLLM worker alive across route switches so
+      // downloads and loaded weights persist when returning to /ai-chat.
+      externalAbortRef.current?.abort();
       for (const url of urls) {
         safeRevokeObjectUrl(url);
       }
@@ -721,98 +740,26 @@ export function AiChatPlugin({
     (modelId: string) => {
       if (status === "loading" || isGenerating) return;
       const resolved = getModelById(modelId).id;
+      setExternalChoice(null);
       setSelectedModelId(resolved);
       selectedModelIdRef.current = resolved;
       saveSelectedModelId(resolved);
-      setErrorState(null);
-      if (status === "ready" || status === "error") {
-        setLoadNote(cacheStatusNote(cacheMap[resolved] ?? "checking"));
-      }
+      syncWebLlmNoteForSelection(resolved);
     },
-    [cacheMap, isGenerating, status],
+    [isGenerating, status],
   );
 
   const loadModel = useCallback(
     async (targetId: string = selectedModelId) => {
-      if (status === "loading" || status === "unsupported" || isGenerating) {
-        return;
-      }
-      const targetModel = getModelById(targetId);
-      if (status === "loaded" && loadedModelId === targetModel.id) return;
-
-      if (engineRef.current) {
-        try {
-          await engineRef.current.unload();
-        } catch {
-          // Worker termination below guarantees cleanup.
-        }
-      }
-      workerRef.current?.terminate();
-      workerRef.current = null;
-      engineRef.current = null;
-      setLoadedModelId(null);
-
-      setStatus("loading");
-      setLoadingModelId(targetModel.id);
-      setProgress(0);
-      setLoadSeconds(0);
-      setErrorState(null);
+      if (isGenerating) return;
+      setExternalChoice(null);
       setRuntimeStats("");
-      setLoadNote({ key: "preparing" });
-
-      const worker = new Worker(new URL("./llm.worker.ts", import.meta.url), {
-        type: "module",
-      });
-      workerRef.current = worker;
-
-      const onProgress = (report: InitProgressReport) => {
-        setProgress(
-          Math.round(Math.min(1, Math.max(0, report.progress)) * 100),
-        );
-        setLoadSeconds(report.timeElapsed);
-        setLoadNote({ stage: report.text });
-      };
-
-      const startedAt = trackJobStart({ pluginId, jobType: "model_load" });
-      try {
-        const { CreateWebWorkerMLCEngine } = await import("@mlc-ai/web-llm");
-        const engine = await CreateWebWorkerMLCEngine(worker, targetModel.id, {
-          initProgressCallback: onProgress,
-          logLevel: "WARN",
-        });
-        engineRef.current = engine;
-        setLoadedModelId(targetModel.id);
-        setLoadingModelId(null);
-        setProgress(100);
-        setStatus("loaded");
-        setCacheMap((prev) => ({ ...prev, [targetModel.id]: "cached" }));
-        setLoadNote({ key: "ready" });
-        trackJobEnd({
-          pluginId,
-          jobType: "model_load",
-          outcome: "done",
-          durationMs: Date.now() - startedAt,
-        });
+      const ok = await startWebLlmModelLoad(targetId, pluginId);
+      if (ok) {
         window.setTimeout(() => inputRef.current?.focus(), 0);
-      } catch (error) {
-        trackJobEnd({
-          pluginId,
-          jobType: "model_load",
-          outcome: "error",
-          durationMs: Date.now() - startedAt,
-          error,
-        });
-        worker.terminate();
-        workerRef.current = null;
-        engineRef.current = null;
-        setLoadedModelId(null);
-        setLoadingModelId(null);
-        setStatus("error");
-        setErrorState({ error });
-        setLoadNote({ key: "failed" });
       }
     },
-    [isGenerating, loadedModelId, pluginId, selectedModelId, status],
+    [isGenerating, pluginId, selectedModelId],
   );
 
   const addAttachments = useCallback((files: readonly File[]) => {
@@ -959,7 +906,7 @@ export function AiChatPlugin({
           error,
         });
         const errorText = friendlyError(error, m);
-        setErrorState({ error });
+        setWebLlmError(error);
         setMessages((current) =>
           current.map((item) =>
             item.id === assistantId
@@ -973,6 +920,146 @@ export function AiChatPlugin({
           ),
         );
       } finally {
+        setIsGenerating(false);
+        window.setTimeout(() => inputRef.current?.focus(), 0);
+      }
+    },
+    [locale, m, pluginId],
+  );
+
+  const streamExternalLlmReply = useCallback(
+    async (
+      baseHistory: UiMessage[],
+      prompt: string,
+      promptFiles: readonly File[],
+      provider: ExternalLlmProvider,
+      modelName: string,
+    ) => {
+      const assistantId = createId();
+      setMessages([
+        ...baseHistory,
+        { id: assistantId, role: "assistant", content: "", isStreaming: true },
+      ]);
+      setIsGenerating(true);
+
+      const apiMessages: {
+        role: "system" | "user" | "assistant";
+        content: string;
+      }[] = [
+        { role: "system", content: buildSystemPrompt() },
+        ...baseHistory.map((msg) => {
+          if (
+            msg.role === "user" &&
+            msg.attachments &&
+            msg.attachments.length > 0
+          ) {
+            const names = msg.attachments.map((a) => a.file.name).join(", ");
+            return {
+              role: "user" as const,
+              content: `${msg.content}\n\n[Attached local files: ${names}]`,
+            };
+          }
+          return { role: msg.role, content: msg.content };
+        }),
+      ];
+
+      const controller = new AbortController();
+      externalAbortRef.current = controller;
+      const startedAt = trackJobStart({
+        pluginId,
+        jobType: "chat_completion_ollama",
+      });
+      let rawAnswer = "";
+      let extraReasoning = "";
+
+      try {
+        await provider.streamChat({
+          model: modelName,
+          messages: apiMessages,
+          signal: controller.signal,
+          onDelta: ({ delta, reasoning }) => {
+            rawAnswer += delta;
+            extraReasoning += reasoning;
+            const split = splitReasoning(rawAnswer);
+            const combinedThinking = [extraReasoning, split.thinking]
+              .filter(Boolean)
+              .join("\n");
+            const parsed = parseLlmActionBlock(split.answer);
+            setMessages((current) =>
+              current.map((msg) =>
+                msg.id === assistantId
+                  ? {
+                      ...msg,
+                      content: parsed.cleanText,
+                      thinking: combinedThinking || undefined,
+                      isThinking:
+                        split.isThinking ||
+                        (Boolean(extraReasoning) && !rawAnswer),
+                    }
+                  : msg,
+              ),
+            );
+          },
+        });
+
+        const split = splitReasoning(rawAnswer);
+        const combinedThinking = [extraReasoning, split.thinking]
+          .filter(Boolean)
+          .join("\n");
+        const parsed = parseLlmActionBlock(split.answer);
+        const fallbackAction = matchLocalAction(prompt, promptFiles.length);
+        const resolvedAction = parsed.action ?? fallbackAction;
+        const finalText =
+          parsed.cleanText.trim() ||
+          (resolvedAction
+            ? buildInstantReply(resolvedAction, promptFiles.length, locale)
+            : m.noAnswer);
+
+        setMessages((current) =>
+          current.map((msg) =>
+            msg.id === assistantId
+              ? {
+                  ...msg,
+                  content: finalText,
+                  thinking: combinedThinking || undefined,
+                  isThinking: false,
+                  isStreaming: false,
+                  action: resolvedAction,
+                  actionFiles: resolvedAction ? promptFiles : undefined,
+                }
+              : msg,
+          ),
+        );
+        trackJobEnd({
+          pluginId,
+          jobType: "chat_completion_ollama",
+          outcome: "done",
+          durationMs: Date.now() - startedAt,
+        });
+      } catch (error) {
+        trackJobEnd({
+          pluginId,
+          jobType: "chat_completion_ollama",
+          outcome: "error",
+          durationMs: Date.now() - startedAt,
+          error,
+        });
+        const errorText = friendlyError(error, m);
+        setWebLlmError(error);
+        setMessages((current) =>
+          current.map((item) =>
+            item.id === assistantId
+              ? {
+                  ...item,
+                  isThinking: false,
+                  isStreaming: false,
+                  content: item.content || m.generationFailed(errorText),
+                }
+              : item,
+          ),
+        );
+      } finally {
+        externalAbortRef.current = null;
         setIsGenerating(false);
         window.setTimeout(() => inputRef.current?.focus(), 0);
       }
@@ -997,10 +1084,22 @@ export function AiChatPlugin({
 
       setInput("");
       setAttachedFiles([]);
-      setErrorState(null);
+      clearWebLlmError();
       setRuntimeStats("");
 
-      const engine = engineRef.current;
+      if (externalLlm && activeExternalModel) {
+        const history = [...messages, userMessage];
+        await streamExternalLlmReply(
+          history,
+          prompt,
+          promptFiles,
+          externalLlm,
+          activeExternalModel,
+        );
+        return;
+      }
+
+      const engine = getWebLlmEngine();
       const activeModelId = loadedModelId;
 
       if (!engine || status !== "loaded" || !activeModelId) {
@@ -1032,7 +1131,9 @@ export function AiChatPlugin({
       await streamLlmReply(history, prompt, promptFiles, engine, activeModelId);
     },
     [
+      activeExternalModel,
       attachedFiles,
+      externalLlm,
       isGenerating,
       loadedModelId,
       locale,
@@ -1040,16 +1141,14 @@ export function AiChatPlugin({
       messages,
       selectedModel.label,
       status,
+      streamExternalLlmReply,
       streamLlmReply,
     ],
   );
 
   const handleRegenerate = useCallback(
     async (assistantId: string) => {
-      const engine = engineRef.current;
-      if (!engine || status !== "loaded" || !loadedModelId || isGenerating) {
-        return;
-      }
+      if (isGenerating) return;
       const assistantIdx = messages.findIndex((msg) => msg.id === assistantId);
       if (assistantIdx <= 0) return;
       const precedingUser = messages[assistantIdx - 1];
@@ -1059,8 +1158,24 @@ export function AiChatPlugin({
       const promptFiles = (precedingUser.attachments ?? []).map(
         (item) => item.file,
       );
-      setErrorState(null);
+      clearWebLlmError();
       setRuntimeStats("");
+
+      if (externalLlm && activeExternalModel) {
+        await streamExternalLlmReply(
+          baseHistory,
+          precedingUser.content,
+          promptFiles,
+          externalLlm,
+          activeExternalModel,
+        );
+        return;
+      }
+
+      const engine = getWebLlmEngine();
+      if (!engine || status !== "loaded" || !loadedModelId) {
+        return;
+      }
       await streamLlmReply(
         baseHistory,
         precedingUser.content,
@@ -1069,7 +1184,16 @@ export function AiChatPlugin({
         loadedModelId,
       );
     },
-    [isGenerating, loadedModelId, messages, status, streamLlmReply],
+    [
+      activeExternalModel,
+      externalLlm,
+      isGenerating,
+      loadedModelId,
+      messages,
+      status,
+      streamExternalLlmReply,
+      streamLlmReply,
+    ],
   );
 
   function clearConversation() {
@@ -1085,8 +1209,8 @@ export function AiChatPlugin({
     setMessages([]);
     setExpandedReasoning({});
     setRuntimeStats("");
-    setErrorState(null);
-    void engineRef.current?.resetChat();
+    clearWebLlmError();
+    void getWebLlmEngine()?.resetChat();
     inputRef.current?.focus();
   }
 
@@ -1179,11 +1303,15 @@ export function AiChatPlugin({
     addAttachments(files);
   }
 
-  const canChatWithLlm = status === "loaded" && loadedModelId !== null;
+  const usingExternalLlm = Boolean(externalLlm && activeExternalModel);
+  const canChatWithLlm =
+    usingExternalLlm || (status === "loaded" && loadedModelId !== null);
   const errorMessage = errorState ? friendlyError(errorState.error, m) : "";
-  const activeModeLabel = activeLoadedModel
-    ? `${activeLoadedModel.label} + ${m.routerSuffix}`
-    : `${selectedModel.label} · ${m.instantRouterBadge}`;
+  const activeModeLabel = usingExternalLlm
+    ? `${externalLlm!.label[locale]} · ${activeExternalModel} + ${m.routerSuffix}`
+    : activeLoadedModel
+      ? `${activeLoadedModel.label} + ${m.routerSuffix}`
+      : `${selectedModel.label} · ${m.instantRouterBadge}`;
 
   return (
     <div className="tool-page ai-tool">
@@ -1205,6 +1333,13 @@ export function AiChatPlugin({
           loadNote={loadNote}
           isGenerating={isGenerating}
           m={m}
+          locale={locale}
+          externalLlm={externalLlm}
+          activeExternalModel={activeExternalModel}
+          onSelectExternalModel={(modelName) => {
+            setExternalChoice(modelName);
+            clearWebLlmError();
+          }}
           onSelectModel={handleSelectModel}
           onLoadModel={(id) => void loadModel(id)}
         />
@@ -1620,7 +1755,10 @@ export function AiChatPlugin({
                     type="button"
                     className="ai-send-btn is-stop"
                     aria-label={m.stop}
-                    onClick={() => engineRef.current?.interruptGenerate()}
+                    onClick={() => {
+                      externalAbortRef.current?.abort();
+                      getWebLlmEngine()?.interruptGenerate();
+                    }}
                   >
                     <span className="ai-stop-square" aria-hidden="true" />
                   </button>

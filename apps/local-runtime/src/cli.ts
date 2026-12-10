@@ -106,6 +106,7 @@ async function main(): Promise<void> {
   });
 
   const shutdown = () => {
+    bundle.downloads.cancelAll();
     terminateActiveChildren();
     void server.stop(true);
     process.exit(0);
@@ -117,9 +118,10 @@ async function main(): Promise<void> {
   const url = `http://${displayHost}:${server.port}/?token=${bundle.token}`;
 
   console.log(
-    `\nDabang Local Runtime v${RUNTIME_VERSION} listening on http://${cfg.host}:${server.port}`,
+    `\nDabang Local Runtime v${RUNTIME_VERSION} listening on ${cfg.host}:${server.port}`,
   );
-  console.log(`Studio URL (with session token): ${url}`);
+  console.log(`Open Studio: ${url}`);
+  console.log(`Session Token: ${bundle.token}`);
   console.log(`MCP HTTP endpoint: http://${displayHost}:${server.port}/mcp`);
   console.log(
     `Authorized workspace roots: ${workspace

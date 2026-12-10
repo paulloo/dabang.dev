@@ -1,3 +1,8 @@
 import "./styles.css";
 
-export { AiChatPlugin, type AiChatPluginProps } from "./AiChatPlugin";
+export {
+  AiChatPlugin,
+  type AiChatPluginProps,
+  type ExternalLlmProvider,
+} from "./AiChatPlugin";
+export { resetWebLlmStoreForTests } from "./lib/webllm-store";

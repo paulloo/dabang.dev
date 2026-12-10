@@ -26,6 +26,18 @@ export type WhisperCatalogItem = {
   license: string;
 };
 
+export type EngineDownloadSnapshot = {
+  engineId: EngineId;
+  assetId: string;
+  status: "downloading" | "verifying" | "done" | "error" | "cancelled";
+  pct: number;
+  receivedBytes: number;
+  totalBytes: number;
+  filename?: string;
+  errorCode?: string;
+  updatedAt: number;
+};
+
 export type RuntimeInfoResponse = {
   version: string;
   mode: "native-local";
@@ -76,6 +88,20 @@ export function bootstrapLocalSessionToken(): string | null {
   }
 }
 
+export function setLocalSessionToken(token: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    const trimmed = token.trim();
+    if (trimmed) {
+      window.sessionStorage.setItem(TOKEN_STORAGE_KEY, trimmed);
+    } else {
+      window.sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage restriction errors.
+  }
+}
+
 export function getLocalSessionToken(): string | null {
   return bootstrapLocalSessionToken();
 }
@@ -103,14 +129,21 @@ export async function fetchLocalEngines(
 ): Promise<{
   engines: LocalEngineInfo[];
   whisperCatalog: WhisperCatalogItem[];
+  activeDownloads: EngineDownloadSnapshot[];
 }> {
   const res = await fetchImpl("/api/v1/engines", {
     headers: authHeaders(),
   });
   if (!res.ok) throw new Error(`engines_fetch_failed_${res.status}`);
-  return (await res.json()) as {
+  const data = (await res.json()) as {
     engines: LocalEngineInfo[];
     whisperCatalog: WhisperCatalogItem[];
+    activeDownloads?: EngineDownloadSnapshot[];
+  };
+  return {
+    engines: data.engines,
+    whisperCatalog: data.whisperCatalog,
+    activeDownloads: data.activeDownloads ?? [],
   };
 }
 
@@ -148,23 +181,115 @@ export function buildWorkspaceDownloadUrl(
   return `/api/v1/workspace/download?${query.toString()}`;
 }
 
-export async function installLocalEngineAsset(
+/** Starts a server-managed background download (survives route/tab navigation). */
+export async function startLocalEngineDownload(
   engineId: EngineId,
   assetId: string,
-  onProgress: (ev: { pct: number; stage: string }) => void,
   fetchImpl: typeof fetch = fetch,
-): Promise<void> {
+): Promise<EngineDownloadSnapshot> {
   const res = await fetchImpl(`/api/v1/engines/${engineId}/install`, {
     method: "POST",
     headers: authHeaders({ "content-type": "application/json" }),
     body: JSON.stringify({ assetId }),
   });
-  if (!res.ok || !res.body) throw new Error(`install_failed_${res.status}`);
+  if (!res.ok) throw new Error(`install_failed_${res.status}`);
+  const data = (await res.json()) as { download: EngineDownloadSnapshot };
+  return data.download;
+}
+
+export async function cancelLocalEngineDownload(
+  assetId: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<void> {
+  await fetchImpl(
+    `/api/v1/engines/downloads/${encodeURIComponent(assetId)}/cancel`,
+    {
+      method: "POST",
+      headers: authHeaders(),
+    },
+  );
+}
+
+/**
+ * Subscribes to live server-side download snapshots. Closing the returned
+ * unsubscribe handle only detaches the UI listener; downloads keep running.
+ */
+export function subscribeEngineDownloads(
+  onSnapshot: (snapshot: EngineDownloadSnapshot) => void,
+  fetchImpl: typeof fetch = fetch,
+): () => void {
+  const controller = new AbortController();
+  void (async () => {
+    try {
+      const res = await fetchImpl("/api/v1/engines/downloads/events", {
+        headers: authHeaders(),
+        signal: controller.signal,
+      });
+      if (!res.ok || !res.body) return;
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() ?? "";
+        for (const line of lines) {
+          if (!line.startsWith("data:")) continue;
+          try {
+            const parsed = JSON.parse(
+              line.slice(5).trim(),
+            ) as EngineDownloadSnapshot;
+            onSnapshot(parsed);
+          } catch {
+            // Ignore malformed SSE lines.
+          }
+        }
+      }
+    } catch {
+      // Aborted on component unmount or transient disconnect.
+    }
+  })();
+
+  return () => controller.abort();
+}
+
+export async function streamLocalLlmChat(
+  params: {
+    model: string;
+    messages: readonly {
+      role: "system" | "user" | "assistant";
+      content: string;
+    }[];
+    endpoint?: string;
+    temperature?: number;
+    maxTokens?: number;
+    signal?: AbortSignal;
+    onDelta: (chunk: { delta: string; reasoning: string }) => void;
+  },
+  fetchImpl: typeof fetch = fetch,
+): Promise<void> {
+  const res = await fetchImpl("/api/v1/llm/chat", {
+    method: "POST",
+    headers: authHeaders({ "content-type": "application/json" }),
+    signal: params.signal,
+    body: JSON.stringify({
+      model: params.model,
+      messages: params.messages,
+      endpoint: params.endpoint,
+      temperature: params.temperature ?? 0.7,
+      maxTokens: params.maxTokens ?? 2048,
+    }),
+  });
+  if (!res.ok || !res.body) {
+    const payload = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new Error(payload.error ?? `llm_chat_failed_${res.status}`);
+  }
 
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
-  let currentEvent = "";
 
   while (true) {
     const { done, value } = await reader.read();
@@ -173,22 +298,22 @@ export async function installLocalEngineAsset(
     const lines = buffer.split("\n");
     buffer = lines.pop() ?? "";
     for (const line of lines) {
-      if (line.startsWith("event:")) {
-        currentEvent = line.slice(6).trim();
-      } else if (line.startsWith("data:")) {
-        const data = JSON.parse(line.slice(5).trim()) as {
-          pct?: number;
-          stage?: string;
-          error?: string;
+      if (!line.startsWith("data:")) continue;
+      try {
+        const parsed = JSON.parse(line.slice(5).trim()) as {
+          delta?: string;
+          reasoning?: string;
+          done?: boolean;
         };
-        if (currentEvent === "progress") {
-          onProgress({
-            pct: data.pct ?? 0,
-            stage: data.stage ?? "downloading",
+        if (parsed.done) return;
+        if (parsed.delta || parsed.reasoning) {
+          params.onDelta({
+            delta: parsed.delta ?? "",
+            reasoning: parsed.reasoning ?? "",
           });
-        } else if (currentEvent === "error") {
-          throw new Error(data.error ?? "process_failed");
         }
+      } catch {
+        // Ignore keepalive chunks.
       }
     }
   }

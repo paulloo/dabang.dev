@@ -19,6 +19,12 @@ export {
   verifyOfflineProToken,
 } from "./src/license/offline-verify";
 export type { ProLicenseStatus, PublicJwk } from "./src/license/offline-verify";
+export { EngineDownloadManager } from "./src/engines/download-manager";
+export type {
+  DownloadManagerDeps,
+  EngineDownloadSnapshot,
+  EngineDownloadStatus,
+} from "./src/engines/download-manager";
 export { JobManager } from "./src/jobs/manager";
 export type { CreateJobRequest, JobRecord } from "./src/jobs/manager";
 export { runNativeItem } from "./src/jobs/runner";

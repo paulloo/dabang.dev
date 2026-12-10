@@ -3,9 +3,13 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { NativeOnlyBanner } from "../components/local-runtime/NativeOnlyBanner";
 import {
+  cancelLocalEngineDownload,
   fetchLocalEngines,
-  installLocalEngineAsset,
   isLocalRuntimeHosted,
+  setLocalSessionToken,
+  startLocalEngineDownload,
+  subscribeEngineDownloads,
+  type EngineDownloadSnapshot,
   type LocalEngineInfo,
   type WhisperCatalogItem,
 } from "../lib/runtime-client";
@@ -19,14 +23,22 @@ const enginesMessages = defineMessages({
     missing: "Missing",
     models: "Detected models",
     downloadModels:
-      "Download official Whisper GGML models (opt-in, SHA-256 verified)",
+      "Download official Whisper GGML models (background download, SHA-256 verified)",
     download: "Download",
+    cancel: "Cancel",
     installed: "Installed",
     downloading: (pct: number) => `Downloading (${pct}%)…`,
+    verifying: "Verifying SHA-256…",
+    downloadError: (code: string) => `Download failed (${code})`,
     installHint: "Install hint",
     license: "License",
     browserLead:
       "You are currently in zero-install Browser Mode. Start Dabang Local Runtime on your device to connect FFmpeg, whisper.cpp, Ollama, and MCP.",
+    authRequiredTitle: "Local Runtime session token required",
+    authRequiredLead:
+      "Open the tokenized URL printed in your terminal, or paste the Session Token below to connect.",
+    tokenPlaceholder: "Paste Session Token from terminal…",
+    connect: "Connect",
   },
   zh: {
     title: "本地引擎",
@@ -36,14 +48,22 @@ const enginesMessages = defineMessages({
     missing: "未安装",
     models: "已发现模型",
     downloadModels:
-      "按需下载官方 Whisper GGML 模型（仅主动点击后下载，SHA-256 校验）",
+      "按需下载官方 Whisper GGML 模型（服务端后台异步下载，切页不中断，SHA-256 校验）",
     download: "下载模型",
+    cancel: "取消",
     installed: "已安装",
-    downloading: (pct: number) => `下载中（${pct}%）…`,
+    downloading: (pct: number) => `后台下载中（${pct}%）…`,
+    verifying: "校验 SHA-256…",
+    downloadError: (code: string) => `下载失败（${code}）`,
     installHint: "安装建议",
     license: "许可证",
     browserLead:
       "当前处于零安装浏览器模式。在本机启动 Dabang Local Runtime 后，即可连接原生 FFmpeg、whisper.cpp、Ollama 与内置 MCP。",
+    authRequiredTitle: "需要 Local Runtime 会话 Token",
+    authRequiredLead:
+      "请直接打开终端打印的「Open Studio」带 Token 链接，或把终端里的 Session Token 粘贴到下方连接。",
+    tokenPlaceholder: "粘贴终端输出的 Session Token…",
+    connect: "连接",
   },
 });
 
@@ -52,18 +72,31 @@ export function EnginesPage() {
   const localHosted = isLocalRuntimeHosted();
   const [engines, setEngines] = useState<LocalEngineInfo[]>([]);
   const [catalog, setCatalog] = useState<WhisperCatalogItem[]>([]);
-  const [downloading, setDownloading] = useState<Record<string, number>>({});
+  const [downloads, setDownloads] = useState<
+    Record<string, EngineDownloadSnapshot>
+  >({});
   const [error, setError] = useState<string | null>(null);
+  const [needsAuth, setNeedsAuth] = useState(false);
+  const [tokenInput, setTokenInput] = useState("");
 
   const load = useCallback(async () => {
     if (!localHosted) return;
     setError(null);
     try {
       const res = await fetchLocalEngines();
+      setNeedsAuth(false);
       setEngines(res.engines);
       setCatalog(res.whisperCatalog);
+      setDownloads(
+        Object.fromEntries(res.activeDownloads.map((d) => [d.assetId, d])),
+      );
     } catch (e) {
-      setError(e instanceof Error ? e.message : "load_failed");
+      const msg = e instanceof Error ? e.message : "load_failed";
+      if (msg.includes("_401")) {
+        setNeedsAuth(true);
+      } else {
+        setError(msg);
+      }
     }
   }, [localHosted]);
 
@@ -71,23 +104,42 @@ export function EnginesPage() {
     void load();
   }, [load]);
 
+  useEffect(() => {
+    if (!localHosted || needsAuth) return;
+    const unsubscribe = subscribeEngineDownloads((snapshot) => {
+      setDownloads((prev) => ({ ...prev, [snapshot.assetId]: snapshot }));
+      if (snapshot.status === "done") {
+        void load();
+      }
+    });
+    return unsubscribe;
+  }, [load, localHosted, needsAuth]);
+
   const handleDownloadModel = async (assetId: string) => {
     setError(null);
-    setDownloading((prev) => ({ ...prev, [assetId]: 0 }));
     try {
-      await installLocalEngineAsset("whisper-cpp", assetId, (p) => {
-        setDownloading((prev) => ({ ...prev, [assetId]: p.pct }));
-      });
-      await load();
+      const snapshot = await startLocalEngineDownload("whisper-cpp", assetId);
+      setDownloads((prev) => ({ ...prev, [assetId]: snapshot }));
     } catch (e) {
-      setError(e instanceof Error ? e.message : "download_failed");
-    } finally {
-      setDownloading((prev) => {
-        const next = { ...prev };
-        delete next[assetId];
-        return next;
-      });
+      const msg = e instanceof Error ? e.message : "download_failed";
+      if (msg.includes("_401")) {
+        setNeedsAuth(true);
+      } else {
+        setError(msg);
+      }
     }
+  };
+
+  const handleCancelDownload = async (assetId: string) => {
+    await cancelLocalEngineDownload(assetId);
+  };
+
+  const handleConnectToken = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!tokenInput.trim()) return;
+    setLocalSessionToken(tokenInput.trim());
+    setTokenInput("");
+    void load();
   };
 
   const installedWhisperModels = new Set(
@@ -122,6 +174,30 @@ export function EnginesPage() {
 
       {!localHosted ? (
         <NativeOnlyBanner />
+      ) : needsAuth ? (
+        <section
+          className="wf-panel"
+          role="alert"
+          style={{ padding: "1.25rem", display: "grid", gap: "0.75rem" }}
+        >
+          <strong>{m.authRequiredTitle}</strong>
+          <p style={{ margin: 0, opacity: 0.85 }}>{m.authRequiredLead}</p>
+          <form
+            onSubmit={handleConnectToken}
+            style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}
+          >
+            <input
+              type="password"
+              value={tokenInput}
+              onChange={(e) => setTokenInput(e.target.value)}
+              placeholder={m.tokenPlaceholder}
+              style={{ flex: 1, minWidth: "240px", padding: "0.45rem 0.65rem" }}
+            />
+            <button type="submit" className="wf-btn-primary">
+              {m.connect}
+            </button>
+          </form>
+        </section>
       ) : (
         <>
           {error && <p role="alert">{error}</p>}
@@ -172,7 +248,9 @@ export function EnginesPage() {
               <h2>{m.downloadModels}</h2>
               {catalog.map((asset) => {
                 const isInstalled = installedWhisperModels.has(asset.id);
-                const pct = downloading[asset.id];
+                const dl = downloads[asset.id];
+                const isActive =
+                  dl?.status === "downloading" || dl?.status === "verifying";
                 return (
                   <div
                     key={asset.id}
@@ -181,6 +259,7 @@ export function EnginesPage() {
                       justifyContent: "space-between",
                       alignItems: "center",
                       gap: "1rem",
+                      flexWrap: "wrap",
                     }}
                   >
                     <div>
@@ -188,17 +267,42 @@ export function EnginesPage() {
                       <div style={{ fontSize: "0.8rem", opacity: 0.75 }}>
                         {asset.filename} · {asset.license}
                       </div>
+                      {dl?.status === "error" && dl.errorCode && (
+                        <div style={{ fontSize: "0.8rem", color: "crimson" }}>
+                          {m.downloadError(dl.errorCode)}
+                        </div>
+                      )}
                     </div>
                     {isInstalled ? (
                       <span className="studio-tag-soon">{m.installed}</span>
+                    ) : isActive ? (
+                      <div
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "0.5rem",
+                        }}
+                      >
+                        <span style={{ fontSize: "0.85rem" }}>
+                          {dl.status === "verifying"
+                            ? m.verifying
+                            : m.downloading(dl.pct)}
+                        </span>
+                        <button
+                          type="button"
+                          className="wf-btn-secondary"
+                          onClick={() => void handleCancelDownload(asset.id)}
+                        >
+                          {m.cancel}
+                        </button>
+                      </div>
                     ) : (
                       <button
                         type="button"
                         className="wf-btn-secondary"
-                        disabled={pct !== undefined}
                         onClick={() => void handleDownloadModel(asset.id)}
                       >
-                        {pct !== undefined ? m.downloading(pct) : m.download}
+                        {m.download}
                       </button>
                     )}
                   </div>

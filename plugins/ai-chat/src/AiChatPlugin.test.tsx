@@ -3,8 +3,13 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setLocale } from "@repo/i18n";
-import { AiChatPlugin, type AiChatPluginProps } from "./AiChatPlugin";
+import {
+  AiChatPlugin,
+  type AiChatPluginProps,
+  type ExternalLlmProvider,
+} from "./AiChatPlugin";
 import { LOCAL_MODELS } from "./config";
+import { resetWebLlmStoreForTests } from "./lib/webllm-store";
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -25,6 +30,7 @@ let root: Root | null = null;
 const originalWorker = globalThis.Worker;
 
 beforeEach(() => {
+  resetWebLlmStoreForTests();
   setLocale("en");
   localStorage.clear();
   webLlmMocks.hasModelInCache.mockReset().mockResolvedValue(false);
@@ -437,5 +443,80 @@ describe("AiChatPlugin", () => {
       "Qwen3-0.6B-q4f16_1-MLC",
       expect.any(Object),
     );
+  });
+
+  it("keeps WebLLM worker & loaded state alive across route unmount and remount", async () => {
+    Object.defineProperty(navigator, "gpu", {
+      configurable: true,
+      value: {
+        requestAdapter: async () => ({
+          info: { description: "RTX 4060 Ti", vendor: "NVIDIA" },
+        }),
+      },
+    });
+    const terminated: number[] = [];
+    let workerId = 0;
+    class PersistentMockWorker {
+      id = ++workerId;
+      terminate() {
+        terminated.push(this.id);
+      }
+    }
+    globalThis.Worker = PersistentMockWorker as unknown as typeof Worker;
+    webLlmMocks.createWebWorkerMLCEngine.mockResolvedValue({
+      unload: async () => {},
+      resetChat: async () => {},
+      runtimeStatsText: async () => "40 tok/s",
+      chat: { completions: { create: vi.fn() } },
+    });
+
+    const view = await mount();
+    await act(async () => {
+      findButton(view, /Download & Load|Load Model/).click();
+    });
+    expect(view.textContent).toContain("Model Ready");
+
+    // Simulate navigating away from /ai-chat and coming back.
+    await act(async () => {
+      root?.unmount();
+    });
+    expect(terminated).toEqual([]);
+
+    root = createRoot(container!);
+    await act(async () => {
+      root?.render(<AiChatPlugin />);
+    });
+    expect(container?.textContent).toContain("Model Ready");
+  });
+
+  it("streams replies directly from external Local Ollama without requiring WebGPU download", async () => {
+    const streamChat = vi.fn(
+      async ({
+        onDelta,
+      }: {
+        onDelta: (c: { delta: string; reasoning: string }) => void;
+      }) => {
+        onDelta({ delta: "Hello from ", reasoning: "" });
+        onDelta({ delta: "local RTX 4060 Ti!", reasoning: "" });
+      },
+    );
+    const provider: ExternalLlmProvider = {
+      id: "ollama-compat",
+      label: { en: "Local Ollama", zh: "本机 Ollama" },
+      endpoint: "http://127.0.0.1:11434",
+      models: ["qwen2.5:7b", "llama3.2:3b"],
+      streamChat,
+    };
+
+    const view = await mount({ externalLlm: provider });
+    expect(view.textContent).toContain("Local Ollama");
+    expect(view.textContent).toContain("qwen2.5:7b");
+
+    await submitPrompt(view, "Say hi from Ollama");
+    expect(streamChat).toHaveBeenCalledTimes(1);
+    expect(streamChat.mock.calls[0]?.[0]).toMatchObject({
+      model: "qwen2.5:7b",
+    });
+    expect(view.textContent).toContain("Hello from local RTX 4060 Ti!");
   });
 });

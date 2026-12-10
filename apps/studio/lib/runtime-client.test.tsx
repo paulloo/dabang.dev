@@ -71,43 +71,56 @@ describe("Studio Local Runtime detection & EnginesPage", () => {
       "secret-tok-123",
     );
 
-    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
-      new Response(
-        JSON.stringify({
-          engines: [
-            {
-              id: "ffmpeg",
-              kind: "binary",
-              available: true,
-              source: "system-path",
-              version: "7.1",
-              installable: false,
-              license: "LGPL-2.1+",
-            },
-            {
-              id: "ollama-compat",
-              kind: "service",
-              available: true,
-              source: "local-service",
-              endpoint: "http://127.0.0.1:11434",
-              models: ["qwen2.5:7b"],
-              installable: false,
-              license: "External Local Service",
-            },
-          ],
-          whisperCatalog: [
-            {
-              id: "ggml-tiny",
-              label: "Whisper Tiny (~75 MB)",
-              sizeBytes: 77_000_000,
-              filename: "ggml-tiny.bin",
-              license: "MIT",
-            },
-          ],
-        }),
-        { status: 200, headers: { "content-type": "application/json" } },
-      ),
-    );
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            engines: [
+              {
+                id: "ffmpeg",
+                kind: "binary",
+                available: true,
+                source: "system-path",
+                version: "7.1",
+                installable: false,
+                license: "LGPL-2.1+",
+              },
+              {
+                id: "ollama-compat",
+                kind: "service",
+                available: true,
+                source: "local-service",
+                endpoint: "http://127.0.0.1:11434",
+                models: ["qwen2.5:7b"],
+                installable: false,
+                license: "External Local Service",
+              },
+            ],
+            whisperCatalog: [
+              {
+                id: "ggml-tiny",
+                label: "Whisper Tiny (~75 MB)",
+                sizeBytes: 77_000_000,
+                filename: "ggml-tiny.bin",
+                license: "MIT",
+              },
+            ],
+            activeDownloads: [
+              {
+                engineId: "whisper-cpp",
+                assetId: "ggml-tiny",
+                status: "downloading",
+                pct: 42,
+                receivedBytes: 32_000_000,
+                totalBytes: 77_000_000,
+                updatedAt: Date.now(),
+              },
+            ],
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        ),
+      )
+      .mockResolvedValueOnce(new Response("", { status: 200 }));
 
     const view = await mountEngines();
     await act(async () => {
@@ -117,5 +130,26 @@ describe("Studio Local Runtime detection & EnginesPage", () => {
     expect(view.textContent).toContain("ffmpeg");
     expect(view.textContent).toContain("qwen2.5:7b");
     expect(view.textContent).toContain("Whisper Tiny (~75 MB)");
+    expect(view.textContent).toContain("42%");
+    expect(view.textContent).toContain("Cancel");
+  });
+
+  it("shows a friendly session token recovery prompt when /api/v1/engines returns 401", async () => {
+    const meta = document.createElement("meta");
+    meta.name = "dabang-runtime";
+    meta.content = "local";
+    document.head.appendChild(meta);
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(JSON.stringify({ error: "unauthorized" }), { status: 401 }),
+    );
+
+    const view = await mountEngines();
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(view.textContent).toContain("Local Runtime session token required");
+    expect(view.querySelector('input[type="password"]')).not.toBeNull();
   });
 });
