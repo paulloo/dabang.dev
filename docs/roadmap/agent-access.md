@@ -1,7 +1,7 @@
 # Roadmap: 让 AI Agent 使用 Dabang 工具
 
-**Created**: 2026-09-29（2026-12-10 按 ADR-003 修订：合并进 `019-local-runtime-mvp`）
-**Status**: 已并入 `specs/019-local-runtime-mvp/spec.md`（Draft）
+**Created**: 2026-09-29（2026-12-10 按 ADR-003 并入 `019-local-runtime-mvp`；同日按 ADR-004 升级至 `020-workflow-harness-recipe`）
+**Status**: 基础 MCP 在 `019` 实现中；Skill-First + 异步批量 MCP + 双向入站 MCP 已纳入 `specs/020-workflow-harness-recipe/spec.md`（Draft）
 
 ## 目标
 
@@ -22,21 +22,18 @@ Claude Code、Claude Desktop、Cursor 等 AI Agent 能直接调用 Dabang 的本
 - 需 canvas polyfill：`packages/watermark-core`、image-adjust
 - 仅浏览器：`packages/video-core`（mediabunny）、background-remover / ai-chat（WebGPU / ORT web）
 
-## 分步（2026-12-10 按 ADR-003 更新）
+## 分步（2026-12-10 按 ADR-004 更新）
 
 1. **017 — Pro 授权与预设**（Verified）。已落地 zod `optionsSchema` 约定与离线 ES256 验签。
 2. **018 — 工作流引擎 + 场景模板**（Verified）。`packages/workflow-core` 的 `Capability` 契约与图片流水线已落地。
-3. **019 — Local Runtime MVP（含内置对外 MCP Server）**（Draft，见 `specs/019-local-runtime-mvp/spec.md`）。不再单独维护割裂的 `@dabang/mcp`，而是直接由 Local Runtime 内置对外 MCP 接口（支持 `dabang-local mcp` stdio 模式与 HTTP Streamable MCP 端点）：
-   - 工具参数直接从 `Capability.optionsSchema`（`z.toJSONSchema`）自动生成；
-   - 复用 Local Runtime 的显式工作目录白名单（`--dir` / Docker `/workspace`），严禁路径越界；
-   - 原生支持 FFmpeg、whisper.cpp、Ollama 翻译/摘要以及可移植的图片/模板能力，不再被浏览器内存或 Node Canvas polyfill 卡死；
-   - 支持 `--presets ./presets.json`，读取 017 导出的预设文件。
-4. **020 — 自定义工作流编辑器（Pro）**。用户编排并保存的自定义工作流，自动同步暴露为 Local Runtime MCP 工具供 Agent 一键调用。
-5. **v2（023+）— 双向 MCP 与 WebMCP**：在 Local Runtime 中新增“外部 MCP 适配器”，允许用户把本机任意其他 MCP Server 纳管成 Dabang 工作流节点；视浏览器进展补充 WebMCP。
+3. **019 — Local Runtime MVP（含内置基础 MCP Server）**（In Progress，见 `specs/019-local-runtime-mvp/spec.md`）。交付 stdio + Streamable HTTP MCP、目录白名单与 FFmpeg/Whisper/Ollama 原生模板。
+4. **020 — AI-First Workflow Harness（Skill-First + 异步批量 MCP + 外部 MCP 消费 + `/review` 验收）**（Draft，见 `specs/020-workflow-harness-recipe/spec.md`）：
+   - **官方 Agent Skill + 无头 CLI（`run` / `validate` / `plan` / `trust`）**：适配 Claude Code / Codex / Cursor / Orca，不强制手配 MCP JSON 即可零门槛编译、静态校验并批量执行声明式 Recipe DAG；
+   - **异步批量 MCP**：支持目录/glob 批处理，长任务返回 `jobId` + `dabang_job_status` / `dabang_job_cancel`，并固定返回 Studio 本地验收链接 `/review/<jobId>`；
+   - **入站外部 MCP 消费（提前自原 v2）**：通过零代码 `adapter.yaml` 将外部本机 MCP Server 纳管为 Recipe DAG 的标准节点。
+5. **021 — Pro 自动化与 Recipe 编排效率**：Watch Folder 监听、定时调度、Recipe/预设库管理与同步、Studio 可视化调试编排。
 
-## 与付费的关系
+## 与付费的关系（按 ADR-004 更新）
 
-- MCP 服务器基础工具**免费**：Agent 推荐与调用本身是获客渠道。
-- Pro license key 可在 CLI / MCP 中激活（复用 017 的 `/api/pro/activate`，`instanceName` 如 `mcp · macOS`，占一个设备名额），
-  解锁工作流与批量自动化类工具——对应战略文档第十二节 Pro 的「自动化任务」。
-- 离线验签复用 017 的 ES256 token 与公钥。
+- **标准执行与 Agent 接入全量免费开源**：官方 Agent Skills、CLI (`run`/`validate`/`plan`/`trust`)、异步批量 MCP、运行任意自定义及 AI 生成的 Recipe、基础 `/review/<jobId>` 验收全部 MIT 免费——最大化 Agent 生态与社区标准采纳。
+- **Pro（017 离线 ES256）聚焦持续自动化与组织效率**：Watch Folder 自动监听、定时任务调度、无限 Recipe/预设库管理与跨设备同步、Studio 可视化 Recipe 调试编排器，以及后续 Tauri 桌面原生集成。
