@@ -20,6 +20,7 @@ type Props = {
     selectStepHint: string;
     stepId: string;
     capability: string;
+    unregisteredCapability: (id: string) => string;
     inputBinding: string;
     whenGuard: string;
     optionsHeading: string;
@@ -89,6 +90,11 @@ export function StepOptionsForm({
             onChange({ ...step, uses: e.target.value, with: {} })
           }
         >
+          {!currentCap && step.uses && (
+            <option value={step.uses}>
+              {labels.unregisteredCapability(step.uses)}
+            </option>
+          )}
           {allCaps.map(({ adapterId, cap }) => (
             <option key={cap.id} value={cap.id}>
               {cap.id} ({adapterId})

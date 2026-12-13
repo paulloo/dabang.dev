@@ -1,4 +1,11 @@
-import { appendFile, mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import {
+  appendFile,
+  mkdir,
+  readdir,
+  readFile,
+  stat,
+  writeFile,
+} from "node:fs/promises";
 import path from "node:path";
 import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
@@ -52,6 +59,7 @@ import {
 } from "../security/auth";
 import { TrustStore } from "../security/trust-store";
 import { guessMime, type WorkspaceGuard } from "../security/workspace-guard";
+import { defaultSkillSourceDir } from "../skill-installer";
 
 export const RUNTIME_VERSION = "0.1.3";
 
@@ -515,47 +523,93 @@ export function createLocalRuntimeApp(
   });
 
   // --- Spec 021: Saved Recipe Library & Portable Pack v1 ---
-  const listBuiltinRecipes = (): {
+  type BuiltinRecipeEntry = {
     id: string;
     name: string;
     description?: string;
     stepCount: number;
     recipe: RecipeV2;
-  }[] => {
-    const out = [
-      {
-        id: videoSubtitlesTranslateBurnRecipe.id,
-        name: videoSubtitlesTranslateBurnRecipe.name,
-        description: videoSubtitlesTranslateBurnRecipe.description,
-        stepCount: videoSubtitlesTranslateBurnRecipe.steps.length,
-        recipe: videoSubtitlesTranslateBurnRecipe,
-      },
-    ];
-    for (const tpl of ALL_WORKFLOW_TEMPLATES) {
-      const normalized = normalizeWorkflowToRecipe(tpl.workflow, {
-        inputKind: tpl.runtime === "native-only" ? "file-ref" : "bytes",
-        accept: tpl.acceptedExtensions,
-        description: tpl.description.en,
-      });
-      out.push({
-        id: tpl.id,
-        name: tpl.name.en,
-        description: tpl.description.en,
-        stepCount: normalized.steps.length,
-        recipe: normalized,
-      });
+  };
+  let cachedBuiltinsPromise: Promise<BuiltinRecipeEntry[]> | null = null;
+  const listBuiltinRecipes = (): Promise<BuiltinRecipeEntry[]> => {
+    if (!cachedBuiltinsPromise) {
+      cachedBuiltinsPromise = (async () => {
+        const seen = new Set<string>();
+        const out: BuiltinRecipeEntry[] = [];
+        const pushUnique = (entry: BuiltinRecipeEntry) => {
+          if (seen.has(entry.id)) return;
+          seen.add(entry.id);
+          out.push(entry);
+        };
+
+        pushUnique({
+          id: videoSubtitlesTranslateBurnRecipe.id,
+          name: videoSubtitlesTranslateBurnRecipe.name,
+          description: videoSubtitlesTranslateBurnRecipe.description,
+          stepCount: videoSubtitlesTranslateBurnRecipe.steps.length,
+          recipe: videoSubtitlesTranslateBurnRecipe,
+        });
+
+        // Only expose native-local workflow templates in Local Runtime's Recipe
+        // Library; browser-only templates (e.g. amazon-main) rely on Web Worker
+        // capabilities (`image.decode`, `image.fit`, ...) that aren't registered
+        // as native adapters.
+        for (const tpl of ALL_WORKFLOW_TEMPLATES) {
+          if (tpl.runtime !== "native-only") continue;
+          const normalized = normalizeWorkflowToRecipe(tpl.workflow, {
+            inputKind: "file-ref",
+            accept: tpl.acceptedExtensions,
+            description: tpl.description.en,
+          });
+          pushUnique({
+            id: tpl.id,
+            name: tpl.name.en,
+            description: tpl.description.en,
+            stepCount: normalized.steps.length,
+            recipe: normalized,
+          });
+        }
+
+        // Also surface bundled starter recipes from skills/dabang/examples/.
+        const examplesDir = path.join(defaultSkillSourceDir(), "examples");
+        try {
+          const files = (await readdir(examplesDir))
+            .filter((f) => /\.recipe\.ya?ml$/i.test(f))
+            .sort();
+          for (const file of files) {
+            const raw = await readFile(path.join(examplesDir, file), "utf8");
+            const parsedText = parseRecipeText(raw, "yaml");
+            if (!parsedText.ok) continue;
+            const parsedRecipe = recipeV2Schema.safeParse(parsedText.data);
+            if (!parsedRecipe.success) continue;
+            const r = parsedRecipe.data;
+            pushUnique({
+              id: r.id,
+              name: r.name,
+              description: r.description,
+              stepCount: r.steps.length,
+              recipe: r,
+            });
+          }
+        } catch {
+          // Optional bundled starter recipes directory may not exist in minimal test envs.
+        }
+
+        return out;
+      })();
     }
-    return out;
+    return cachedBuiltinsPromise;
   };
 
   app.get("/api/v1/recipes", async (c) => {
-    const [saved, license] = await Promise.all([
+    const [saved, builtins, license] = await Promise.all([
       recipeStore.list(),
+      listBuiltinRecipes(),
       getLicense(),
     ]);
     return c.json({
       saved,
-      builtins: listBuiltinRecipes().map((item) => ({
+      builtins: builtins.map((item) => ({
         id: item.id,
         name: item.name,
         description: item.description,
@@ -614,7 +668,7 @@ export function createLocalRuntimeApp(
     if (saved) {
       return c.json({ source: "saved" as const, ...saved });
     }
-    const builtin = listBuiltinRecipes().find((b) => b.id === id);
+    const builtin = (await listBuiltinRecipes()).find((b) => b.id === id);
     if (builtin) {
       return c.json({
         source: "builtin" as const,
