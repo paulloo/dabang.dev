@@ -10,8 +10,8 @@
     "test": "vitest",
     "coverage": "vitest --coverage",
     "typecheck": "tsc --noEmit",
-    "deploy": "wrangler deploy --env-file ../../.env --env-file ../../.env.local",
-    "logs": "wrangler tail --env-file ../../.env --env-file ../../.env.local"
+    "deploy": "wrangler deploy",
+    "logs": "wrangler tail"
   },
   "dependencies": {
     "@better-auth/passkey": "1.4.10",

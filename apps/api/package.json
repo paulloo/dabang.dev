@@ -14,8 +14,8 @@
     "build": "bun build index.ts --outdir dist --target bun",
     "test": "vitest",
     "typecheck": "tsc --noEmit",
-    "deploy": "wrangler deploy --env-file ../../.env --env-file ../../.env.local",
-    "logs": "wrangler tail --env-file ../../.env --env-file ../../.env.local"
+    "deploy": "wrangler deploy",
+    "logs": "wrangler tail"
   },
   "dependencies": {
     "@ai-sdk/openai": "^3.0.2",

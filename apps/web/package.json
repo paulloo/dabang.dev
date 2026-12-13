@@ -9,8 +9,8 @@
     "preview": "astro preview",
     "check": "astro check",
     "typecheck": "tsc --noEmit",
-    "deploy": "wrangler deploy --env-file ../../.env --env-file ../../.env.local",
-    "logs": "wrangler tail --env-file ../../.env --env-file ../../.env.local"
+    "deploy": "wrangler deploy",
+    "logs": "wrangler tail"
   },
   "dependencies": {
     "@astrojs/react": "^5.0.2",
