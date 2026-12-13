@@ -197,7 +197,7 @@ MIT © [dabang.dev](https://dabang.dev)
       "cli",
     ],
     bin: {
-      dabang: "./bin/dabang.mjs",
+      dabang: "bin/dabang.mjs",
     },
     files: ["bin/", "assets/", "README.md", "LICENSE"],
     engines: {
