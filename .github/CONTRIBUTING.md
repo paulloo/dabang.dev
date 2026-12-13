@@ -1,12 +1,12 @@
-# Contributing to React Starter Kit
+# Contributing to Dabang.dev
 
-We're thrilled you're interested in contributing to React Starter Kit! Your participation helps make this project better for everyone. Whether you're fixing bugs, improving documentation, or proposing new features, we value and appreciate your efforts.
+We're thrilled you're interested in contributing to Dabang.dev! Your participation helps make this project better for everyone. Whether you're fixing bugs, adding local adapters or plugins, improving documentation, or proposing new features, we value and appreciate your efforts.
 
 This guide will help you get started with contributing to our project. Following these guidelines ensures a smooth collaboration process and helps us maintain high-quality standards across the codebase.
 
 ## Table of Contents
 
-- [Contributing to React Starter Kit](#contributing-to-react-starter-kit)
+- [Contributing to Dabang.dev](#contributing-to-dabangdev)
   - [Table of Contents](#table-of-contents)
   - [Code of Conduct](#code-of-conduct)
   - [Ways to Contribute](#ways-to-contribute)
@@ -39,14 +39,14 @@ All contributors are expected to follow our [Code of Conduct](CODE_OF_CONDUCT.md
 
 ## Ways to Contribute
 
-There are many ways to contribute to React Starter Kit:
+There are many ways to contribute to Dabang.dev:
 
 - **Report bugs** - Help us identify and fix issues
 - **Suggest features** - Share ideas for new functionality
 - **Improve documentation** - Fix typos, clarify concepts, or add examples
 - **Submit code changes** - Fix bugs or implement features
 - **Review pull requests** - Help review and test other contributors' changes
-- **Write tutorials** - Create guides or blog posts about using the starter kit
+- **Write tutorials & recipes** - Share declarative Recipe v2 workflows or zero-code `adapter.yaml` integrations
 - **Answer questions** - Help other users in issues or discussions
 - **Improve tests** - Add missing tests or improve existing ones
 
@@ -54,9 +54,9 @@ There are many ways to contribute to React Starter Kit:
 
 Looking for a place to start? Check out issues labeled with:
 
-- [`good first issue`](https://github.com/kriasoft/react-starter-kit/labels/good%20first%20issue) - Beginner-friendly issues
-- [`help wanted`](https://github.com/kriasoft/react-starter-kit/labels/help%20wanted) - Issues where we need community help
-- [`documentation`](https://github.com/kriasoft/react-starter-kit/labels/documentation) - Documentation improvements
+- [`good first issue`](https://github.com/paulloo/dabang.dev/labels/good%20first%20issue) - Beginner-friendly issues
+- [`help wanted`](https://github.com/paulloo/dabang.dev/labels/help%20wanted) - Issues where we need community help
+- [`documentation`](https://github.com/paulloo/dabang.dev/labels/documentation) - Documentation improvements
 
 **Before starting work on a significant change:**
 
@@ -78,9 +78,9 @@ Looking for a place to start? Check out issues labeled with:
 
    ```bash
    # Fork the repo on GitHub, then:
-   git clone https://github.com/<your-username>/react-starter-kit.git
-   cd react-starter-kit
-   git remote add upstream https://github.com/kriasoft/react-starter-kit.git
+   git clone https://github.com/<your-username>/dabang.dev.git
+   cd dabang.dev
+   git remote add upstream https://github.com/paulloo/dabang.dev.git
    ```
 
 2. **Install dependencies:**
@@ -102,16 +102,17 @@ Looking for a place to start? Check out issues labeled with:
 4. **Run the development server:**
 
    ```bash
-   # Start all three apps together (web, api, and app)
-   bun dev
+   # Start Studio locally:
+   bun studio:dev
 
-   # Or start specific apps individually:
+   # Or start Local Runtime (CLI + API + MCP + local Studio):
+   bun studio:build
+   bun run local:dev -- --dir ./media
+
+   # Or start web / app / api individually:
    bun web:dev   # Marketing site
-   bun app:dev   # Main application
+   bun app:dev   # Admin application
    bun api:dev   # API server
-
-   # Note: You may need to build email templates first:
-   bun email:build
    ```
 
 5. **Run tests:**
@@ -126,12 +127,19 @@ Looking for a place to start? Check out issues labeled with:
 
 This is a monorepo with the following structure:
 
+- `apps/local-runtime/` - `dabang` CLI, Recipe v2 DAG runner & built-in MCP server
+- `apps/studio/` - Dabang Local Studio SPA hosting browser & local-runtime plugins
 - `apps/web/` - Marketing website
-- `apps/app/` - Main React application
+- `apps/app/` - Admin application
 - `apps/api/` - tRPC API server
 - `apps/email/` - React Email templates
+- `packages/local-engines/` - Native engine detection, declarative adapters & Wasm tools
+- `packages/workflow-core/` - Workflow execution engine & Recipe v2 DAG validator
+- `packages/plugin-sdk/` - Manifest schema & Worker protocol for Studio plugins
 - `packages/core/` - Shared utilities
 - `packages/ui/` - Shared UI components
+- `plugins/` - Independent local-first plugins
+- `skills/dabang/` - Official Agent Skill (Claude Code / Codex / Cursor)
 - `db/` - Database schemas and migrations
 - `docs/` - Documentation site
 
@@ -294,22 +302,20 @@ When proposing a new feature:
 
 Need assistance? Here's where to find help:
 
-- **[Ask GPT](https://chatgpt.com/g/g-69564f0a23088191846aa4072bd9397d-react-starter-kit-assistant)** - AI assistant trained on this codebase
-- **Discord** - Join our [community Discord server](https://discord.gg/2nKEnKq) for real-time help
 - **GitHub Issues** - For bug reports and feature requests
 - **GitHub Discussions** - For questions and community discussions
-- **Stack Overflow** - Tag your questions with `react-starter-kit`
+- **Website** - [dabang.dev](https://dabang.dev)
 
 ## Recognition
 
 We value all contributions! Contributors are:
 
-- Listed in our [Contributors](https://github.com/kriasoft/react-starter-kit/graphs/contributors) page
+- Listed in our [Contributors](https://github.com/paulloo/dabang.dev/graphs/contributors) page
 - Mentioned in release notes for significant contributions
 - Eligible to become maintainers with consistent, quality contributions
 
-Thank you for helping make React Starter Kit better for everyone!
+Thank you for helping make Dabang.dev better for everyone!
 
 ---
 
-**License:** By contributing, you agree that your contributions will be licensed under the [MIT License](LICENSE.txt).
+**License:** By contributing, you agree that your contributions will be licensed under the [MIT License](../LICENSE).

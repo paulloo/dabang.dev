@@ -2,21 +2,20 @@
 
 ## Our Security Commitment
 
-The React Starter Kit team takes security seriously. We appreciate responsible disclosure of vulnerabilities and are committed to working with security researchers to keep our project secure.
+The Dabang.dev team takes security seriously. We appreciate responsible disclosure of vulnerabilities and are committed to working with security researchers to keep our project and local runtime safe.
 
 This document outlines our security policy, incident response procedures, and how to report vulnerabilities.
 
 ## Scope
 
-This security policy applies to vulnerabilities discovered within the `react-starter-kit` repository itself. The scope includes:
+This security policy applies to vulnerabilities discovered within the `dabang.dev` repository and the published `dabang` CLI package itself. The scope includes:
 
-- Core application code and configurations
-- Build processes and deployment scripts
-- Authentication and authorization implementations
-- API endpoints and tRPC procedures
-- Database schemas and migrations
-- Infrastructure configurations (Terraform, Cloudflare Workers)
-- Default security configurations provided by the starter kit
+- Local Runtime CLI, HTTP API, MCP server, WorkspaceGuard path isolation, and SHA-256 adapter trust (`apps/local-runtime`, `packages/local-engines`, `packages/workflow-core`)
+- Local-first Studio SPA and browser plugins (`apps/studio`, `plugins/*`)
+- Web application, API endpoints, and tRPC procedures (`apps/web`, `apps/api`, `apps/app`)
+- Build processes, Docker images, and deployment scripts
+- Authentication, offline Pro license verification, and authorization implementations
+- Database schemas and infrastructure configurations (Terraform, Cloudflare Workers)
 
 ### Out of Scope
 
@@ -31,7 +30,7 @@ The following are considered **out of scope** for this policy:
 
 ## Supported Versions
 
-We provide security updates for the most recent version of React Starter Kit available on the `main` branch. We strongly encourage all users to use the latest stable version of the project to benefit from the latest security patches and improvements.
+We provide security updates for the most recent version of Dabang.dev available on the `main` branch and the latest published `dabang` CLI version on npm. We strongly encourage all users to stay up to date to benefit from the latest security patches and improvements.
 
 | Version | Supported          |
 | ------- | ------------------ |
@@ -40,7 +39,7 @@ We provide security updates for the most recent version of React Starter Kit ava
 
 ## Incident Response
 
-- **Report Security Issues**: `security@kriasoft.com`
+- **Report Security Issues**: `security@dabang.dev`
 - **Initial Response**: Within 2 business days
 - **Critical Issues**: Escalated immediately to maintainers
 
@@ -48,7 +47,7 @@ We provide security updates for the most recent version of React Starter Kit ava
 
 **⚠️ DO NOT report security vulnerabilities through public GitHub issues.**
 
-Report to: **security@kriasoft.com**
+Report to: **security@dabang.dev** (or open a private [GitHub Security Advisory](https://github.com/paulloo/dabang.dev/security/advisories))
 
 ### Include in Your Report
 
@@ -147,11 +146,11 @@ bun update --latest    # Update dependencies
 
 ## Additional Resources
 
-- [GitHub Security Advisories](https://github.com/kriasoft/react-starter-kit/security/advisories)
+- [GitHub Security Advisories](https://github.com/paulloo/dabang.dev/security/advisories)
 - [OWASP Top 10](https://owasp.org/www-project-top-ten/)
 - [Cloudflare Workers Security Best Practices](https://developers.cloudflare.com/workers/platform/security/)
 - [React Security Best Practices](https://react.dev/learn/security)
 
 ---
 
-Thank you for helping us keep React Starter Kit and its community safe!
+Thank you for helping us keep Dabang.dev and its community safe!

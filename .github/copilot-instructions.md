@@ -1,1 +1,1 @@
-React Starter Kit is a production-ready, edge-first web application template built with Bun, TypeScript, React 19, and Cloudflare Workers. This monorepo delivers end-to-end type safety, global edge deployment, and enterprise-grade patterns from day one. #file:../CLAUDE.md
+Dabang.dev is a local-first AI workflow harness and monorepo (`dabang` CLI, Local Studio SPA, declarative Recipe v2 DAG engine, and Cloudflare Workers web/API stack) built with Bun, TypeScript, React 19, and Hono. #file:../CLAUDE.md

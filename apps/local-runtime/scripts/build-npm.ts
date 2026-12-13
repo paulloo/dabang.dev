@@ -174,8 +174,12 @@ MIT © [dabang.dev](https://dabang.dev)
 `;
   await writeFile(path.join(outDir, "README.md"), npmReadme, "utf8");
 
-  // 6. Generate publish-ready package.json
-  const npmPkg = {
+  // 7. Generate publish-ready package.json
+  const githubRepo = process.env.GITHUB_REPOSITORY;
+  const includeRepo =
+    process.env.NPM_INCLUDE_REPOSITORY === "1" ||
+    process.env.GITHUB_REPOSITORY_VISIBILITY === "public";
+  const npmPkg: Record<string, unknown> = {
     name: "dabang",
     version: appPkg.version,
     description:
@@ -183,6 +187,18 @@ MIT © [dabang.dev](https://dabang.dev)
     license: appPkg.license ?? "MIT",
     type: "module",
     homepage: "https://dabang.dev",
+    ...(includeRepo && githubRepo
+      ? {
+          repository: {
+            type: "git",
+            url: `git+https://github.com/${githubRepo}.git`,
+            directory: "apps/local-runtime",
+          },
+          bugs: {
+            url: `https://github.com/${githubRepo}/issues`,
+          },
+        }
+      : {}),
     keywords: [
       "dabang",
       "local-first",

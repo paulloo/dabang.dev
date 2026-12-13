@@ -1,0 +1,145 @@
+name: Release npm (dabang CLI)
+
+on:
+  push:
+    tags:
+      - "cli-v*"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Run build, tests, and tarball smoke test without publishing to npm"
+        type: boolean
+        default: true
+      dist_tag:
+        description: "npm dist-tag (e.g. latest, next)"
+        type: string
+        default: "latest"
+
+env:
+  HUSKY: 0
+
+concurrency:
+  group: release-npm-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build, Verify & Publish dabang
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          registry-url: "https://registry.npmjs.org"
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Verify version consistency
+        shell: bash
+        run: |
+          PKG_VER=$(node -p "require('./apps/local-runtime/package.json').version")
+          APP_VER=$(node -e "const s = require('fs').readFileSync('apps/local-runtime/src/server/app.ts','utf8'); const m = s.match(/RUNTIME_VERSION\s*=\s*\"([^\"]+)\"/); console.log(m ? m[1] : '');")
+          echo "package.json version: $PKG_VER"
+          echo "RUNTIME_VERSION:      $APP_VER"
+          if [ "$PKG_VER" != "$APP_VER" ]; then
+            echo "::error::Version mismatch between apps/local-runtime/package.json ($PKG_VER) and RUNTIME_VERSION ($APP_VER)"
+            exit 1
+          fi
+          if [[ "${GITHUB_REF}" == refs/tags/cli-v* ]]; then
+            TAG_VER="${GITHUB_REF#refs/tags/cli-v}"
+            if [ "$TAG_VER" != "$PKG_VER" ]; then
+              echo "::error::Tag cli-v$TAG_VER does not match package.json version $PKG_VER"
+              exit 1
+            fi
+          fi
+          echo "PKG_VER=$PKG_VER" >> "$GITHUB_ENV"
+
+      - name: Typecheck runtime, engines, and Studio
+        run: |
+          bun --cwd apps/local-runtime typecheck
+          bun --cwd packages/local-engines typecheck
+          bun --cwd apps/studio typecheck
+
+      - name: Run unit tests
+        run: |
+          bun --cwd apps/local-runtime test -- --run
+          bunx vitest run packages/local-engines packages/workflow-core apps/studio/lib/check-dist-assets.test.ts apps/studio/lib/runtime-client.test.tsx
+
+      - name: Build Studio UI and standalone npm package
+        env:
+          GITHUB_REPOSITORY_VISIBILITY: ${{ github.event.repository.private && 'private' || 'public' }}
+        run: |
+          bun studio:build
+          bun run local:build:npm
+
+      - name: Isolated tarball smoke test (Node.js)
+        shell: bash
+        run: |
+          set -euo pipefail
+          TMP_DIR=$(mktemp -d)
+          trap 'kill "${SERVER_PID:-}" 2>/dev/null || true; rm -rf "$TMP_DIR"' EXIT
+
+          (cd apps/local-runtime/dist/npm && npm pack --pack-destination "$TMP_DIR")
+          TGZ=$(ls "$TMP_DIR"/dabang-*.tgz)
+          mkdir -p "$TMP_DIR/extract"
+          tar -xzf "$TGZ" -C "$TMP_DIR/extract"
+          BIN="$TMP_DIR/extract/package/bin/dabang.mjs"
+
+          node "$BIN" --help | head -n 5
+          node "$BIN" adapters list --dir "$TMP_DIR" --json | node -e "const d = JSON.parse(require('fs').readFileSync(0,'utf8')); if (d.adapters.length < 9) process.exit(1); console.log('Adapters OK:', d.adapters.length);"
+          node "$BIN" skill status --json | node -e "const d = JSON.parse(require('fs').readFileSync(0,'utf8')); if (!d.sourceDir.includes('assets/skills/dabang')) process.exit(1); console.log('Skill OK:', d.sourceDir);"
+
+          node "$BIN" serve --dir "$TMP_DIR" --port 0 --auth-token ci-smoke-tok > "$TMP_DIR/serve.log" 2>&1 &
+          SERVER_PID=$!
+          for _ in $(seq 1 30); do
+            if grep -q "listening on 127.0.0.1:" "$TMP_DIR/serve.log"; then break; fi
+            sleep 0.2
+          done
+          PORT=$(grep -oE 'listening on 127\.0\.0\.1:[0-9]+' "$TMP_DIR/serve.log" | head -n 1 | cut -d: -f2)
+          test -n "$PORT"
+
+          curl -fsS "http://127.0.0.1:$PORT/" | grep -q 'name="dabang-runtime" content="local"'
+          curl -fsS "http://127.0.0.1:$PORT/review/ci-job" | grep -q 'name="dabang-runtime" content="local"'
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" "http://127.0.0.1:$PORT/_studio/assets/ort-wasm-simd-threaded-missing.wasm")
+          test "$STATUS" = "404"
+          curl -fsS -H "Authorization: Bearer ci-smoke-tok" "http://127.0.0.1:$PORT/api/v1/runtime/info" | grep -q "\"version\":\"$PKG_VER\""
+          echo "Embedded Studio & API smoke test passed on port $PORT"
+
+      - name: Dry-run npm publish
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+        working-directory: apps/local-runtime/dist/npm
+        run: npm publish --dry-run --access public --tag "${{ inputs.dist_tag || 'latest' }}"
+
+      - name: Publish dabang to npm
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
+        working-directory: apps/local-runtime/dist/npm
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          IS_PUBLIC: ${{ github.event.repository.private == false }}
+          DIST_TAG: ${{ inputs.dist_tag || 'latest' }}
+        run: |
+          EXTRA_FLAGS=""
+          if [ "$IS_PUBLIC" = "true" ]; then
+            EXTRA_FLAGS="--provenance"
+          fi
+          npm publish --access public --tag "$DIST_TAG" $EXTRA_FLAGS
+
+      - name: Create GitHub Release
+        if: ${{ startsWith(github.ref, 'refs/tags/cli-v') }}
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "dabang v${{ env.PKG_VER }}"
+          generate_release_notes: true
+          files: apps/local-runtime/dist/npm/README.md
