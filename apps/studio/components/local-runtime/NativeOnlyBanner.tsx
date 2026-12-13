@@ -6,7 +6,7 @@ const bannerMessages = defineMessages({
     badge: "Requires Dabang Local Runtime",
     title: "Run native FFmpeg, whisper.cpp & local LLMs on your own machine",
     lead: "Browser sandboxes can't hold multi-gigabyte videos or invoke native GPU engines. Start Dabang Local Runtime locally via CLI or Docker to unlock this pipeline with zero cloud upload.",
-    cliLabel: "Option 1 · Bun CLI (macOS / Linux / Windows)",
+    cliLabel: "Option 1 · CLI (npx / bunx · macOS / Linux / Windows)",
     dockerLabel: "Option 2 · Docker Self-Hosted (NAS / Team LAN)",
     copy: "Copy",
     copied: "Copied",
@@ -17,7 +17,7 @@ const bannerMessages = defineMessages({
     badge: "需要 Dabang Local Runtime",
     title: "在本机运行原生 FFmpeg、whisper.cpp 与本地大模型",
     lead: "浏览器沙箱受限于内存和原生硬件权限，无法直接跑大视频与本机 GPU 引擎。通过一行 CLI 或 Docker 在本机启动 Dabang Local Runtime，即可零上传解锁该工作流。",
-    cliLabel: "方式 1 · Bun CLI（macOS / Linux / Windows）",
+    cliLabel: "方式 1 · CLI（npx / bunx · macOS / Linux / Windows）",
     dockerLabel: "方式 2 · Docker 一键自托管（NAS / 内网）",
     copy: "复制",
     copied: "已复制",
@@ -26,7 +26,7 @@ const bannerMessages = defineMessages({
   },
 });
 
-const CLI_CMD = "bunx dabang serve --dir ./media";
+const CLI_CMD = "npx dabang serve --dir ./media";
 const DOCKER_CMD = "docker compose -f infra/docker/docker-compose.local.yml up";
 
 export function NativeOnlyBanner({ title }: { title?: string }) {
@@ -123,7 +123,7 @@ export function NativeOnlyBanner({ title }: { title?: string }) {
 
       <div>
         <a
-          href="https://github.com/dabang-dev/dabang.dev"
+          href="https://github.com/paulloo/dabang.dev"
           target="_blank"
           rel="noopener noreferrer"
           className="wf-back-link"

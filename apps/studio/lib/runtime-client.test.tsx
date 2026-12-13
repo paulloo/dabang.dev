@@ -74,7 +74,7 @@ describe("Studio Local Runtime detection & EnginesPage", () => {
     expect(isLocalRuntimeHosted()).toBe(false);
 
     const view = await mountEngines();
-    expect(view.textContent).toContain("bunx dabang serve");
+    expect(view.textContent).toContain("npx dabang serve");
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
