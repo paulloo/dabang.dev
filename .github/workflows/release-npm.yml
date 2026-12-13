@@ -66,10 +66,7 @@ jobs:
           echo "PKG_VER=$PKG_VER" >> "$GITHUB_ENV"
 
       - name: Typecheck runtime, engines, and Studio
-        run: |
-          bun --cwd apps/local-runtime typecheck
-          bun --cwd packages/local-engines typecheck
-          bun --cwd apps/studio typecheck
+        run: bunx tsc --build apps/local-runtime apps/studio
 
       - name: Run unit tests
         run: |
