@@ -1,0 +1,33 @@
+{
+  "id": "dev.dabang.image.convert",
+  "name": "Image Format Converter",
+  "version": "0.1.0",
+  "description": "Batch-convert JPG/PNG/WebP/GIF/BMP/AVIF/ICO images to PNG, JPEG, WebP, BMP, or ICO entirely in the browser, with quality, background fill, and ZIP export.",
+  "entry": "./src/ImageConvertPlugin.tsx",
+  "permissions": ["file:read"],
+  "network": false,
+  "inputs": [
+    "image/jpeg",
+    "image/png",
+    "image/webp",
+    "image/gif",
+    "image/bmp",
+    "image/avif",
+    "image/x-icon"
+  ],
+  "outputs": [
+    "image/png",
+    "image/jpeg",
+    "image/webp",
+    "image/bmp",
+    "image/x-icon",
+    "application/zip"
+  ],
+  "capabilities": ["batch", "offline"],
+  "translations": {
+    "zh": {
+      "name": "图片格式转换",
+      "description": "在浏览器内将 JPG/PNG/WebP/GIF/BMP/AVIF/ICO 图片批量转换为 PNG、JPEG、WebP、BMP 或 ICO，支持质量调节、透明背景填充与 ZIP 打包导出。"
+    }
+  }
+}

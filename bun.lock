@@ -153,9 +153,10 @@
       "name": "@repo/local-runtime",
       "version": "0.1.0",
       "bin": {
-        "dabang-local": "./src/cli.ts",
+        "dabang": "./src/cli.ts",
       },
       "dependencies": {
+        "@hono/node-server": "^2.1.11",
         "@repo/local-engines": "workspace:*",
         "@repo/workflow-core": "workspace:*",
         "hono": "^4.11.3",
@@ -180,9 +181,11 @@
         "@repo/plugin-ai-chat": "workspace:*",
         "@repo/plugin-background-remover": "workspace:*",
         "@repo/plugin-image-adjust": "workspace:*",
+        "@repo/plugin-image-convert": "workspace:*",
         "@repo/plugin-image-mosaic": "workspace:*",
         "@repo/plugin-image-optimize": "workspace:*",
         "@repo/plugin-image-privacy": "workspace:*",
+        "@repo/plugin-image-resize": "workspace:*",
         "@repo/plugin-image-watermark": "workspace:*",
         "@repo/plugin-pdf-toolkit": "workspace:*",
         "@repo/plugin-sdk": "workspace:*",
@@ -549,6 +552,27 @@
         "vitest": "~4.0.16",
       },
     },
+    "plugins/image-convert": {
+      "name": "@repo/plugin-image-convert",
+      "version": "0.1.0",
+      "dependencies": {
+        "@jsquash/webp": "1.5.0",
+        "@repo/i18n": "workspace:*",
+        "@repo/image-core": "workspace:*",
+        "@repo/plugin-sdk": "workspace:*",
+        "react": "^19.2.3",
+        "react-dom": "^19.2.3",
+        "zod": "^4.3.4",
+      },
+      "devDependencies": {
+        "@repo/typescript-config": "workspace:*",
+        "@types/react": "^19.2.7",
+        "@types/react-dom": "^19.2.3",
+        "happy-dom": "^20.0.11",
+        "typescript": "~6.0.2",
+        "vitest": "~4.0.16",
+      },
+    },
     "plugins/image-mosaic": {
       "name": "@repo/plugin-image-mosaic",
       "version": "0.1.0",
@@ -601,6 +625,27 @@
         "exifr": "^7.1.3",
         "react": "^19.2.3",
         "react-dom": "^19.2.3",
+      },
+      "devDependencies": {
+        "@repo/typescript-config": "workspace:*",
+        "@types/react": "^19.2.7",
+        "@types/react-dom": "^19.2.3",
+        "happy-dom": "^20.0.11",
+        "typescript": "~6.0.2",
+        "vitest": "~4.0.16",
+      },
+    },
+    "plugins/image-resize": {
+      "name": "@repo/plugin-image-resize",
+      "version": "0.1.0",
+      "dependencies": {
+        "@jsquash/webp": "1.5.0",
+        "@repo/i18n": "workspace:*",
+        "@repo/image-core": "workspace:*",
+        "@repo/plugin-sdk": "workspace:*",
+        "react": "^19.2.3",
+        "react-dom": "^19.2.3",
+        "zod": "^4.3.4",
       },
       "devDependencies": {
         "@repo/typescript-config": "workspace:*",
@@ -956,7 +1001,7 @@
 
     "@hexagon/base64": ["@hexagon/base64@1.1.28", "", {}, "sha512-lhqDEAvWixy3bZ+UOYbPwUbBkwBq5C1LAJ/xPC8Oi+lL54oyakv/npbA0aU2hgCsx/1NUd4IBvV03+aUBWxerw=="],
 
-    "@hono/node-server": ["@hono/node-server@1.19.12", "", { "peerDependencies": { "hono": "^4" } }, "sha512-txsUW4SQ1iilgE0l9/e9VQWmELXifEFvmdA1j6WFh/aFPj99hIntrSsq/if0UWyGVkmrRPKA1wCeP+UCr1B9Uw=="],
+    "@hono/node-server": ["@hono/node-server@2.1.11", "", { "peerDependencies": { "hono": "^4 || ^5.0.0-0" } }, "sha512-KzKz9vl4vvr1vgLHamj+g5uonbrj5NwAdO3yzOS6cd2HjALVeOgTgeZOyAzNxejbkfOOPIcvuf/Tg8l1pEFLog=="],
 
     "@humanfs/core": ["@humanfs/core@0.19.1", "", {}, "sha512-5DyQ4+1JEUzejeK1JGICcideyfUbGixgS9jNgex5nqkW+cY7WZhxBigmieN5Qnw9ZosSNVC9KQKyb+GUaGyKUA=="],
 
@@ -1302,11 +1347,15 @@
 
     "@repo/plugin-image-adjust": ["@repo/plugin-image-adjust@workspace:plugins/image-adjust"],
 
+    "@repo/plugin-image-convert": ["@repo/plugin-image-convert@workspace:plugins/image-convert"],
+
     "@repo/plugin-image-mosaic": ["@repo/plugin-image-mosaic@workspace:plugins/image-mosaic"],
 
     "@repo/plugin-image-optimize": ["@repo/plugin-image-optimize@workspace:plugins/image-optimize"],
 
     "@repo/plugin-image-privacy": ["@repo/plugin-image-privacy@workspace:plugins/image-privacy"],
+
+    "@repo/plugin-image-resize": ["@repo/plugin-image-resize@workspace:plugins/image-resize"],
 
     "@repo/plugin-image-watermark": ["@repo/plugin-image-watermark@workspace:plugins/image-watermark"],
 
@@ -3907,6 +3956,8 @@
     "@grpc/grpc-js/@grpc/proto-loader": ["@grpc/proto-loader@0.8.0", "", { "dependencies": { "lodash.camelcase": "^4.3.0", "long": "^5.0.0", "protobufjs": "^7.5.3", "yargs": "^17.7.2" }, "bin": { "proto-loader-gen-types": "build/bin/proto-loader-gen-types.js" } }, "sha512-rc1hOQtjIWGxcxpb9aHAfLpIctjEnsDehj0DAiVfBlmT84uvR0uUtN2hEi/ecvWVjXUGf5qPF4qEgiLOx1YIMQ=="],
 
     "@grpc/proto-loader/yargs": ["yargs@17.7.2", "", { "dependencies": { "cliui": "^8.0.1", "escalade": "^3.1.1", "get-caller-file": "^2.0.5", "require-directory": "^2.1.1", "string-width": "^4.2.3", "y18n": "^5.0.5", "yargs-parser": "^21.1.1" } }, "sha512-7dSzzRQ++CKnNI/krKnYRV7JKKPUXMEh61soaHKg9mrWEhzFWhFnxPxGl+69cD1Ou63C13NUPCnmIcrvqCuM6w=="],
+
+    "@modelcontextprotocol/sdk/@hono/node-server": ["@hono/node-server@1.19.12", "", { "peerDependencies": { "hono": "^4" } }, "sha512-txsUW4SQ1iilgE0l9/e9VQWmELXifEFvmdA1j6WFh/aFPj99hIntrSsq/if0UWyGVkmrRPKA1wCeP+UCr1B9Uw=="],
 
     "@modelcontextprotocol/sdk/ajv": ["ajv@8.17.1", "", { "dependencies": { "fast-deep-equal": "^3.1.3", "fast-uri": "^3.0.1", "json-schema-traverse": "^1.0.0", "require-from-string": "^2.0.2" } }, "sha512-B/gBuNg5SiMTrPkC+A2+cW0RszwxYmn6VYxB/inlBStS5nx6xHIt/ehKRhIMhqusl7a8LjQoZnjCs5vhwxOQ1g=="],
 

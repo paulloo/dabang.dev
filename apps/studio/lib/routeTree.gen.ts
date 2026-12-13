@@ -14,9 +14,11 @@ import { Route as VideoCompressRouteImport } from './../routes/video-compress'
 import { Route as PdfToolkitRouteImport } from './../routes/pdf-toolkit'
 import { Route as ModelsRouteImport } from './../routes/models'
 import { Route as ImageWatermarkRouteImport } from './../routes/image-watermark'
+import { Route as ImageResizeRouteImport } from './../routes/image-resize'
 import { Route as ImagePrivacyRouteImport } from './../routes/image-privacy'
 import { Route as ImageOptimizeRouteImport } from './../routes/image-optimize'
 import { Route as ImageMosaicRouteImport } from './../routes/image-mosaic'
+import { Route as ImageConvertRouteImport } from './../routes/image-convert'
 import { Route as ImageAdjustRouteImport } from './../routes/image-adjust'
 import { Route as EnginesRouteImport } from './../routes/engines'
 import { Route as BackgroundRemoverRouteImport } from './../routes/background-remover'
@@ -56,6 +58,11 @@ const ImageWatermarkRoute = ImageWatermarkRouteImport.update({
   path: '/image-watermark',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ImageResizeRoute = ImageResizeRouteImport.update({
+  id: '/image-resize',
+  path: '/image-resize',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ImagePrivacyRoute = ImagePrivacyRouteImport.update({
   id: '/image-privacy',
   path: '/image-privacy',
@@ -69,6 +76,11 @@ const ImageOptimizeRoute = ImageOptimizeRouteImport.update({
 const ImageMosaicRoute = ImageMosaicRouteImport.update({
   id: '/image-mosaic',
   path: '/image-mosaic',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ImageConvertRoute = ImageConvertRouteImport.update({
+  id: '/image-convert',
+  path: '/image-convert',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ImageAdjustRoute = ImageAdjustRouteImport.update({
@@ -144,9 +156,11 @@ export interface FileRoutesByFullPath {
   '/background-remover': typeof BackgroundRemoverRoute
   '/engines': typeof EnginesRoute
   '/image-adjust': typeof ImageAdjustRoute
+  '/image-convert': typeof ImageConvertRoute
   '/image-mosaic': typeof ImageMosaicRoute
   '/image-optimize': typeof ImageOptimizeRoute
   '/image-privacy': typeof ImagePrivacyRoute
+  '/image-resize': typeof ImageResizeRoute
   '/image-watermark': typeof ImageWatermarkRoute
   '/models': typeof ModelsRoute
   '/pdf-toolkit': typeof PdfToolkitRoute
@@ -167,9 +181,11 @@ export interface FileRoutesByTo {
   '/background-remover': typeof BackgroundRemoverRoute
   '/engines': typeof EnginesRoute
   '/image-adjust': typeof ImageAdjustRoute
+  '/image-convert': typeof ImageConvertRoute
   '/image-mosaic': typeof ImageMosaicRoute
   '/image-optimize': typeof ImageOptimizeRoute
   '/image-privacy': typeof ImagePrivacyRoute
+  '/image-resize': typeof ImageResizeRoute
   '/image-watermark': typeof ImageWatermarkRoute
   '/models': typeof ModelsRoute
   '/pdf-toolkit': typeof PdfToolkitRoute
@@ -191,9 +207,11 @@ export interface FileRoutesById {
   '/background-remover': typeof BackgroundRemoverRoute
   '/engines': typeof EnginesRoute
   '/image-adjust': typeof ImageAdjustRoute
+  '/image-convert': typeof ImageConvertRoute
   '/image-mosaic': typeof ImageMosaicRoute
   '/image-optimize': typeof ImageOptimizeRoute
   '/image-privacy': typeof ImagePrivacyRoute
+  '/image-resize': typeof ImageResizeRoute
   '/image-watermark': typeof ImageWatermarkRoute
   '/models': typeof ModelsRoute
   '/pdf-toolkit': typeof PdfToolkitRoute
@@ -216,9 +234,11 @@ export interface FileRouteTypes {
     | '/background-remover'
     | '/engines'
     | '/image-adjust'
+    | '/image-convert'
     | '/image-mosaic'
     | '/image-optimize'
     | '/image-privacy'
+    | '/image-resize'
     | '/image-watermark'
     | '/models'
     | '/pdf-toolkit'
@@ -239,9 +259,11 @@ export interface FileRouteTypes {
     | '/background-remover'
     | '/engines'
     | '/image-adjust'
+    | '/image-convert'
     | '/image-mosaic'
     | '/image-optimize'
     | '/image-privacy'
+    | '/image-resize'
     | '/image-watermark'
     | '/models'
     | '/pdf-toolkit'
@@ -262,9 +284,11 @@ export interface FileRouteTypes {
     | '/background-remover'
     | '/engines'
     | '/image-adjust'
+    | '/image-convert'
     | '/image-mosaic'
     | '/image-optimize'
     | '/image-privacy'
+    | '/image-resize'
     | '/image-watermark'
     | '/models'
     | '/pdf-toolkit'
@@ -286,9 +310,11 @@ export interface RootRouteChildren {
   BackgroundRemoverRoute: typeof BackgroundRemoverRoute
   EnginesRoute: typeof EnginesRoute
   ImageAdjustRoute: typeof ImageAdjustRoute
+  ImageConvertRoute: typeof ImageConvertRoute
   ImageMosaicRoute: typeof ImageMosaicRoute
   ImageOptimizeRoute: typeof ImageOptimizeRoute
   ImagePrivacyRoute: typeof ImagePrivacyRoute
+  ImageResizeRoute: typeof ImageResizeRoute
   ImageWatermarkRoute: typeof ImageWatermarkRoute
   ModelsRoute: typeof ModelsRoute
   PdfToolkitRoute: typeof PdfToolkitRoute
@@ -340,6 +366,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ImageWatermarkRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/image-resize': {
+      id: '/image-resize'
+      path: '/image-resize'
+      fullPath: '/image-resize'
+      preLoaderRoute: typeof ImageResizeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/image-privacy': {
       id: '/image-privacy'
       path: '/image-privacy'
@@ -359,6 +392,13 @@ declare module '@tanstack/react-router' {
       path: '/image-mosaic'
       fullPath: '/image-mosaic'
       preLoaderRoute: typeof ImageMosaicRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/image-convert': {
+      id: '/image-convert'
+      path: '/image-convert'
+      fullPath: '/image-convert'
+      preLoaderRoute: typeof ImageConvertRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/image-adjust': {
@@ -462,9 +502,11 @@ const rootRouteChildren: RootRouteChildren = {
   BackgroundRemoverRoute: BackgroundRemoverRoute,
   EnginesRoute: EnginesRoute,
   ImageAdjustRoute: ImageAdjustRoute,
+  ImageConvertRoute: ImageConvertRoute,
   ImageMosaicRoute: ImageMosaicRoute,
   ImageOptimizeRoute: ImageOptimizeRoute,
   ImagePrivacyRoute: ImagePrivacyRoute,
+  ImageResizeRoute: ImageResizeRoute,
   ImageWatermarkRoute: ImageWatermarkRoute,
   ModelsRoute: ModelsRoute,
   PdfToolkitRoute: PdfToolkitRoute,

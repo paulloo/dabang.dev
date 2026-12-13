@@ -34,6 +34,46 @@ describe("buildRegistry", () => {
   });
 });
 
+describe("image-convert registration", () => {
+  it("注册了 image-convert manifest", () => {
+    const manifest = pluginRegistry.find(
+      (entry) => entry.id === "dev.dabang.image.convert",
+    );
+    expect(manifest).toBeDefined();
+  });
+
+  it("image-convert 路由可达", () => {
+    expect(pluginRoutes["dev.dabang.image.convert"]).toBe("/image-convert");
+  });
+
+  it("image-convert 全程不联网", () => {
+    const manifest = pluginRegistry.find(
+      (entry) => entry.id === "dev.dabang.image.convert",
+    );
+    expect(manifest?.network).toBe(false);
+  });
+});
+
+describe("image-resize registration", () => {
+  it("注册了 image-resize manifest", () => {
+    const manifest = pluginRegistry.find(
+      (entry) => entry.id === "dev.dabang.image.resize",
+    );
+    expect(manifest).toBeDefined();
+  });
+
+  it("image-resize 路由可达", () => {
+    expect(pluginRoutes["dev.dabang.image.resize"]).toBe("/image-resize");
+  });
+
+  it("image-resize 全程不联网", () => {
+    const manifest = pluginRegistry.find(
+      (entry) => entry.id === "dev.dabang.image.resize",
+    );
+    expect(manifest?.network).toBe(false);
+  });
+});
+
 describe("image-watermark registration", () => {
   // Split into three assertions (manifest present / route mapped / network
   // flag) rather than one test with several expects, so a broken route

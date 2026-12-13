@@ -1,0 +1,25 @@
+{
+  "id": "dev.dabang.image.resize",
+  "name": "Image Resize",
+  "version": "0.1.0",
+  "description": "Batch-resize images locally in your browser by exact dimensions, width/height/max-side, or percentage, with fit, crop, pad, and stretch modes plus ZIP export.",
+  "entry": "./src/ImageResizePlugin.tsx",
+  "permissions": ["file:read"],
+  "network": false,
+  "inputs": [
+    "image/jpeg",
+    "image/png",
+    "image/webp",
+    "image/gif",
+    "image/bmp",
+    "image/avif"
+  ],
+  "outputs": ["image/png", "image/jpeg", "image/webp", "application/zip"],
+  "capabilities": ["batch", "offline"],
+  "translations": {
+    "zh": {
+      "name": "图片尺寸修改",
+      "description": "在浏览器本地批量修改图片尺寸：支持指定宽高、按宽/高/最长边或百分比缩放，提供适应、裁剪、补边与拉伸模式，默认保持原格式并支持 ZIP 打包导出。"
+    }
+  }
+}
