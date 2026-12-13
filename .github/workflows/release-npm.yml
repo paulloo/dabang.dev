@@ -40,8 +40,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: "22"
-          registry-url: "https://registry.npmjs.org"
+          node-version: "24"
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
@@ -120,13 +119,12 @@ jobs:
       - name: Dry-run npm publish
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
         working-directory: apps/local-runtime/dist/npm
-        run: npm publish --dry-run --access public --tag "${{ inputs.dist_tag || 'latest' }}"
+        run: npm publish --dry-run --registry=https://registry.npmjs.org/ --access public --tag "${{ inputs.dist_tag || 'latest' }}"
 
-      - name: Publish dabang to npm
+      - name: Publish dabang to npm (OIDC Trusted Publishing)
         if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
         working-directory: apps/local-runtime/dist/npm
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           IS_PUBLIC: ${{ github.event.repository.private == false }}
           DIST_TAG: ${{ inputs.dist_tag || 'latest' }}
         run: |
@@ -134,7 +132,7 @@ jobs:
           if [ "$IS_PUBLIC" = "true" ]; then
             EXTRA_FLAGS="--provenance"
           fi
-          npm publish --access public --tag "$DIST_TAG" $EXTRA_FLAGS
+          npm publish --registry=https://registry.npmjs.org/ --access public --tag "$DIST_TAG" $EXTRA_FLAGS
 
       - name: Create GitHub Release
         if: ${{ startsWith(github.ref, 'refs/tags/cli-v') }}
