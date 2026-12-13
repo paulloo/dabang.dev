@@ -1,6 +1,7 @@
 ---
 import SubscribeForm from "@/components/SubscribeForm.astro";
 import HeroWorkbench from "@/components/HeroWorkbench.astro";
+import LocalCliSection from "@/components/LocalCliSection.astro";
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import { getLandingData } from "@/lib/landing";
 import {
@@ -62,6 +63,8 @@ const statusLabel = t.work.status;
     stage={useCms ? profile.stage : ""}
     locale={locale}
   />
+
+  <LocalCliSection locale={locale} />
 
   <!-- APPROACH / SERVICES -->
   <section id="approach" class="section">

@@ -39,6 +39,7 @@ export function localizePath(path: string, locale: Locale): string {
 interface Dictionary {
   meta: { titleSuffix: string; description: string };
   nav: {
+    cli: string;
     work: string;
     approach: string;
     about: string;
@@ -56,6 +57,8 @@ interface Dictionary {
     site: string;
     contact: string;
     buildNotes: string;
+    github: string;
+    npm: string;
     followX: string;
     privacy: string;
     terms: string;
@@ -68,6 +71,8 @@ interface Dictionary {
     title: string;
     summary: string;
     explore: string;
+    cliCta: string;
+    githubCta: string;
     startProject: string;
     follow: string;
     playgroundTitle: string;
@@ -95,6 +100,19 @@ interface Dictionary {
     footerFiles: string;
     independent: string;
     browserNative: string;
+  };
+  cli: {
+    label: string;
+    title: string;
+    lede: string;
+    tabLabel: string;
+    tabs: { cli: string; mcp: string; skill: string };
+    copy: string;
+    copied: string;
+    statusBar: string;
+    cards: { eyebrow: string; title: string; body: string }[];
+    githubLink: string;
+    npmLink: string;
   };
   tagline: { label: string; text: string };
   approach: { label: string; title: string; lede: string };
@@ -133,11 +151,12 @@ interface Dictionary {
 
 const en: Dictionary = {
   meta: {
-    titleSuffix: "Dabang Local · Indie Software Studio",
+    titleSuffix: "Dabang Local · Open-Source Local Workflow Harness",
     description:
-      "Dabang Local — private, composable tools that run where your files are. Browser-native file workflows with zero uploads, built by Dabang.dev.",
+      "Dabang Local — private, composable local-first tools, npx dabang CLI, Recipe v2 DAGs, and built-in MCP server with zero uploads.",
   },
   nav: {
+    cli: "CLI & MCP",
     work: "Work",
     approach: "Focus",
     about: "About",
@@ -155,18 +174,22 @@ const en: Dictionary = {
     site: "Site",
     contact: "Contact",
     buildNotes: "Build notes",
+    github: "GitHub (MIT)",
+    npm: "dabang on npm",
     followX: "Follow on X",
     privacy: "Privacy",
     terms: "Terms",
     location: "Wujiang, Suzhou · remote-friendly",
-    builtWith: "built local-first · Astro · Cloudflare",
+    builtWith: "built local-first · MIT · Astro · Cloudflare",
   },
   hero: {
-    eyebrow: "Dabang Local",
+    eyebrow: "Dabang Local · Open Source (MIT)",
     title: "Private, composable tools that run where your files are.",
     summary:
-      "Run image tools and multi-step file workflows right in your browser. Zero uploads, offline-ready, and no account required.",
+      "Run browser-native file workflows with zero uploads, or orchestrate FFmpeg, whisper.cpp, Ollama, and local tools via npx dabang and built-in MCP.",
     explore: "Open Dabang Local",
+    cliCta: "npx dabang",
+    githubCta: "GitHub (MIT)",
     startProject: "Start a project",
     follow: "Follow the build",
     playgroundTitle: "Dabang Local",
@@ -194,6 +217,36 @@ const en: Dictionary = {
     footerFiles: "Files never leave this device",
     independent: "Independent",
     browserNative: "Browser-native",
+  },
+  cli: {
+    label: "Open-Source CLI & MCP",
+    title: "Run locally from your terminal or AI agent",
+    lede: "Ship deterministic local file pipelines without fragile ad-hoc shell scripts. One zero-dependency npm package brings declarative Recipe v2 DAGs, built-in MCP, an official Agent Skill, and the local Studio review UI.",
+    tabLabel: "Choose CLI, MCP, or Agent Skill snippet",
+    tabs: { cli: "CLI", mcp: "MCP Server", skill: "Agent Skill" },
+    copy: "Copy",
+    copied: "Copied",
+    statusBar:
+      "MIT · Node 20+ & Bun 1.3+ · 0 runtime deps · Sigstore Provenance",
+    cards: [
+      {
+        eyebrow: "Recipe v2 + Zero-Code Adapters",
+        title: "Compose local open-source engines cleanly",
+        body: "Connect FFmpeg, whisper.cpp, Ollama / LM Studio, Pandoc, ImageMagick, QPDF, Tesseract, and OCRmyPDF with <50ms static validation.",
+      },
+      {
+        eyebrow: "Embedded Studio /review/<jobId>",
+        title: "Human visual inspection for every batch",
+        body: "npx dabang serve hosts the local Studio UI on 127.0.0.1:4173 so you can diff outputs, edit subtitles, and save verified recipes for zero-token reuse.",
+      },
+      {
+        eyebrow: "Trust Before Growth",
+        title: "Strict filesystem & SHA-256 trust gates",
+        body: "Explicit --dir realpath allowlists, loopback-first auth, pinned SHA-256 adapter approvals via dabang trust, and zero silent network egress.",
+      },
+    ],
+    githubLink: "View on GitHub (MIT)",
+    npmLink: "dabang on npm",
   },
   tagline: {
     label: "How it works",
@@ -243,11 +296,12 @@ const en: Dictionary = {
 
 const zh: Dictionary = {
   meta: {
-    titleSuffix: "Dabang Local · 独立软件工作室",
+    titleSuffix: "Dabang Local · 开源本地工作流底座",
     description:
-      "Dabang Local —— 在本地运行的安全、可组合文件工作空间。浏览器原生处理文件与工作流，零上传，由 Dabang.dev 独立打造。",
+      "Dabang Local —— 在本地运行的安全、可组合文件工作空间。支持浏览器零上传工具、npx dabang CLI、声明式 Recipe v2 DAG 与内置 MCP Server。",
   },
   nav: {
+    cli: "CLI & MCP",
     work: "作品",
     approach: "方向",
     about: "关于",
@@ -265,18 +319,22 @@ const zh: Dictionary = {
     site: "站点",
     contact: "联系",
     buildNotes: "开发笔记",
+    github: "GitHub 开源 (MIT)",
+    npm: "npm · dabang",
     followX: "在 X 上关注",
     privacy: "隐私政策",
     terms: "服务条款",
     location: "苏州吴江 · 支持远程合作",
-    builtWith: "本地优先构建 · Astro · Cloudflare",
+    builtWith: "本地优先构建 · MIT · Astro · Cloudflare",
   },
   hero: {
-    eyebrow: "Dabang Local",
+    eyebrow: "Dabang Local · MIT 开源",
     title: "在本地运行的安全、可组合文件工作空间。",
     summary:
-      "直接在浏览器中处理图片并运行多步文件工作流。零上传、支持离线、无需注册账号。",
+      "浏览器免安装零上传处理图片与文件工作流，或通过 npx dabang 与内置 MCP 编排本机 FFmpeg、whisper.cpp 与 Ollama。",
     explore: "打开 Dabang Local",
+    cliCta: "npx dabang",
+    githubCta: "GitHub 开源",
     startProject: "开始合作",
     follow: "关注开发过程",
     playgroundTitle: "Dabang Local",
@@ -304,6 +362,36 @@ const zh: Dictionary = {
     footerFiles: "文件从不离开这台设备",
     independent: "独立开发",
     browserNative: "浏览器原生",
+  },
+  cli: {
+    label: "开源 CLI & MCP",
+    title: "在终端或 AI Agent 里安全编排本机工具",
+    lede: "告别脆弱的一次性 shell 胶水脚本。一个零依赖 npm 包即可带来声明式 Recipe v2 DAG、内置 MCP Server、官方 Agent Skill 与本地 Studio 可视化验收界面。",
+    tabLabel: "切换 CLI、MCP 或 Agent Skill 示例",
+    tabs: { cli: "CLI", mcp: "MCP Server", skill: "Agent Skill" },
+    copy: "复制",
+    copied: "已复制",
+    statusBar:
+      "MIT 开源 · Node 20+ & Bun 1.3+ · 0 运行时依赖 · Sigstore Provenance 签名",
+    cards: [
+      {
+        eyebrow: "Recipe v2 + 零代码 Adapter",
+        title: "串联本机开源引擎，毫秒级静态校验",
+        body: "开箱串联 FFmpeg、whisper.cpp、Ollama / LM Studio、Pandoc、ImageMagick、QPDF、Tesseract 与 OCRmyPDF，执行前 <50ms 静态纠错。",
+      },
+      {
+        eyebrow: "内置 Studio /review/<jobId>",
+        title: "每批任务都有可视化人工验收页",
+        body: "一行 npx dabang serve 在 127.0.0.1:4173 拉起本地 Studio，支持前后对比、字幕微调，并将验收过的流程保存为可复用 Recipe。",
+      },
+      {
+        eyebrow: "Trust Before Growth",
+        title: "工作目录白名单与 SHA-256 信任门禁",
+        body: "严格 --dir 路径隔离、默认仅绑定回环地址、自定义 Adapter 经 dabang trust 锁定 SHA-256，默认零静默外连。",
+      },
+    ],
+    githubLink: "查看 GitHub 开源仓库",
+    npmLink: "访问 npm · dabang",
   },
   tagline: {
     label: "工作方式",

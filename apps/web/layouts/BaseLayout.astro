@@ -1,7 +1,7 @@
 ---
 import "@/styles/globals.css";
 import LogoMark from "@/components/LogoMark.astro";
-import { X_URL } from "@/lib/social";
+import { GITHUB_URL, NPM_URL, X_URL } from "@/lib/social";
 import {
   DEFAULT_LOCALE,
   HTML_LANG,
@@ -53,6 +53,7 @@ const cfAnalyticsToken =
   import.meta.env.PUBLIC_CF_WEB_ANALYTICS_TOKEN?.trim() || "";
 
 const nav = [
+  { label: t.nav.cli, href: `${path === "/" ? "" : localizePath("/", locale)}#cli` },
   { label: t.nav.work, href: `${path === "/" ? "" : localizePath("/", locale)}#work` },
   { label: t.nav.approach, href: `${path === "/" ? "" : localizePath("/", locale)}#approach` },
   { label: t.nav.about, href: `${path === "/" ? "" : localizePath("/", locale)}#about` },
@@ -188,9 +189,12 @@ const nav = [
         </div>
         <div class="footer-links">
           <p class="footer-label">{t.footer.site}</p>
+          <a href={`${localizePath("/", locale)}#cli`}>{t.nav.cli}</a>
           <a href={`${localizePath("/", locale)}#work`}>{t.nav.work}</a>
           <a href={`${localizePath("/", locale)}#approach`}>{t.nav.approach}</a>
           <a href={`${localizePath("/", locale)}#about`}>{t.nav.about}</a>
+          <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer">{t.footer.github}</a>
+          <a href={NPM_URL} target="_blank" rel="noopener noreferrer">{t.footer.npm}</a>
         </div>
         <div class="footer-links">
           <p class="footer-label">{t.footer.contact}</p>

@@ -1,6 +1,7 @@
 ---
 import LogoMark from "@/components/LogoMark.astro";
 import { DEFAULT_LOCALE, getDictionary, type Locale } from "@/lib/i18n";
+import { GITHUB_URL } from "@/lib/social";
 
 export interface Props {
   heroTitle: string;
@@ -24,8 +25,16 @@ const t = getDictionary(locale).hero;
       <a class="primary-action" href="https://app.dabang.dev">
         {t.explore} <span aria-hidden="true">→</span>
       </a>
-      <a class="secondary-action" href="#subscribe">
-        {t.follow} <span aria-hidden="true">↓</span>
+      <a class="secondary-action" href="#cli">
+        <code>{t.cliCta}</code> <span aria-hidden="true">↓</span>
+      </a>
+      <a
+        class="secondary-action"
+        href={GITHUB_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        {t.githubCta} <span aria-hidden="true">↗</span>
       </a>
     </div>
   </div>
