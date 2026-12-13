@@ -1,4 +1,4 @@
-import { readFile, stat, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
@@ -92,6 +92,28 @@ const installEngineBodySchema = z.object({
 const saveLicenseBodySchema = z.object({
   token: z.string().min(1),
 });
+
+const localFeedbackSchema = z.object({
+  category: z.enum(["template_request", "bug", "idea"]),
+  message: z.string().trim().min(5).max(500),
+  page: z
+    .string()
+    .trim()
+    .refine((value) => value.startsWith("/"), {
+      message: "page must start with /",
+    })
+    .transform((value) => value.split(/[?#]/, 1)[0] ?? "/")
+    .pipe(z.string().min(1).max(120)),
+  locale: z.enum(["en", "zh"]).default("en"),
+  contact: z
+    .string()
+    .trim()
+    .max(120)
+    .optional()
+    .transform((value) => (value && value.length > 0 ? value : undefined)),
+});
+
+const MAX_LOCAL_FEEDBACK_BYTES = 4096;
 
 const saveRecipeBodySchema = z.object({
   recipe: z.union([z.string().min(1), z.record(z.string(), z.unknown())]),
@@ -259,7 +281,54 @@ export function createLocalRuntimeApp(
   );
 
   app.use("/api/v1/*", apiAuth);
+  app.use("/api/feedback", mcpAuth);
   app.use("/mcp", mcpAuth);
+
+  // Local-first feedback capture: saves structured JSONL into ~/.dabang/feedback.jsonl
+  // with zero outbound network requests (Trust Before Growth).
+  app.post("/api/feedback", async (c) => {
+    const raw = await c.req.text();
+    if (
+      !raw.trim() ||
+      new TextEncoder().encode(raw).byteLength > MAX_LOCAL_FEEDBACK_BYTES
+    ) {
+      return c.json({ error: "invalid_request" }, 400);
+    }
+    let json: unknown;
+    try {
+      json = JSON.parse(raw) as unknown;
+    } catch {
+      return c.json({ error: "invalid_request" }, 400);
+    }
+    const parsed = localFeedbackSchema.safeParse(json);
+    if (!parsed.success) {
+      return c.json({ error: "invalid_request" }, 400);
+    }
+    const feedbackPath = path.join(
+      options.engineConfig.homeDir,
+      "feedback.jsonl",
+    );
+    await mkdir(options.engineConfig.homeDir, { recursive: true });
+    const entry = {
+      timestamp: new Date().toISOString(),
+      version: RUNTIME_VERSION,
+      ...parsed.data,
+    };
+    await appendFile(feedbackPath, `${JSON.stringify(entry)}\n`, {
+      encoding: "utf8",
+      mode: 0o600,
+    });
+    return c.json({
+      ok: true,
+      mode: "local",
+      savedPath: feedbackPath,
+    });
+  });
+
+  // Zero-telemetry local no-op endpoints so Studio SPA telemetry / client error
+  // reporters never emit 404 console noise when hosted by Local Runtime.
+  app.post("/e", (c) => c.body(null, 204));
+  app.post("/api/client-logs", (c) => c.body(null, 204));
 
   app.get("/api/v1/runtime/info", async (c) => {
     const license = await getLicense();

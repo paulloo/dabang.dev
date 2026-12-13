@@ -1,6 +1,13 @@
 import { defineMessages, useLocale, useMessages } from "@repo/i18n";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import {
+  getLocalSessionToken,
+  isLocalRuntimeHosted,
+} from "../lib/runtime-client";
+
+const GITHUB_ISSUES_NEW_URL =
+  "https://github.com/paulloo/dabang.dev/issues/new";
 
 export type FeedbackCategory = "template_request" | "bug" | "idea";
 
@@ -38,6 +45,9 @@ const feedbackMessages = defineMessages({
     cancel: "Cancel",
     successTitle: "Thanks for your feedback!",
     successBody: "Your note has been received. We read every submission.",
+    localSuccessBody:
+      "Saved locally to ~/.dabang/feedback.jsonl (zero silent upload). Want to share it with the maintainers?",
+    openGitHubIssue: "Open GitHub Issue",
     sendAnother: "Send another",
     done: "Close",
     errorGeneric: "Couldn't send right now. Please try again or email ",
@@ -72,6 +82,9 @@ const feedbackMessages = defineMessages({
     cancel: "取消",
     successTitle: "感谢你的反馈！",
     successBody: "我们已收到你的建议，每一条反馈都会认真查看。",
+    localSuccessBody:
+      "已保存在本机 ~/.dabang/feedback.jsonl（遵循本地优先，默认零静默上传）。如需发送给作者，可一键打开预填好的 GitHub Issue：",
+    openGitHubIssue: "打开 GitHub Issue",
     sendAnother: "再发一条",
     done: "关闭",
     errorGeneric: "暂时无法发送，请稍后重试或发邮件至 ",
@@ -129,6 +142,10 @@ function FeedbackModalContent({
   const [errorKind, setErrorKind] = useState<"rate_limited" | "generic" | null>(
     null,
   );
+  const [savedLocally, setSavedLocally] = useState(false);
+  const [submittedIssueUrl, setSubmittedIssueUrl] = useState<string | null>(
+    null,
+  );
 
   useEffect(() => {
     textareaRef.current?.focus();
@@ -171,9 +188,19 @@ function FeedbackModalContent({
     const trimmedContact = contact.trim();
 
     try {
+      const localHosted = isLocalRuntimeHosted();
+      const headers: Record<string, string> = {
+        "Content-Type": "application/json",
+      };
+      if (localHosted) {
+        const token = getLocalSessionToken();
+        if (token) {
+          headers.Authorization = `Bearer ${token}`;
+        }
+      }
       const res = await fetch("/api/feedback", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers,
         body: JSON.stringify({
           category,
           message: trimmedMessage,
@@ -183,6 +210,35 @@ function FeedbackModalContent({
         }),
       });
       if (res.ok) {
+        let isLocalMode = localHosted;
+        try {
+          const data = (await res.json()) as { mode?: string } | null;
+          if (data?.mode === "local") isLocalMode = true;
+        } catch {
+          // 204 or non-JSON response on hosted worker.
+        }
+        setSavedLocally(isLocalMode);
+        if (isLocalMode) {
+          const titlePrefix =
+            category === "bug"
+              ? "[Bug]"
+              : category === "template_request"
+                ? "[Template]"
+                : "[Idea]";
+          const issueTitle = `${titlePrefix} ${trimmedMessage.slice(0, 72)}`;
+          const issueBody = [
+            `Category: ${category}`,
+            `Page: ${page}`,
+            "",
+            trimmedMessage,
+            ...(trimmedContact ? ["", `Contact: ${trimmedContact}`] : []),
+          ].join("\n");
+          setSubmittedIssueUrl(
+            `${GITHUB_ISSUES_NEW_URL}?title=${encodeURIComponent(issueTitle)}&body=${encodeURIComponent(issueBody)}`,
+          );
+        } else {
+          setSubmittedIssueUrl(null);
+        }
         setStatus("success");
         return;
       }
@@ -199,6 +255,8 @@ function FeedbackModalContent({
     setContact("");
     setStatus("idle");
     setErrorKind(null);
+    setSavedLocally(false);
+    setSubmittedIssueUrl(null);
     setTimeout(() => textareaRef.current?.focus(), 0);
   };
 
@@ -240,8 +298,18 @@ function FeedbackModalContent({
               ✓
             </div>
             <h3>{m.successTitle}</h3>
-            <p>{m.successBody}</p>
+            <p>{savedLocally ? m.localSuccessBody : m.successBody}</p>
             <div className="studio-feedback-actions">
+              {submittedIssueUrl ? (
+                <a
+                  className="studio-feedback-btn-primary"
+                  href={submittedIssueUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {m.openGitHubIssue} ↗
+                </a>
+              ) : null}
               <button
                 type="button"
                 className="studio-feedback-btn-muted"
@@ -251,7 +319,11 @@ function FeedbackModalContent({
               </button>
               <button
                 type="button"
-                className="studio-feedback-btn-primary"
+                className={
+                  submittedIssueUrl
+                    ? "studio-feedback-btn-muted"
+                    : "studio-feedback-btn-primary"
+                }
                 onClick={onClose}
               >
                 {m.done}
