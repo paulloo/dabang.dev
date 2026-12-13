@@ -53,7 +53,7 @@ import {
 import { TrustStore } from "../security/trust-store";
 import { guessMime, type WorkspaceGuard } from "../security/workspace-guard";
 
-export const RUNTIME_VERSION = "0.1.1";
+export const RUNTIME_VERSION = "0.1.2";
 
 const createJobBodySchema = z.object({
   targetType: z.enum(["template", "capability", "recipe"]).default("template"),

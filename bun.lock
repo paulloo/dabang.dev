@@ -151,7 +151,7 @@
     },
     "apps/local-runtime": {
       "name": "@repo/local-runtime",
-      "version": "0.1.0",
+      "version": "0.1.2",
       "bin": {
         "dabang": "./src/cli.ts",
       },
