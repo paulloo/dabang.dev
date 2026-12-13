@@ -57,7 +57,7 @@ export type WorkspaceFileItem = {
 };
 
 /**
- * Checks whether Studio is currently hosted by `dabang-local` via the injected
+ * Checks whether Studio is currently hosted by `dabang` via the injected
  * `<meta name="dabang-runtime" content="local">` tag. In Browser Mode on
  * `app.dabang.dev`, this returns false with zero network requests.
  */

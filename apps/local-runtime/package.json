@@ -5,7 +5,7 @@
   "license": "MIT",
   "type": "module",
   "bin": {
-    "dabang-local": "./src/cli.ts"
+    "dabang": "./src/cli.ts"
   },
   "exports": {
     ".": "./index.ts",
@@ -16,10 +16,12 @@
     "doctor": "bun run ./src/cli.ts doctor",
     "mcp": "bun run ./src/cli.ts mcp",
     "build": "bun build ./src/cli.ts --outdir dist --target bun",
+    "build:npm": "bun run ./scripts/build-npm.ts",
     "test": "vitest",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@hono/node-server": "^2.1.11",
     "@repo/local-engines": "workspace:*",
     "@repo/workflow-core": "workspace:*",
     "hono": "^4.11.3",

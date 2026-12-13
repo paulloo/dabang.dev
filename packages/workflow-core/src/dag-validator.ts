@@ -265,7 +265,7 @@ export function validateRecipe(
         stepId: step.id,
         field: "uses",
         actual: step.uses,
-        hint: `Capability '${step.uses}' is not registered. Run 'dabang-local adapters list' to inspect available capabilities.`,
+        hint: `Capability '${step.uses}' is not registered. Run 'dabang adapters list' to inspect available capabilities.`,
       });
     } else {
       stepCapMap.set(step.id, cap);
@@ -513,7 +513,7 @@ export function validateRecipe(
             stepId: step.id,
             field: "uses",
             actual: engId,
-            hint: `Adapter '${engId}' is not trusted yet. Review its permissions and run 'dabang-local trust ${engId}'.`,
+            hint: `Adapter '${engId}' is not trusted yet. Review its permissions and run 'dabang trust ${engId}'.`,
           });
           continue;
         }
@@ -529,7 +529,7 @@ export function validateRecipe(
             stepId: step.id,
             field: "uses",
             actual: engId,
-            hint: `Adapter '${engId}' changed since it was trusted. Re-inspect and run 'dabang-local trust ${engId}'.`,
+            hint: `Adapter '${engId}' changed since it was trusted. Re-inspect and run 'dabang trust ${engId}'.`,
           });
           continue;
         }
@@ -543,7 +543,7 @@ export function validateRecipe(
             actual: "unavailable",
             hint:
               status.installHint ??
-              `Required engine '${engId}' is not installed or unreachable. Run 'dabang-local doctor'.`,
+              `Required engine '${engId}' is not installed or unreachable. Run 'dabang doctor'.`,
           });
         }
       }

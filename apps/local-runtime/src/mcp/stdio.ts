@@ -43,7 +43,7 @@ export function runMcpStdio(
             output.write(`${JSON.stringify(response)}\n`);
           }
         } catch (e) {
-          err.write(`[dabang-local mcp] internal error: ${String(e)}\n`);
+          err.write(`[dabang mcp] internal error: ${String(e)}\n`);
         }
       });
     });

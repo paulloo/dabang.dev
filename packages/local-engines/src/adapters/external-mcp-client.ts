@@ -133,7 +133,7 @@ export async function runExternalMcpCapability(
     method: "initialize",
     params: {
       protocolVersion: "2025-03-26",
-      clientInfo: { name: "dabang-local-harness", version: "0.2.0" },
+      clientInfo: { name: "dabang", version: "0.2.0" },
       capabilities: {},
     },
   };

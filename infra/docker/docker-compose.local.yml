@@ -11,7 +11,7 @@
 #   for fully air-gapped offline usage, or download opt-in from Studio's /engines page.
 
 services:
-  dabang-local:
+  dabang:
     build:
       context: ../..
       dockerfile: infra/docker/local-runtime.Dockerfile
@@ -22,7 +22,7 @@ services:
       DABANG_HOST: "0.0.0.0"
       DABANG_PORT: "4173"
       # Required when binding 0.0.0.0 inside container (NFR-002).
-      DABANG_AUTH_TOKEN: "${DABANG_AUTH_TOKEN:-dabang-local-dev-token}"
+      DABANG_AUTH_TOKEN: "${DABANG_AUTH_TOKEN:-dabang-dev-token}"
       # Connect to Ollama / LM Studio running on the Docker host.
       DABANG_LLM_ENDPOINTS: "${DABANG_LLM_ENDPOINTS:-http://host.docker.internal:11434,http://host.docker.internal:1234}"
     extra_hosts:

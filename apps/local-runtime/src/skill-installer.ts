@@ -1,10 +1,11 @@
 import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
 import { cp, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const SKILL_NAME = "dabang-local";
+export const SKILL_NAME = "dabang";
 export const SKILL_MANIFEST_FILE = ".dabang-skill-manifest.json";
 
 export type SkillAgentId = "agents" | "claude" | "codex" | "cursor";
@@ -49,7 +50,11 @@ export type SkillUninstallResult = {
 
 export function defaultSkillSourceDir(): string {
   const here = path.dirname(fileURLToPath(import.meta.url));
-  return path.resolve(here, "../../../skills/dabang-local");
+  const packaged = path.resolve(here, "../assets/skills/dabang");
+  if (existsSync(path.join(packaged, "SKILL.md"))) {
+    return packaged;
+  }
+  return path.resolve(here, "../../../skills/dabang");
 }
 
 async function pathExists(p: string): Promise<boolean> {

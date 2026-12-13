@@ -1,5 +1,8 @@
+import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { failure } from "@repo/workflow-core";
 import { stripMetadata } from "@repo/plugin-image-privacy/strip";
 import initImageWasm, {
@@ -9,12 +12,27 @@ import encodeWebp, { init as initWebpEncode } from "@jsquash/webp/encode";
 
 const require = createRequire(import.meta.url);
 
+function resolvePackagedOrModuleWasm(
+  fileName: string,
+  moduleSpecifier: string,
+): string {
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  const packaged = path.resolve(here, "../assets/wasm", fileName);
+  if (existsSync(packaged)) {
+    return packaged;
+  }
+  return require.resolve(moduleSpecifier);
+}
+
 let imageWasmInit: Promise<unknown> | null = null;
 let webpWasmInit: Promise<unknown> | null = null;
 
 async function ensureImageWasm(): Promise<void> {
   if (!imageWasmInit) {
-    const wasmPath = require.resolve("@repo/plugin-image-optimize/wasm-binary");
+    const wasmPath = resolvePackagedOrModuleWasm(
+      "dabang_local_image_wasm_bg.wasm",
+      "@repo/plugin-image-optimize/wasm-binary",
+    );
     imageWasmInit = readFile(wasmPath).then((bytes) =>
       initImageWasm({ module_or_path: bytes }),
     );
@@ -24,7 +42,10 @@ async function ensureImageWasm(): Promise<void> {
 
 async function ensureWebpEncoder(): Promise<void> {
   if (!webpWasmInit) {
-    const wasmPath = require.resolve("@jsquash/webp/codec/enc/webp_enc.wasm");
+    const wasmPath = resolvePackagedOrModuleWasm(
+      "webp_enc.wasm",
+      "@jsquash/webp/codec/enc/webp_enc.wasm",
+    );
     webpWasmInit = readFile(wasmPath).then(async (bytes) => {
       const mod = await WebAssembly.compile(bytes);
       await initWebpEncode(mod);

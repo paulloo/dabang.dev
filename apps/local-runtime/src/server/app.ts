@@ -237,7 +237,7 @@ export function createLocalRuntimeApp(
     getLicense,
   );
   const mcpServer = new DabangMcpServer(bridge, {
-    name: "dabang-local",
+    name: "dabang",
     version: RUNTIME_VERSION,
   });
 
@@ -1117,7 +1117,7 @@ export function createLocalRuntimeApp(
         return c.html(indexHtml);
       } catch {
         return c.text(
-          "Dabang Local Runtime is running. Build apps/studio (`bun studio:build`) to serve Studio UI.",
+          "Dabang Local Runtime is running (API: /api/v1/runtime/info, MCP: POST /mcp). Pass --studio-dist <dir> or build apps/studio (`bun studio:build`) to host Studio UI.",
           200,
         );
       }

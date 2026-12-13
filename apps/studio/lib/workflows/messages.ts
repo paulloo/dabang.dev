@@ -112,7 +112,7 @@ export const workflowMessages = defineMessages<{
         "Output data kind does not match the downstream step's expected input kind.",
       invalid_options: "One or more step options failed schema validation.",
       adapter_untrusted:
-        "Adapter is not trusted yet. Review permissions and approve it in Local Engines or via `dabang-local trust`.",
+        "Adapter is not trusted yet. Review permissions and approve it in Local Engines or via `dabang trust`.",
       adapter_hash_mismatch:
         "Adapter manifest changed since approval (SHA-256 mismatch). Re-inspect and trust it again.",
       approval_required:
@@ -217,7 +217,7 @@ export const workflowMessages = defineMessages<{
       kind_mismatch: "上游步骤的输出数据类型与下游步骤期望的输入类型不匹配。",
       invalid_options: "部分步骤参数未通过 Schema 校验，请检查参数值。",
       adapter_untrusted:
-        "该外部适配器尚未经过信任审批，请在「本地引擎」或终端执行 `dabang-local trust` 确认权限。",
+        "该外部适配器尚未经过信任审批，请在「本地引擎」或终端执行 `dabang trust` 确认权限。",
       adapter_hash_mismatch:
         "适配器文件自上次审批后发生变动（SHA-256 不匹配），请重新核验并授权。",
       approval_required: "覆盖原文件等敏感操作需要人工显式批准。",

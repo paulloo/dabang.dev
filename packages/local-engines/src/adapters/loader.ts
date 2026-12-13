@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -24,6 +25,10 @@ const ADAPTER_FILE_RE = /\.adapter\.(ya?ml|json)$/i;
 
 export function defaultBuiltinAdaptersDir(): string {
   const here = path.dirname(fileURLToPath(import.meta.url));
+  const packaged = path.resolve(here, "../assets/adapters");
+  if (existsSync(packaged)) {
+    return packaged;
+  }
   return path.resolve(here, "../../adapters");
 }
 

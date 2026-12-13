@@ -108,7 +108,7 @@ describe("Dabang Local Skill Installer & Starter Recipes", () => {
     expect((await stat(path.join(siblingDir, "SKILL.md"))).isFile()).toBe(true);
   });
 
-  it("validates every bundled starter Recipe in skills/dabang-local/examples/ with zero diagnostics", async () => {
+  it("validates every bundled starter Recipe in skills/dabang/examples/ with zero diagnostics", async () => {
     const tmp = await mkdtemp(path.join(os.tmpdir(), "dabang-examples-val-"));
     tempDirs.push(tmp);
     const wsDir = path.join(tmp, "ws");

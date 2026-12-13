@@ -20,7 +20,7 @@ export class DabangMcpServer {
   constructor(
     private readonly bridge: McpRegistryBridge,
     private readonly serverInfo = {
-      name: "dabang-local",
+      name: "dabang",
       version: "0.1.0",
     },
   ) {}

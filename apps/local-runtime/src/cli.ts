@@ -1,7 +1,9 @@
 #!/usr/bin/env bun
+import { existsSync, realpathSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { serve as serveNode } from "@hono/node-server";
 import {
   adviseHardwareProfile,
   detectAllLocalEngines,
@@ -48,30 +50,85 @@ const HELP_TEXT = `
 Dabang Local Runtime v${RUNTIME_VERSION} — AI-First Local Workflow Harness
 
 Usage:
-  dabang-local serve    [--dir <path>] [--host 127.0.0.1] [--port 4173] [--auth-token <token>] [--presets <file>]
-  dabang-local mcp      [--dir <path>] [--presets <file>]
-  dabang-local doctor   [--json]
-  dabang-local adapters    [list] [--dir <path>] [--json]
-  dabang-local trust       <adapter-id-or-path> [--dir <path>] [--revoke] [--list] [--json]
-  dabang-local skill       [status|install|uninstall] [--agent detected|all|agents|claude|codex|cursor] [--target <dir>] [--json]
-  dabang-local license     [status|import|clear] [--token <es256-jws>] [--json]
-  dabang-local recipes     [list|show|save|delete|export|import] [id|file] [--tag <t>] [--file <pack.json>] [--json]
-  dabang-local watch       <recipe> --dir <path> [--subdir <rel>] [--input <glob>] [--dry-run] [--json]
-  dabang-local automations [list|dry-run|enable|disable|delete] [id] [--dir <path>] [--json]
-  dabang-local validate    <recipe.yaml|template-id|saved-id> [--dir <path>] [--param k=v] [--approve-destructive] [--json]
-  dabang-local plan     <recipe.yaml|template-id> --dir <path> [--input <glob>] [--param k=v] [--json]
-  dabang-local run      <recipe.yaml|template-id> --dir <path> [--input <glob>] [--out <relDir>] [--param k=v] [--approve-destructive] [--json]
+  dabang serve       [--dir <path>] [--host 127.0.0.1] [--port 4173] [--auth-token <token>] [--presets <file>]
+  dabang mcp         [--dir <path>] [--presets <file>]
+  dabang doctor      [--json]
+  dabang adapters    [list] [--dir <path>] [--json]
+  dabang trust       <adapter-id-or-path> [--dir <path>] [--revoke] [--list] [--json]
+  dabang skill       [status|install|uninstall] [--agent detected|all|agents|claude|codex|cursor] [--target <dir>] [--json]
+  dabang license     [status|import|clear] [--token <es256-jws>] [--json]
+  dabang recipes     [list|show|save|delete|export|import] [id|file] [--tag <t>] [--file <pack.json>] [--json]
+  dabang watch       <recipe> --dir <path> [--subdir <rel>] [--input <glob>] [--dry-run] [--json]
+  dabang automations [list|dry-run|enable|disable|delete] [id] [--dir <path>] [--json]
+  dabang validate    <recipe.yaml|template-id|saved-id> [--dir <path>] [--param k=v] [--approve-destructive] [--json]
+  dabang plan        <recipe.yaml|template-id> --dir <path> [--input <glob>] [--param k=v] [--json]
+  dabang run         <recipe.yaml|template-id> --dir <path> [--input <glob>] [--out <relDir>] [--param k=v] [--approve-destructive] [--json]
 
 Security:
   - Default bind is 127.0.0.1 with an ephemeral per-session token.
   - Non-loopback hosts (e.g. --host 0.0.0.0) require --auth-token or DABANG_AUTH_TOKEN.
   - Only files inside explicit --dir roots are accessible.
-  - Non-builtin declarative adapters require explicit SHA-256 pinned approval via \`dabang-local trust\`.
+  - Non-builtin declarative adapters require explicit SHA-256 pinned approval via \`dabang trust\`.
 `.trim();
 
 function defaultStudioDistDir(): string {
   const here = path.dirname(fileURLToPath(import.meta.url));
+  const packaged = path.resolve(here, "../assets/studio");
+  if (existsSync(path.join(packaged, "index.html"))) {
+    return packaged;
+  }
   return path.resolve(here, "../../studio/dist");
+}
+
+async function startHttpServer(options: {
+  hostname: string;
+  port: number;
+  fetch: (req: Request) => Response | Promise<Response>;
+}): Promise<{ port: number; stop: () => void }> {
+  if (typeof Bun !== "undefined" && typeof Bun.serve === "function") {
+    const server = Bun.serve({
+      hostname: options.hostname,
+      port: options.port,
+      fetch: options.fetch,
+    });
+    return {
+      port: server.port ?? options.port,
+      stop: () => {
+        void server.stop(true);
+      },
+    };
+  }
+  return await new Promise<{ port: number; stop: () => void }>(
+    (resolve, reject) => {
+      const server = serveNode(
+        {
+          fetch: options.fetch,
+          hostname: options.hostname,
+          port: options.port,
+        },
+        (info) => {
+          resolve({
+            port: info.port,
+            stop: () => {
+              server.close();
+            },
+          });
+        },
+      );
+      server.once("error", reject);
+    },
+  );
+}
+
+function isMainModule(): boolean {
+  if ((import.meta as { main?: boolean }).main === true) return true;
+  const argv1 = process.argv[1];
+  if (!argv1) return false;
+  try {
+    return realpathSync(argv1) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return path.resolve(argv1) === path.resolve(fileURLToPath(import.meta.url));
+  }
 }
 
 async function resolveRecipeInput(
@@ -211,7 +268,7 @@ async function main(): Promise<void> {
     }
     if (action === "show") {
       const id = cfg.positional[1];
-      if (!id) throw new Error("Usage: dabang-local recipes show <id>");
+      if (!id) throw new Error("Usage: dabang recipes show <id>");
       const detail = await recipeStore.get(id);
       if (!detail) throw new Error(`Saved recipe '${id}' not found.`);
       console.log(cfg.json ? JSON.stringify(detail, null, 2) : detail.yaml);
@@ -220,7 +277,7 @@ async function main(): Promise<void> {
     if (action === "save") {
       const target = cfg.positional[1];
       if (!target) {
-        throw new Error("Usage: dabang-local recipes save <recipe.yaml>");
+        throw new Error("Usage: dabang recipes save <recipe.yaml>");
       }
       const loaded = await resolveRecipeInput(target, recipeStore);
       if (!loaded.ok) throw new Error(loaded.message);
@@ -239,7 +296,7 @@ async function main(): Promise<void> {
     }
     if (action === "delete") {
       const id = cfg.positional[1];
-      if (!id) throw new Error("Usage: dabang-local recipes delete <id>");
+      if (!id) throw new Error("Usage: dabang recipes delete <id>");
       const ok = await recipeStore.delete(id);
       console.log(
         cfg.json
@@ -272,7 +329,7 @@ async function main(): Promise<void> {
     if (action === "import") {
       const inFile = cfg.file ?? cfg.positional[1];
       if (!inFile) {
-        throw new Error("Usage: dabang-local recipes import <pack.json>");
+        throw new Error("Usage: dabang recipes import <pack.json>");
       }
       const raw = JSON.parse(await readFile(inFile, "utf8")) as unknown;
       const res = await recipeStore.importPack({
@@ -340,7 +397,7 @@ async function main(): Promise<void> {
         console.log(`  [REMOVED]   ${spec.label} -> ${spec.skillDir}`);
       }
       if (res.removed.length === 0) {
-        console.log("No installed dabang-local skill found in target paths.");
+        console.log("No installed dabang skill found in target paths.");
       }
       return;
     }
@@ -494,7 +551,7 @@ async function main(): Promise<void> {
     const recipeTarget = cfg.positional[0];
     if (!recipeTarget) {
       throw new Error(
-        "Usage: dabang-local watch <recipe-id|file> --dir <path> [--subdir <rel>] [--input <glob>] [--dry-run]",
+        "Usage: dabang watch <recipe-id|file> --dir <path> [--subdir <rel>] [--input <glob>] [--dry-run]",
       );
     }
     const jobs = new JobManager(
@@ -605,7 +662,7 @@ async function main(): Promise<void> {
     }
     const id = cfg.positional[1];
     if (!id) {
-      throw new Error(`Usage: dabang-local automations ${action} <rule-id>`);
+      throw new Error(`Usage: dabang automations ${action} <rule-id>`);
     }
     if (action === "dry-run") {
       const rule = await engine.store.get(id);
@@ -827,11 +884,11 @@ async function main(): Promise<void> {
       `http://127.0.0.1:${cfg.port}`,
     );
     const server = new DabangMcpServer(bridge, {
-      name: "dabang-local",
+      name: "dabang",
       version: RUNTIME_VERSION,
     });
     process.stderr.write(
-      `[dabang-local] MCP stdio server ready (${workspace.listRoots().length} workspace root(s))\n`,
+      `[dabang] MCP stdio server ready (${workspace.listRoots().length} workspace root(s))\n`,
     );
     await runMcpStdio(server);
     return;
@@ -855,7 +912,7 @@ async function main(): Promise<void> {
   await bundle.automations.start();
 
   const engines = await detectAllLocalEngines(engineConfig);
-  const server = Bun.serve({
+  const server = await startHttpServer({
     hostname: cfg.host,
     port: cfg.port,
     fetch: bundle.app.fetch,
@@ -865,7 +922,7 @@ async function main(): Promise<void> {
     void bundle.automations.shutdown();
     bundle.downloads.cancelAll();
     terminateActiveChildren();
-    void server.stop(true);
+    server.stop();
     process.exit(0);
   };
   process.once("SIGINT", shutdown);
@@ -893,10 +950,10 @@ async function main(): Promise<void> {
   }
 }
 
-if (import.meta.main) {
+if (isMainModule()) {
   main().catch((err) => {
     process.stderr.write(
-      `[dabang-local] ${err instanceof Error ? err.message : String(err)}\n`,
+      `[dabang] ${err instanceof Error ? err.message : String(err)}\n`,
     );
     process.exit(2);
   });

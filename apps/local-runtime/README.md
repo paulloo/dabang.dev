@@ -2,30 +2,42 @@
 
 **Open-Core (MIT)** AI-First Local Workflow Harness — local execution daemon, declarative Recipe v2 DAG engine, zero-code Adapter loader (`cli` / `local-http` / `external-mcp`), Studio UI & `/review/<jobId>` visual review host, and async batch **MCP Server** for [Dabang Local](https://dabang.dev).
 
-> 中文摘要：Dabang Local Runtime 是开源（MIT）的 AI-First 本地工作流底座，支持一行 CLI、Docker 自托管或官方 Agent Skill（`skills/dabang-local/`），用声明式 Recipe v2 DAG 与零代码 `adapter.yaml` 串联本机 FFmpeg、`whisper.cpp`、Ollama / LM Studio / Strata、Pandoc 及外部本地 MCP Server，并提供毫秒级静态校验、SHA-256 分级信任审批与 Studio `/review/<jobId>` 交互验收界面。
+> 中文摘要：Dabang Local Runtime 是开源（MIT）的 AI-First 本地工作流底座，支持一行 CLI（`dabang`）、Docker 自托管或官方 Agent Skill（`skills/dabang/`），用声明式 Recipe v2 DAG 与零代码 `adapter.yaml` 串联本机 FFmpeg、`whisper.cpp`、Ollama / LM Studio / Strata、Pandoc 及外部本地 MCP Server，并提供毫秒级静态校验、SHA-256 分级信任审批与 Studio `/review/<jobId>` 交互验收界面。
 
 ---
 
 ## Quick Start
 
-### 1. Run via Bun CLI
+### 1. Run via npm CLI (Node.js 20+ or Bun 1.3+)
+
+```bash
+# Inspect available local engines, local LLM providers (Ollama/LM Studio/Strata) & hardware advisor
+npx dabang doctor
+
+# Inspect builtin & declarative adapters (including trust status)
+npx dabang adapters list
+
+# Statically validate & run a declarative Recipe v2 DAG over local files
+npx dabang validate video-subtitles-translate-burn --dir ~/Videos/raw --json
+npx dabang run video-subtitles-translate-burn --dir ~/Videos/raw --input "*.mp4"
+
+# Start Local Runtime API + /mcp on 127.0.0.1:4173 (or pass --studio-dist <dir> to host Studio UI)
+npx dabang serve --dir ~/Videos/raw
+```
+
+> Using Bun? Replace `npx` with `bunx` (`bunx dabang ...`).
+
+### 2. Run from Monorepo Source (with Local Studio UI)
 
 ```bash
 # 1) Build Studio UI once (for local hosting)
 bun studio:build
 
-# 2) Inspect available local engines, local LLM providers (Ollama/LM Studio/Strata) & hardware advisor
-bun run local:doctor
-
-# 3) Inspect builtin & declarative adapters (including trust status)
-bun run local:adapters
-
-# 4) Statically validate & run a declarative Recipe v2 DAG over local files
-bun run local:validate -- video-subtitles-translate-burn --dir ~/Videos/raw --json
-bun run local:run -- video-subtitles-translate-burn --dir ~/Videos/raw --input "*.mp4"
-
-# 5) Start Local Runtime serving Studio + /review/<jobId> + API + /mcp on 127.0.0.1:4173
+# 2) Start Local Runtime serving Studio + /review/<jobId> + API + /mcp on 127.0.0.1:4173
 bun run local:dev -- --dir ~/Videos/raw
+
+# 3) Build the standalone publishable npm package (apps/local-runtime/dist/npm/)
+bun run local:build:npm
 ```
 
 ### Zero-Code External Adapters & Trust Gate
@@ -35,23 +47,23 @@ bun run local:dev -- --dir ~/Videos/raw
 To add community or custom adapters (including opt-in examples in `packages/local-engines/adapters/examples/` such as `markitdown.adapter.yaml`, `local-notes-mcp.adapter.yaml`, and `yt-dlp.adapter.yaml` which declares `network: outbound`), drop any `*.adapter.yaml` (`cli`, `local-http`, or local `external-mcp`) into `<workspace>/.dabang/adapters/` or `~/.dabang/adapters/`, then review permissions and pin its SHA-256 hash once:
 
 ```bash
-bun run local:trust -- mcp:local-notes --dir ~/workspace
+npx dabang trust mcp:local-notes --dir ~/workspace
 ```
 
 ### Official Agent Skill (Claude Code / Codex / Cursor / Orca)
 
-Install `skills/dabang-local/` into your local Agent host(s) with one command (see [`skills/dabang-local/README.md`](../../skills/dabang-local/README.md) and [`skills/dabang-local/examples/`](../../skills/dabang-local/examples/)):
+Install `skills/dabang/` into your local Agent host(s) with one command (see [`skills/dabang/README.md`](../../skills/dabang/README.md) and [`skills/dabang/examples/`](../../skills/dabang/examples/)):
 
 ```bash
-bun run local:skill -- install
-bun run local:skill -- status
+npx -y dabang skill install
+npx -y dabang skill status
 ```
 
 Once installed, your Agent automatically follows the harness loop: `adapters list` → compile `recipe.yaml` → `validate` (zero-token self-repair) → async `run` → hand back `http://127.0.0.1:4173/review/<jobId>`.
 
 Open the printed URL containing the one-time `?token=...` — Studio stores the token in `sessionStorage`, strips it from the URL bar, and switches automatically into **Local Runtime Mode**.
 
-### 2. Self-Host via Docker Compose (`media-ai` image)
+### 3. Self-Host via Docker Compose (`media-ai` image)
 
 ```bash
 DABANG_AUTH_TOKEN="$(openssl rand -hex 24)" \
@@ -66,22 +78,16 @@ DABANG_WORKSPACE_HOST_DIR="$HOME/Videos/raw" \
 
 ## Built-in MCP Server (Claude Code / Claude Desktop / Cursor)
 
-No separate `@dabang/mcp` package is required — MCP is built directly into `dabang-local` and shares the exact same `Capability` registry, Zod JSON Schemas, presets, and `WorkspaceGuard`.
+No separate `@dabang/mcp` package is required — MCP is built directly into `dabang` and shares the exact same `Capability` registry, Zod JSON Schemas, presets, and `WorkspaceGuard`.
 
 ### Stdio mode (recommended for Claude Desktop / Claude Code / Cursor)
 
 ```json
 {
   "mcpServers": {
-    "dabang-local": {
-      "command": "bun",
-      "args": [
-        "run",
-        "/path/to/dabang.dev/apps/local-runtime/src/cli.ts",
-        "mcp",
-        "--dir",
-        "/path/to/your/media"
-      ]
+    "dabang": {
+      "command": "npx",
+      "args": ["-y", "dabang", "mcp", "--dir", "/path/to/your/media"]
     }
   }
 }
@@ -89,7 +95,7 @@ No separate `@dabang/mcp` package is required — MCP is built directly into `da
 
 ### Streamable HTTP mode
 
-When `dabang-local serve` is running, send JSON-RPC 2.0 MCP requests to:
+When `dabang serve` is running, send JSON-RPC 2.0 MCP requests to:
 
 - Endpoint: `POST http://127.0.0.1:4173/mcp`
 - Header: `Authorization: Bearer <session-token>`

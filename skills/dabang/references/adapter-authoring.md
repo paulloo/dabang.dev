@@ -3,8 +3,8 @@
 Dabang Local discovers `*.adapter.yaml` (or `.json`) manifests from:
 
 1. Built-in adapters shipped with `@repo/local-engines` (trusted automatically)
-2. `<workspace>/.dabang/adapters/` (requires one-time `dabang-local trust`)
-3. `~/.dabang/adapters/` (requires one-time `dabang-local trust`)
+2. `<workspace>/.dabang/adapters/` (requires one-time `dabang trust`)
+3. `~/.dabang/adapters/` (requires one-time `dabang trust`)
 
 ## Transport 1: `cli` (Zero-Code Binary Wrapper)
 
@@ -86,7 +86,7 @@ capabilities:
 After writing a new or updated `adapter.yaml`, ask the user to inspect permissions and run:
 
 ```bash
-dabang-local trust <adapter-id> --dir <workspace>
+dabang trust <adapter-id> --dir <workspace>
 ```
 
 Dabang pins the manifest's SHA-256 hash in `~/.dabang/trusted-adapters.json`. Any edit invalidates trust (`adapter_hash_mismatch`) until re-approved.

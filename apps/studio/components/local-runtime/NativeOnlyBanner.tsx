@@ -26,7 +26,7 @@ const bannerMessages = defineMessages({
   },
 });
 
-const CLI_CMD = "bunx dabang-local serve --dir ./media";
+const CLI_CMD = "bunx dabang serve --dir ./media";
 const DOCKER_CMD = "docker compose -f infra/docker/docker-compose.local.yml up";
 
 export function NativeOnlyBanner({ title }: { title?: string }) {

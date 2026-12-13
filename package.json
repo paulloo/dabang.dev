@@ -52,6 +52,7 @@
     "local:license": "bun run apps/local-runtime/src/cli.ts license",
     "local:mcp": "bun --cwd apps/local-runtime mcp",
     "local:build": "bun --cwd apps/local-runtime build",
+    "local:build:npm": "bun --cwd apps/local-runtime build:npm",
     "local:test": "bun --cwd apps/local-runtime test",
     "local:docker": "docker compose -f infra/docker/docker-compose.local.yml up --build",
     "web:dev": "bun --cwd apps/web dev",

@@ -1,30 +1,30 @@
-# `dabang-local` Agent Skill
+# `dabang` Agent Skill
 
 Official Agent Skill for **Dabang Local** — an open-core (MIT) AI-First Local Workflow Harness that lets AI coding agents orchestrate local open-source media, document, PDF, OCR, image, and LLM tools through statically validated **Recipe v2 DAGs** instead of fragile ad-hoc shell scripts.
 
 ## One-Command Install
 
-From the `dabang.dev` repository root:
+Using the published [`dabang`](https://www.npmjs.com/package/dabang) CLI (Node.js 20+ or Bun 1.3+):
 
 ```bash
-# Install into ~/.agents/skills/dabang-local plus any detected agent homes (~/.claude, ~/.codex, ~/.cursor)
-bun run local:skill -- install
+# Install into ~/.agents/skills/dabang plus any detected agent homes (~/.claude, ~/.codex, ~/.cursor)
+npx -y dabang skill install
 
 # Inspect installation status across supported agents
-bun run local:skill -- status
+npx -y dabang skill status
 
 # Install explicitly for a specific host or all hosts
-bun run local:skill -- install --agent claude
-bun run local:skill -- install --agent all
+npx -y dabang skill install --agent claude
+npx -y dabang skill install --agent all
 
 # Install into a project-local skill folder
-bun run local:skill -- install --target ./my-project/.agents/skills
+npx -y dabang skill install --target ./my-project/.agents/skills
 
 # Remove installed copies cleanly
-bun run local:skill -- uninstall
+npx -y dabang skill uninstall
 ```
 
-Or copy this directory (`skills/dabang-local/`) manually into your agent's skills directory (`~/.agents/skills/dabang-local`, `~/.claude/skills/dabang-local`, `~/.codex/skills/dabang-local`, or `~/.cursor/skills/dabang-local`).
+Or from the `dabang.dev` monorepo root (`bun run local:skill -- install`), or copy `skills/dabang/` manually into your agent's skills directory (`~/.agents/skills/dabang`, `~/.claude/skills/dabang`, `~/.codex/skills/dabang`, or `~/.cursor/skills/dabang`).
 
 ## Pair with Built-in MCP Server (Recommended)
 
@@ -33,15 +33,9 @@ Add Dabang Local Runtime as a stdio MCP server in Claude Code / Claude Desktop /
 ```json
 {
   "mcpServers": {
-    "dabang-local": {
-      "command": "bun",
-      "args": [
-        "run",
-        "/path/to/dabang.dev/apps/local-runtime/src/cli.ts",
-        "mcp",
-        "--dir",
-        "/path/to/your/workspace"
-      ]
+    "dabang": {
+      "command": "npx",
+      "args": ["-y", "dabang", "mcp", "--dir", "/path/to/your/workspace"]
     }
   }
 }
@@ -63,7 +57,7 @@ Add Dabang Local Runtime as a stdio MCP server in Claude Code / Claude Desktop /
 
 ### Opt-In Community Examples (`packages/local-engines/adapters/examples/`)
 
-Copy into `<workspace>/.dabang/adapters/` or `~/.dabang/adapters/`, inspect permissions, and approve once with `bun run local:trust -- <adapter-id> --dir <workspace>`:
+Copy into `<workspace>/.dabang/adapters/` or `~/.dabang/adapters/`, inspect permissions, and approve once with `npx dabang trust <adapter-id> --dir <workspace>`:
 
 - `markitdown.adapter.yaml` — Microsoft MarkItDown CLI (`network: none`)
 - `local-notes-mcp.adapter.yaml` — External local stdio MCP bridge (`network: none`)
@@ -79,5 +73,5 @@ Copy into `<workspace>/.dabang/adapters/` or `~/.dabang/adapters/`, inspect perm
 Validate any example instantly in `<50ms`:
 
 ```bash
-bun run local:validate -- skills/dabang-local/examples/image-batch-webp-watermark.recipe.yaml --json
+npx dabang validate skills/dabang/examples/image-batch-webp-watermark.recipe.yaml --json
 ```

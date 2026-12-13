@@ -1,7 +1,7 @@
 apiVersion: dabang.dev/adapter/v1
 id: yt-dlp
 name: yt-dlp Media Downloader (Opt-In Outbound Example)
-description: "Download video or audio from URLs listed in a local workspace `.txt` batch file into the isolated output directory. Shipped as an example (not builtin) because it requires `network: outbound` and explicit `dabang-local trust yt-dlp` approval."
+description: "Download video or audio from URLs listed in a local workspace `.txt` batch file into the isolated output directory. Shipped as an example (not builtin) because it requires `network: outbound` and explicit `dabang trust yt-dlp` approval."
 license: Unlicense
 transport: cli
 permissions:
