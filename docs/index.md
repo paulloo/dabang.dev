@@ -3,37 +3,36 @@
 layout: home
 
 hero:
-  name: "React Starter Kit"
-  # text: "Production-ready monorepo for building fast web apps"
-  tagline: Skip months of setup and ship your AI-powered SaaS fast. Authentication, database migrations, edge deployment, and cutting-edge React patterns all configured with industry best practices.
+  name: "Dabang.dev"
+  tagline: Private, composable local-first tools that run where your files are — powered by the dabang CLI, declarative Recipe v2 DAGs, zero-code Adapters, and a built-in MCP server.
   actions:
     - theme: brand
       text: Getting Started
       link: /getting-started
     - theme: alt
-      text: View on GitHub
-      link: https://github.com/kriasoft/react-starter-kit
+      text: dabang on npm
+      link: https://www.npmjs.com/package/dabang
     - theme: alt
-      text: Ask GPT
-      link: https://chatgpt.com/g/g-69564f0a23088191846aa4072bd9397d-react-starter-kit-assistant
+      text: View on GitHub
+      link: https://github.com/paulloo/dabang.dev
 
 features:
   - icon: 🤖
-    title: AI-First Development
-    details: Code with AI from day one - LLM instructions, tool configurations, and project context pre-built for Claude Code, Cursor, and Gemini CLI
-  - icon: 🚀
-    title: Edge-First Architecture
-    details: Built for Cloudflare Workers with optimized performance, global distribution, and instant deployment
-  - icon: ⚛️
-    title: Modern React Stack
-    details: React 19 with Vite & Astro, TanStack Router, Jotai state management, and shadcn/ui components with Tailwind CSS v4
+    title: AI-First Local Harness
+    details: Built-in stdio and Streamable HTTP MCP server plus an official Agent Skill for Claude Code, Codex, and Cursor
+  - icon: 🧩
+    title: Declarative Recipe v2 DAGs
+    details: Compose FFmpeg, whisper.cpp, Ollama, Pandoc, ImageMagick, QPDF, Tesseract, and Wasm image tools with zero-token static validation
   - icon: 🔐
-    title: Complete Authentication
-    details: Pre-configured Better Auth with social providers, session management, and secure user flows
-  - icon: 🏢
-    title: Multi-Tenant Database
-    details: Neon PostgreSQL with Drizzle ORM, pre-built multi-tenant schema with UUIDv7, migrations, and type-safe queries
+    title: Trust Before Growth
+    details: Strict realpath workspace allowlists, SHA-256 pinned adapter trust gates, loopback-first auth, and zero silent egress
+  - icon: 🖼️
+    title: Local Studio & Review UI
+    details: Browser-sandboxed media, PDF, and image tools plus interactive /review/<jobId> visual inspection served straight from npx dabang serve
+  - icon: 🚀
+    title: Edge-First Web Stack
+    details: React 19, Vite, Astro 5, TanStack Router, Hono, tRPC, Drizzle ORM, and Cloudflare Workers in one Bun monorepo
   - icon: ⚡
-    title: Ship Faster
-    details: Bun runtime for instant builds, hot reload, unified tooling, and comprehensive testing setup
+    title: Zero-Dependency CLI
+    details: Run instantly with npx dabang (Node.js 20+) or bunx dabang (Bun 1.3+) without installing workspace dependencies
 ---

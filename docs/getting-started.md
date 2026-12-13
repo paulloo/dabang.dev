@@ -1,14 +1,21 @@
 # Getting Started
 
-Welcome to **React Starter Kit** — your shortcut to building modern web apps without the usual setup headaches. This guide will get you from zero to hero faster than you can say "webpack configuration" (which, thankfully, you won't have to).
+Welcome to **Dabang.dev** — private, composable local-first tools, declarative Recipe v2 DAG pipelines, and an edge-ready monorepo.
 
-::: tip Quick Start
-Just want to dive in? Run these commands and you're good to go:
+::: tip Quick Start (CLI)
+Try the published `dabang` CLI immediately with Node.js 20+ or Bun 1.3+:
 
 ```bash
-git clone -o seed -b main --single-branch \
-  https://github.com/kriasoft/react-starter-kit.git my-app
-cd my-app && bun install && bun dev
+npx dabang doctor
+npx -y dabang skill install
+npx dabang serve --dir ./media
+```
+
+Or clone the monorepo for local development:
+
+```bash
+git clone https://github.com/paulloo/dabang.dev.git
+cd dabang.dev && bun install && bun studio:dev
 ```
 
 :::
@@ -29,19 +36,14 @@ While many developers have Node.js installed, this template runs entirely on Bun
 
 You've got two paths to choose from. Pick your adventure:
 
-### Option 1: GitHub Template (The Quick Way)
+### Option 1: Fork & Clone
 
-Perfect if you want to get started immediately and keep your project cleanly separated:
-
-1. Navigate to [github.com/kriasoft/react-starter-kit](https://github.com/kriasoft/react-starter-kit)
-2. Click the green **"Use this template"** button
-3. Choose "Create a new repository"
-4. Name your project (avoid "my-awesome-app" — be creative!)
-5. Clone your new repository:
+1. Fork [github.com/paulloo/dabang.dev](https://github.com/paulloo/dabang.dev) on GitHub
+2. Clone your fork:
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/YOUR_PROJECT.git
-cd YOUR_PROJECT
+git clone https://github.com/YOUR_USERNAME/dabang.dev.git
+cd dabang.dev
 bun install
 ```
 
@@ -54,14 +56,9 @@ This method creates a clean repository history without the template's commit his
 This approach lets you pull updates from the template later  because who doesn't love staying current?
 
 ```bash
-# Clone the template with a custom remote name
-git clone -o seed -b main --single-branch \
-  https://github.com/kriasoft/react-starter-kit.git my-app
-
-# Jump into your project
-cd my-app
-
-# Install dependencies (Bun makes this blazing fast)
+# Clone the repository directly
+git clone https://github.com/paulloo/dabang.dev.git
+cd dabang.dev
 bun install
 ```
 
@@ -341,20 +338,17 @@ If TypeScript complains, try `bun --filter @repo/api build` first. This regenera
 
 Now that you're up and running:
 
-1. Browse the [example components](https://github.com/kriasoft/react-starter-kit/tree/main/apps/web/components) for inspiration
-2. Check out the [deployment guide](/deployment) for advanced Cloudflare setup
-3. Join our [Discord community](https://discord.gg/2nKEnKq) for help and updates
-
-Remember: This template is intentionally minimal. It's not trying to be everything to everyone — it's a solid foundation that respects your ability to make architectural decisions. Build something amazing!
+1. Browse the [Studio plugins](https://github.com/paulloo/dabang.dev/tree/main/plugins) and [Local Runtime](https://github.com/paulloo/dabang.dev/tree/main/apps/local-runtime) for examples
+2. Check out the [deployment guide](/deployment) for Cloudflare Workers setup
+3. Explore `skills/dabang/` to connect `dabang` to Claude Code, Codex, or Cursor
 
 ## 🆘 Need Help?
 
 ::: tip Community Support
 
-- 🤖 [Ask GPT](https://chatgpt.com/g/g-69564f0a23088191846aa4072bd9397d-react-starter-kit-assistant) — AI assistant trained on this codebase
-- 💬 [GitHub Discussions](https://github.com/kriasoft/react-starter-kit/discussions)
-- 🐛 [Report Issues](https://github.com/kriasoft/react-starter-kit/issues)
-- ⭐ [Star us on GitHub](https://github.com/kriasoft/react-starter-kit) (it helps!)
+- 💬 [GitHub Discussions](https://github.com/paulloo/dabang.dev/discussions)
+- 🐛 [Report Issues](https://github.com/paulloo/dabang.dev/issues)
+- ⭐ [Star us on GitHub](https://github.com/paulloo/dabang.dev)
   :::
 
 Happy coding! 🚀

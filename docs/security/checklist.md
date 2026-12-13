@@ -1,6 +1,6 @@
 # Security Best Practices Checklist
 
-A comprehensive security checklist for React Starter Kit applications. Review this checklist during development, before deployment, and regularly in production.
+A comprehensive security checklist for Dabang.dev applications. Review this checklist during development, before deployment, and regularly in production.
 
 ## Development Phase
 
@@ -398,8 +398,8 @@ For immediate security improvements:
 
 ### Emergency Contacts
 
-- Security Issues: `security@kriasoft.com`
-- GitHub Security: [Security Advisories](https://github.com/kriasoft/react-starter-kit/security)
+- Security Issues: `security@dabang.dev`
+- GitHub Security: [Security Advisories](https://github.com/paulloo/dabang.dev/security)
 - CVE Database: [MITRE CVE](https://cve.mitre.org/)
 
 ---

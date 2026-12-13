@@ -1,10 +1,10 @@
 # Security Incident Response Playbook
 
-This playbook provides step-by-step procedures for handling security incidents in React Starter Kit projects. Each procedure includes specific actions, tools, and decision criteria.
+This playbook provides step-by-step procedures for handling security incidents in Dabang.dev projects. Each procedure includes specific actions, tools, and decision criteria.
 
 ## Quick Reference
 
-- **Security Email**: `security@kriasoft.com`
+- **Security Email**: `security@dabang.dev`
 - **Incident Tracking**: GitHub Security Advisories
 - **Communication Channel**: Email (encrypted when possible)
 - **Escalation**: Project maintainers via GitHub
@@ -126,7 +126,7 @@ Is remote code execution possible?
 
 ### Summary
 
-We are investigating a security vulnerability in React Starter Kit.
+We are investigating a security vulnerability in Dabang.dev.
 
 ### Temporary Mitigation
 
@@ -142,7 +142,7 @@ Until a patch is available, users should:
 
 ### Contact
 
-Report issues to: `security@kriasoft.com`
+Report issues to: `security@dabang.dev`
 ```
 
 ## Phase 3: Development & Testing
@@ -194,7 +194,7 @@ Report issues to: `security@kriasoft.com`
 
 ```
 [Contact GitHub Security for CVE]
-Repository: react-starter-kit
+Repository: dabang.dev
 Vulnerability Type: [TYPE]
 Affected Versions: < X.Y.Z
 Fixed Version: X.Y.Z
@@ -269,7 +269,7 @@ Reported by [Name] ([Organization])
 **Communication Template:**
 
 ```
-Subject: [ACTION REQUIRED] Security Update for React Starter Kit
+Subject: [ACTION REQUIRED] Security Update for Dabang.dev
 
 A critical security vulnerability has been discovered and patched.
 
@@ -280,7 +280,7 @@ Action Required:
 
 Details: [BRIEF DESCRIPTION]
 
-Questions: `security@kriasoft.com`
+Questions: `security@dabang.dev`
 ```
 
 ## Phase 5: Post-Incident Review
