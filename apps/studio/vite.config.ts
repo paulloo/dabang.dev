@@ -54,8 +54,18 @@ export default defineProject({
   // what the runtime already expects. It also unblocks code-splitting inside
   // workers, which Vite's default "iife" forbids — the libwebp codec in
   // image-optimize dynamically imports its SIMD or scalar build at startup.
+  // Share `_studio/assets/` output naming with the main build so identical
+  // content-hashed wasm/mjs artifacts (e.g. onnxruntime-web) are emitted once
+  // instead of duplicated across `assets/` and `_studio/assets/`.
   worker: {
     format: "es",
+    rollupOptions: {
+      output: {
+        assetFileNames: "_studio/assets/[name]-[hash][extname]",
+        chunkFileNames: "_studio/assets/[name]-[hash].js",
+        entryFileNames: "_studio/assets/[name]-[hash].js",
+      },
+    },
   },
 
   plugins: [

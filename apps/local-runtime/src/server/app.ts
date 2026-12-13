@@ -157,13 +157,21 @@ const STATIC_MIME: Record<string, string> = {
   ".mjs": "application/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8",
   ".json": "application/json; charset=utf-8",
+  ".manifest": "application/manifest+json; charset=utf-8",
   ".svg": "image/svg+xml",
   ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
   ".webp": "image/webp",
   ".ico": "image/x-icon",
   ".wasm": "application/wasm",
+  ".woff": "font/woff",
   ".woff2": "font/woff2",
+  ".ttf": "font/ttf",
 };
+
+const STATIC_ASSET_EXT_RE =
+  /\.(?:js|mjs|css|wasm|svg|png|jpe?g|webp|ico|woff2?|ttf|pfb|bcmap|map|json|manifest)$/i;
 
 function injectLocalRuntimeMeta(html: string): string {
   const tag = `<meta name="dabang-runtime" content="local">`;
@@ -1108,6 +1116,14 @@ export function createLocalRuntimeApp(
         } catch {
           // Fall through to SPA index.html.
         }
+      }
+
+      if (
+        reqPath.startsWith("/_studio/") ||
+        reqPath.startsWith("/assets/") ||
+        STATIC_ASSET_EXT_RE.test(reqPath)
+      ) {
+        return c.text("Not found", 404);
       }
 
       try {

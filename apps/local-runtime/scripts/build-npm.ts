@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import {
   chmod,
   copyFile,
@@ -98,7 +99,26 @@ async function main() {
     path.join(outDir, "assets", "wasm", "webp_enc.wasm"),
   );
 
-  // 5. Copy LICENSE & generate npm README.md
+  // 5. Copy slimmed Studio UI static bundle (exclude ~50MB browser ORT wasm
+  // binaries used only by optional browser-AI plugins; Studio UI + /review/<jobId>
+  // + /engines + /recipes + /automations + all standard plugins work out of the box)
+  const studioDistSrc = path.join(repoRoot, "apps", "studio", "dist");
+  if (!existsSync(path.join(studioDistSrc, "index.html"))) {
+    throw new Error(
+      `Studio build not found at ${studioDistSrc}. Run \`bun studio:build\` first.`,
+    );
+  }
+  await cp(studioDistSrc, path.join(outDir, "assets", "studio"), {
+    recursive: true,
+    filter: (src) => {
+      const base = path.basename(src);
+      if (base === "_headers") return false;
+      if (/^ort-wasm-simd-threaded.*\.wasm$/i.test(base)) return false;
+      return true;
+    },
+  });
+
+  // 6. Copy LICENSE & generate npm README.md
   await copyFile(path.join(repoRoot, "LICENSE"), path.join(outDir, "LICENSE"));
 
   const npmReadme = `# dabang
@@ -124,7 +144,7 @@ npx dabang run video-subtitles-translate-burn --dir ./media --input "*.mp4"
 npx dabang skill install
 npx dabang skill status
 
-# Start local HTTP API + Streamable HTTP MCP server on 127.0.0.1:4173
+# Start Local Studio UI + /review/<jobId> + API + Streamable HTTP MCP on 127.0.0.1:4173
 npx dabang serve --dir ./media
 \`\`\`
 
