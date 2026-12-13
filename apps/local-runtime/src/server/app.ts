@@ -61,7 +61,7 @@ import { TrustStore } from "../security/trust-store";
 import { guessMime, type WorkspaceGuard } from "../security/workspace-guard";
 import { defaultSkillSourceDir } from "../skill-installer";
 
-export const RUNTIME_VERSION = "0.1.3";
+export const RUNTIME_VERSION = "0.1.4";
 
 const createJobBodySchema = z.object({
   targetType: z.enum(["template", "capability", "recipe"]).default("template"),
