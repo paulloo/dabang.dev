@@ -80,8 +80,23 @@ function maskLicenseKey(raw: string): string {
 }
 
 /**
+ * Public ES256 verification key for official Dabang Local Pro (prod).
+ * Contains only public curve coordinates (x, y) — safe to ship in open source.
+ */
+export const DEFAULT_PROD_PUBLIC_KEYS: readonly PublicJwk[] = [
+  {
+    kty: "EC",
+    crv: "P-256",
+    x: "peMaoI7OjFhv1Rkmyu9WQibyC2otXRC2hztY-KBoQFo",
+    y: "OcY1rSMArXDKK_kYLWxQAnLEa7srX7txBbecnkwHPWE",
+    kid: "pro-prod-1",
+  },
+];
+
+/**
  * Resolves ES256 public verification keys from env (`DABANG_PRO_PUBLIC_JWKS` or `VITE_PRO_PUBLIC_JWKS`)
  * using the exact same JWKS format as `apps/studio/lib/pro/pro-config.ts`.
+ * Falls back to the built-in official production public key in `prod` mode.
  */
 export function resolveProVerifierConfig(
   env: NodeJS.ProcessEnv = process.env,
@@ -94,7 +109,10 @@ export function resolveProVerifierConfig(
     ""
   ).trim();
   if (!rawJwks) {
-    return { publicKeys: [], expectedMode };
+    return {
+      publicKeys: expectedMode === "prod" ? DEFAULT_PROD_PUBLIC_KEYS : [],
+      expectedMode,
+    };
   }
   try {
     const parsed = jwksSchema.safeParse(JSON.parse(rawJwks));

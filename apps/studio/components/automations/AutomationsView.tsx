@@ -31,6 +31,9 @@ const automationMessages = defineMessages({
     licensePro: (key?: string) =>
       `Local Runtime License: Pro Active${key ? ` (${key})` : ""}`,
     syncBrowserPro: "Sync Browser Pro License to Local Runtime",
+    pasteTokenPlaceholder:
+      "Paste offline ES256 Pro token from app.dabang.dev/pro…",
+    activateLocalPro: "Activate Local Pro",
     clearLicense: "Clear Local License",
     createHeading: "New Automation Rule",
     ruleName: "Rule name",
@@ -69,6 +72,8 @@ const automationMessages = defineMessages({
     licensePro: (key?: string) =>
       `本机 Runtime 许可：Pro 已离线激活${key ? `（${key}）` : ""}`,
     syncBrowserPro: "一键同步浏览器 Pro 凭证到本机 Runtime",
+    pasteTokenPlaceholder: "粘贴从 app.dabang.dev/pro 复制的离线 Pro 凭证…",
+    activateLocalPro: "导入激活本机 Pro",
     clearLicense: "清除本机凭证",
     createHeading: "新建自动化规则",
     ruleName: "规则名称",
@@ -117,6 +122,8 @@ export function AutomationsView({
   const [recipes, setRecipes] = useState<SavedRecipeSummary[]>([]);
   const [preview, setPreview] = useState<AutomationDryRunPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [pasteToken, setPasteToken] = useState("");
+  const [importingToken, setImportingToken] = useState(false);
 
   const [name, setName] = useState("Inbox Auto-Process");
   const [triggerType, setTriggerType] = useState<"watch" | "schedule">("watch");
@@ -256,6 +263,22 @@ export function AutomationsView({
     }
   };
 
+  const handleImportPastedToken = async () => {
+    const trimmed = pasteToken.trim();
+    if (!trimmed) return;
+    setImportingToken(true);
+    setError(null);
+    try {
+      await syncLocalLicenseToken(trimmed, fetchImpl);
+      setPasteToken("");
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "invalid_token");
+    } finally {
+      setImportingToken(false);
+    }
+  };
+
   return (
     <main className="wf-page" style={{ display: "grid", gap: "1.25rem" }}>
       <header className="wf-header">
@@ -267,40 +290,66 @@ export function AutomationsView({
         className="wf-panel"
         style={{
           padding: "0.85rem 1rem",
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          flexWrap: "wrap",
+          display: "grid",
           gap: "0.65rem",
         }}
       >
-        <strong style={{ fontSize: "0.9rem" }}>
-          {license.tier === "pro"
-            ? m.licensePro(license.maskedKey)
-            : m.licenseFree}
-        </strong>
-        <div style={{ display: "flex", gap: "0.5rem" }}>
-          {license.tier !== "pro" && browserPro.info?.token && (
-            <button
-              type="button"
-              className="wf-btn-primary"
-              onClick={() => void handleSyncBrowserPro()}
-            >
-              {m.syncBrowserPro}
-            </button>
-          )}
-          {license.tier === "pro" && (
-            <button
-              type="button"
-              className="wf-btn-secondary"
-              onClick={() =>
-                void clearLocalLicenseToken(fetchImpl).then(() => load())
-              }
-            >
-              {m.clearLicense}
-            </button>
-          )}
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            flexWrap: "wrap",
+            gap: "0.65rem",
+          }}
+        >
+          <strong style={{ fontSize: "0.9rem" }}>
+            {license.tier === "pro"
+              ? m.licensePro(license.maskedKey)
+              : m.licenseFree}
+          </strong>
+          <div style={{ display: "flex", gap: "0.5rem" }}>
+            {license.tier !== "pro" && browserPro.info?.token && (
+              <button
+                type="button"
+                className="wf-btn-primary"
+                onClick={() => void handleSyncBrowserPro()}
+              >
+                {m.syncBrowserPro}
+              </button>
+            )}
+            {license.tier === "pro" && (
+              <button
+                type="button"
+                className="wf-btn-secondary"
+                onClick={() =>
+                  void clearLocalLicenseToken(fetchImpl).then(() => load())
+                }
+              >
+                {m.clearLicense}
+              </button>
+            )}
+          </div>
         </div>
+        {license.tier !== "pro" && (
+          <div className="pro-input-row">
+            <input
+              type="text"
+              aria-label={m.activateLocalPro}
+              placeholder={m.pasteTokenPlaceholder}
+              value={pasteToken}
+              onChange={(e) => setPasteToken(e.target.value)}
+            />
+            <button
+              type="button"
+              className="pro-btn-secondary"
+              disabled={importingToken || !pasteToken.trim()}
+              onClick={() => void handleImportPastedToken()}
+            >
+              {m.activateLocalPro}
+            </button>
+          </div>
+        )}
       </section>
 
       {error && <p role="alert">{error}</p>}
