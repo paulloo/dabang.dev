@@ -36,6 +36,22 @@ export function localizePath(path: string, locale: Locale): string {
   return path === "/" ? `/${locale}/` : `/${locale}${path}`;
 }
 
+export interface FeaturedWork {
+  name: string;
+  repoLabel: string;
+  eyebrow: string;
+  summary: string;
+  highlights: string[];
+  status: "active" | "concept" | "paused";
+  platforms: string[];
+  url: string;
+  primaryCta: string;
+  secondaryUrl?: string;
+  secondaryCta?: string;
+  coverImage?: string;
+  coverAlt?: string;
+}
+
 interface Dictionary {
   meta: { titleSuffix: string; description: string };
   nav: {
@@ -123,6 +139,7 @@ interface Dictionary {
     emptyLead: string;
     emptyCta: string;
     status: Record<string, string>;
+    featured: FeaturedWork[];
   };
   about: {
     label: string;
@@ -264,6 +281,36 @@ const en: Dictionary = {
     emptyLead: "The first case studies are being written up. In the meantime,",
     emptyCta: "tell me what you're building",
     status: { active: "shipping", concept: "in progress", paused: "paused" },
+    featured: [
+      {
+        name: "DevClean",
+        repoLabel: "paulloo/devclean",
+        eyebrow: "Desktop Cockpit · CLI · Read-Only MCP · MIT",
+        summary:
+          "Safe disk governance cockpit for AI-native developers. Losslessly migrate multi-GB HuggingFace, Ollama, Cargo, pnpm, and IDE caches off your system drive via NTFS Junction / POSIX Symlink with per-volume quarantine, SHA-256 manifests, 1-click rollback, and a read-only MCP server.",
+        highlights: [
+          "17+ preset lossless migrations (NTFS Junction / POSIX Symlink) with SHA-256 manifests & 1-click rollback",
+          "L1/L2/L3 risk tiers & unbypassable Rust hard protections for .git, .env, IDE configs, and AI session state",
+          "5 strictly read-only MCP tools for Claude Code, Cursor, Codex, and Antigravity diagnostics",
+        ],
+        status: "active",
+        platforms: [
+          "Rust",
+          "Tauri v2",
+          "React",
+          "CLI",
+          "MCP",
+          "Windows / macOS / Linux",
+        ],
+        url: "https://github.com/paulloo/devclean",
+        primaryCta: "GitHub (MIT)",
+        secondaryUrl: "https://github.com/paulloo/devclean/releases",
+        secondaryCta: "Download Releases",
+        coverImage: "/projects/devclean-cover.jpg",
+        coverAlt:
+          "DevClean — Safe Disk Governance Cockpit for AI-Native Developers",
+      },
+    ],
   },
   about: {
     label: "About",
@@ -409,6 +456,35 @@ const zh: Dictionary = {
     emptyLead: "第一批案例正在整理中。在此之前，",
     emptyCta: "说说你正在做什么",
     status: { active: "已上线", concept: "开发中", paused: "已暂停" },
+    featured: [
+      {
+        name: "DevClean",
+        repoLabel: "paulloo/devclean",
+        eyebrow: "桌面端驾驶舱 · CLI · 只读 MCP · MIT 开源",
+        summary:
+          "AI 时代开发者的安全磁盘治理驾驶舱。通过 NTFS Directory Junction / POSIX 符号链接将 HuggingFace、Ollama、Cargo、pnpm 等重资产无损迁出系统盘，配备同卷隔离区、SHA-256 校验清单、一键回滚与供 AI Agent 诊断的只读 MCP Server。",
+        highlights: [
+          "17+ 预置开发者与 AI 重资产无损搬家（免 UAC、SHA-256 校验清单、一键回迁）",
+          "L1/L2/L3 硬分级与同卷隔离区，代码级硬保护 .git、.env、IDE 配置与 AI 会话数据",
+          "内置 5 个严格只读 MCP 工具，支持 Claude Code、Cursor 与 Antigravity 直接诊断",
+        ],
+        status: "active",
+        platforms: [
+          "Rust",
+          "Tauri v2",
+          "React",
+          "CLI",
+          "MCP",
+          "Windows / macOS / Linux",
+        ],
+        url: "https://github.com/paulloo/devclean",
+        primaryCta: "GitHub 开源",
+        secondaryUrl: "https://github.com/paulloo/devclean/releases",
+        secondaryCta: "下载安装包",
+        coverImage: "/projects/devclean-cover.jpg",
+        coverAlt: "DevClean — AI 开发者安全磁盘治理驾驶舱",
+      },
+    ],
   },
   about: {
     label: "关于",
