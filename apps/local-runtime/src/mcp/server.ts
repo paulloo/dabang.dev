@@ -21,7 +21,7 @@ export class DabangMcpServer {
     private readonly bridge: McpRegistryBridge,
     private readonly serverInfo = {
       name: "dabang",
-      version: "0.2.0",
+      version: "0.2.1",
     },
   ) {}
 
