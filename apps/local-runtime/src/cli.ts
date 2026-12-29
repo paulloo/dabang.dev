@@ -13,6 +13,8 @@ import {
 } from "@repo/local-engines";
 import {
   ALL_WORKFLOW_TEMPLATES,
+  codeOf,
+  createErrorEnvelope,
   normalizeWorkflowToRecipe,
   recipeV2Schema,
   videoSubtitlesTranslateBurnRecipe,
@@ -22,13 +24,21 @@ import { parseRecipeText } from "@repo/workflow-core/recipe-yaml";
 import { AutomationEngine } from "./automation/engine";
 import { isLoopbackHost, parseCliArgs } from "./config";
 import {
+  installKitFromSource,
+  listInstalledKitSummaries,
+  removeInstalledKit,
+} from "./harness/kit-manager";
+import {
   buildHarnessCatalog,
+  findCapabilityByCliAlias,
+  invokeCapabilityDirect,
   validateRecipeWithHarness,
 } from "./harness/registry";
 import { JobManager } from "./jobs/manager";
 import {
   FREE_SAVED_RECIPE_LIMIT,
   clearOfflineLicense,
+  licenseFilePath,
   loadOfflineLicenseStatus,
   saveOfflineLicenseToken,
 } from "./license/offline-verify";
@@ -47,9 +57,13 @@ import {
 } from "./skill-installer";
 
 const HELP_TEXT = `
-Dabang Local Runtime v${RUNTIME_VERSION} — AI-First Local Workflow Harness
+Dabang Local Runtime v${RUNTIME_VERSION} — The Local Execution Engine for AI Agents
 
 Usage:
+  dabang exec        <capability-id> --dir <path> --input <glob> [--opt k=v] [--out <relDir>] [--json]
+  dabang pdf         <info|merge|split|extract-text|strip-metadata> --dir <path> --input <glob> [--<opt> <val>] [--json]
+  dabang image       <strip-exif|optimize> --dir <path> --input <glob> [--<opt> <val>] [--json]
+  dabang kit         [list|install|remove] [<path-or-url|kit-id>] [--sha256 <hex>] [--json]
   dabang serve       [--dir <path>] [--host 127.0.0.1] [--port 4173] [--auth-token <token>] [--presets <file>]
   dabang mcp         [--dir <path>] [--presets <file>]
   dabang doctor      [--json]
@@ -63,6 +77,9 @@ Usage:
   dabang validate    <recipe.yaml|template-id|saved-id> [--dir <path>] [--param k=v] [--approve-destructive] [--json]
   dabang plan        <recipe.yaml|template-id> --dir <path> [--input <glob>] [--param k=v] [--json]
   dabang run         <recipe.yaml|template-id> --dir <path> [--input <glob>] [--out <relDir>] [--param k=v] [--approve-destructive] [--json]
+
+Exit Codes:
+  0 = success | 1 = execution failed | 2 = invalid args/recipe | 3 = missing engine | 4 = trust/approval/license required
 
 Security:
   - Default bind is 127.0.0.1 with an ephemeral per-session token.
@@ -187,6 +204,80 @@ async function main(): Promise<void> {
   const trustStore = new TrustStore(engineConfig.homeDir);
   const recipeStore = new RecipeStore(engineConfig.homeDir);
 
+  if (cfg.command === "kit") {
+    const action = cfg.positional[0] ?? "list";
+    if (action === "list") {
+      const res = await listInstalledKitSummaries(engineConfig.homeDir);
+      if (cfg.json) {
+        console.log(JSON.stringify(res, null, 2));
+      } else {
+        for (const k of res.kits) {
+          console.log(
+            `  [${k.source.toUpperCase()}] ${k.id} v${k.version} (${k.license}) — ${k.capabilities.length} capability(ies)`,
+          );
+          for (const cap of k.capabilities) {
+            console.log(`      - ${cap.id} [${cap.entitlement}]`);
+          }
+        }
+        for (const err of res.errors) {
+          console.error(`  [ERROR] ${err.source}: ${err.message}`);
+        }
+      }
+      return;
+    }
+    if (action === "install") {
+      const source = cfg.positional[1];
+      if (!source) {
+        throw new Error(
+          "Usage: dabang kit install <local-dir|bundle.mjs|https-url> [--sha256 <hex>] [--json]",
+        );
+      }
+      let authToken: string | undefined;
+      try {
+        const rawLic = JSON.parse(
+          await readFile(licenseFilePath(engineConfig.homeDir), "utf8"),
+        ) as { token?: string };
+        if (typeof rawLic.token === "string") authToken = rawLic.token;
+      } catch {
+        // Optional license token for authenticated remote kit downloads.
+      }
+      const meta = await installKitFromSource({
+        homeDir: engineConfig.homeDir,
+        source,
+        expectedSha256: cfg.sha256,
+        authToken,
+      });
+      if (cfg.json) {
+        console.log(JSON.stringify({ ok: true, kit: meta }, null, 2));
+      } else {
+        console.log(
+          `Installed kit '${meta.id}' v${meta.version} (${meta.capabilities.length} capabilities, sha256=${meta.sha256.slice(0, 12)}...).`,
+        );
+      }
+      return;
+    }
+    if (action === "remove" || action === "uninstall") {
+      const kitId = cfg.positional[1];
+      if (!kitId) {
+        throw new Error("Usage: dabang kit remove <kit-id>");
+      }
+      const removed = await removeInstalledKit(engineConfig.homeDir, kitId);
+      if (cfg.json) {
+        console.log(JSON.stringify({ ok: removed, id: kitId }, null, 2));
+      } else {
+        console.log(
+          removed
+            ? `Removed kit '${kitId}'.`
+            : `User kit '${kitId}' was not installed.`,
+        );
+      }
+      return;
+    }
+    throw new Error(
+      `Unknown kit action "${action}". Expected one of: list, install, remove.`,
+    );
+  }
+
   if (cfg.command === "license") {
     const action = cfg.positional[0] ?? "status";
     if (action === "status") {
@@ -202,7 +293,7 @@ async function main(): Promise<void> {
       } else {
         console.log(
           license.tier === "pro"
-            ? `License: PRO (${license.mode ?? "prod"}, instance=${license.instanceId ?? "-"}, key=${license.maskedKey ?? "-"})`
+            ? `License: PRO (${license.mode ?? "prod"}, edition=${license.edition ?? "bundle"}, entitlements=[${(license.entitlements ?? []).join(", ")}], instance=${license.instanceId ?? "-"}, key=${license.maskedKey ?? "-"})`
             : `License: FREE (up to ${FREE_SAVED_RECIPE_LIMIT} saved recipes; unlimited external recipes)`,
         );
       }
@@ -510,6 +601,101 @@ async function main(): Promise<void> {
 
   const workspace = await WorkspaceGuard.create(cfg.dirs);
   const presets = await loadPresetsMap(cfg.presetsPath);
+
+  if (
+    cfg.command === "exec" ||
+    cfg.command === "pdf" ||
+    cfg.command === "image"
+  ) {
+    const catalog = await buildHarnessCatalog(
+      workspace,
+      engineConfig,
+      trustStore,
+      {},
+      { skipEngineProbes: true },
+    );
+    const subTarget = cfg.positional[0];
+    if (!subTarget) {
+      const hint =
+        cfg.command === "exec"
+          ? "Usage: dabang exec <capability-id> --dir <path> --input <file-or-glob> [--opt k=v] [--json]"
+          : `Usage: dabang ${cfg.command} <action> --dir <path> --input <file-or-glob> [--json]`;
+      throw new Error(hint);
+    }
+
+    const capSpec =
+      cfg.command === "exec"
+        ? (catalog.capabilities.get(subTarget) ?? null)
+        : findCapabilityByCliAlias(catalog, cfg.command, subTarget);
+    const capabilityId =
+      capSpec?.id ??
+      (cfg.command === "exec" ? subTarget : `${cfg.command}.${subTarget}`);
+
+    // Support both `--input <glob>` and extra positional file paths after the command verb.
+    const inputPatterns = [...cfg.inputs, ...cfg.positional.slice(1)];
+    let matchedFiles: string[] = [];
+    if (inputPatterns.length > 0) {
+      try {
+        matchedFiles = await workspace.expandGlobs(inputPatterns);
+      } catch (err) {
+        const errEnv = createErrorEnvelope({
+          capability: capabilityId,
+          code: codeOf(err),
+          message: err instanceof Error ? err.message : String(err),
+          hint: "Ensure all input paths exist inside the authorized --dir workspace.",
+        });
+        if (cfg.json) {
+          console.log(JSON.stringify(errEnv, null, 2));
+        } else {
+          console.error(`[${errEnv.error?.code}] ${errEnv.error?.message}`);
+        }
+        process.exit(errEnv.exitCode);
+      }
+    }
+
+    const license = await loadOfflineLicenseStatus(engineConfig.homeDir);
+    const envelope = await invokeCapabilityDirect({
+      capabilityId,
+      relPaths: matchedFiles,
+      outputSubdir: cfg.outputSubdir,
+      options: cfg.params,
+      workspace,
+      engineConfig,
+      trustStore,
+      catalog:
+        (capSpec?.requiredEngines?.length ?? 0) === 0 ? catalog : undefined,
+      license,
+      reviewBaseUrl: `http://127.0.0.1:${cfg.port}`,
+    });
+
+    if (cfg.json) {
+      console.log(JSON.stringify(envelope, null, 2));
+    } else if (envelope.ok) {
+      console.log(envelope.summary);
+      for (const art of envelope.artifacts) {
+        const hash = art.sha256 ? ` sha256=${art.sha256.slice(0, 12)}` : "";
+        console.log(`  [ARTIFACT] ${art.relPath} (${art.size} bytes${hash})`);
+      }
+      for (const warn of envelope.warnings) {
+        console.log(`  [WARN] ${warn}`);
+      }
+    } else {
+      console.error(
+        `[${envelope.error?.code ?? "error"}] ${envelope.error?.message ?? envelope.summary}`,
+      );
+      if (envelope.error?.hint) {
+        console.error(`  Hint: ${envelope.error.hint}`);
+      }
+      if (envelope.error?.installHint) {
+        console.error(`  Install: ${envelope.error.installHint}`);
+      }
+    }
+
+    if (envelope.exitCode !== 0) {
+      process.exit(envelope.exitCode);
+    }
+    return;
+  }
 
   if (cfg.command === "adapters") {
     const catalog = await buildHarnessCatalog(

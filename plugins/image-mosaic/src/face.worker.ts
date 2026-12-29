@@ -106,13 +106,23 @@ async function detect(
   const results = await activeSession.run({
     [activeSession.inputNames[0]]: input,
   });
-  const outputs = toOutputRecord(results);
-  const faces = nms(
-    decodeFacesToSource(outputs, letterbox, SCORE_THRESHOLD),
-    IOU_THRESHOLD,
-  );
-
-  return { faces };
+  try {
+    const outputs = toOutputRecord(results);
+    const faces = nms(
+      decodeFacesToSource(outputs, letterbox, SCORE_THRESHOLD),
+      IOU_THRESHOLD,
+    );
+    return { faces };
+  } finally {
+    // Release ORT tensor memory after every detection (batch-safe).
+    for (const tensor of [input, ...Object.values(results)]) {
+      try {
+        (tensor as { dispose?: () => void }).dispose?.();
+      } catch {
+        // Already disposed.
+      }
+    }
+  }
 }
 
 function respondProgress(

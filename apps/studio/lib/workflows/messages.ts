@@ -123,6 +123,8 @@ export const workflowMessages = defineMessages<{
         "Blocked: external adapter attempted to access a non-loopback network endpoint.",
       pro_required:
         "This automation or library feature requires Dabang Local Pro (offline ES256 license).",
+      license_required:
+        "This professional kit capability requires an active Dabang Local kit license (offline ES256 token).",
       invalid_cron:
         "Invalid 5-field cron expression. Expected minute hour day month weekday (e.g. '0 21 * * *').",
       recipe_limit_reached:
@@ -172,7 +174,7 @@ export const workflowMessages = defineMessages<{
     notUpscaled: "Source smaller than recommended — kept original size",
     duplicateEdit: "Duplicate & edit",
     proSuffix: "Pro",
-    comingIn019: "Coming soon (019)",
+    comingIn019: "Coming soon",
   },
   zh: {
     listTitle: "场景模板",
@@ -225,7 +227,9 @@ export const workflowMessages = defineMessages<{
         "外部本机 MCP 工具调用失败，请检查该本地 MCP 服务状态。",
       forbidden_network: "已拦截：外部适配器试图访问非本机回环的网络地址。",
       pro_required:
-        "该持续自动化或高阶编排功能需要 Dabang Local Pro（017 离线 ES256 许可）。",
+        "该持续自动化或高阶编排功能需要 Dabang Local Pro（离线 ES256 许可）。",
+      license_required:
+        "该专业能力套件需要对应的 Dabang Local 离线 ES256 授权许可。",
       invalid_cron:
         "无效的 5 段 Cron 表达式，需满足「分 时 日 月 周」（例如 0 21 * * *）。",
       recipe_limit_reached:
@@ -272,7 +276,7 @@ export const workflowMessages = defineMessages<{
     notUpscaled: "源图小于推荐尺寸，未放大",
     duplicateEdit: "复制并编辑",
     proSuffix: "Pro",
-    comingIn019: "即将推出（019）",
+    comingIn019: "即将推出",
   },
 });
 

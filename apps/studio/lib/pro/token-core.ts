@@ -5,7 +5,7 @@ import { z } from "zod";
 export const PRO_MODES = ["test", "prod"] as const;
 export type ProMode = (typeof PRO_MODES)[number];
 
-const payloadSchema = z.object({
+const payloadV1Schema = z.object({
   v: z.literal(1),
   key: z.string().min(1),
   instanceId: z.string().min(1),
@@ -13,9 +13,29 @@ const payloadSchema = z.object({
   mode: z.enum(PRO_MODES),
   iat: z.number().int().positive(),
 });
+
+const payloadV2Schema = z.object({
+  v: z.literal(2),
+  key: z.string().min(1),
+  instanceId: z.string().min(1),
+  productId: z.string().min(1),
+  entitlements: z.array(z.string().min(1)).min(1),
+  edition: z.enum(["kit", "bundle", "enterprise"]).default("kit"),
+  mode: z.enum(PRO_MODES),
+  iat: z.number().int().positive(),
+  exp: z.number().int().positive().optional(),
+});
+
+const payloadSchema = z.discriminatedUnion("v", [
+  payloadV1Schema,
+  payloadV2Schema,
+]);
 export type ProTokenPayload = z.infer<typeof payloadSchema>;
 
-const headerSchema = z.object({ alg: z.literal("ES256"), kid: z.string().min(1) });
+const headerSchema = z.object({
+  alg: z.literal("ES256"),
+  kid: z.string().min(1),
+});
 
 export type PublicJwk = JsonWebKey & { kid: string };
 
@@ -29,7 +49,10 @@ const decoder = new TextDecoder();
 export function base64UrlEncode(bytes: Uint8Array): string {
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+  return btoa(binary)
+    .replaceAll("+", "-")
+    .replaceAll("/", "_")
+    .replace(/=+$/, "");
 }
 
 export function base64UrlDecode(text: string): Uint8Array<ArrayBuffer> {
@@ -79,7 +102,11 @@ export async function signProToken(
     ["sign"],
   );
   const signingInput = `${encodeJson({ alg: "ES256", kid })}.${encodeJson(payload)}`;
-  const signature = await crypto.subtle.sign(SIGN_ALG, key, encoder.encode(signingInput));
+  const signature = await crypto.subtle.sign(
+    SIGN_ALG,
+    key,
+    encoder.encode(signingInput),
+  );
   return `${signingInput}.${base64UrlEncode(new Uint8Array(signature))}`;
 }
 
@@ -87,10 +114,15 @@ export async function verifyProToken(
   token: string,
   publicKeys: readonly PublicJwk[],
   expectedMode: ProMode,
+  nowSeconds: number = Math.floor(Date.now() / 1000),
 ): Promise<ProTokenPayload | null> {
   const parts = token.split(".");
   if (parts.length !== 3) return null;
-  const [headerPart, payloadPart, signaturePart] = parts as [string, string, string];
+  const [headerPart, payloadPart, signaturePart] = parts as [
+    string,
+    string,
+    string,
+  ];
 
   const header = headerSchema.safeParse(decodeJson(headerPart));
   if (!header.success) return null;
@@ -98,9 +130,22 @@ export async function verifyProToken(
   if (!jwk) return null;
   const payload = payloadSchema.safeParse(decodeJson(payloadPart));
   if (!payload.success || payload.data.mode !== expectedMode) return null;
+  if (
+    payload.data.v === 2 &&
+    payload.data.exp !== undefined &&
+    nowSeconds > payload.data.exp
+  ) {
+    return null;
+  }
 
   try {
-    const key = await crypto.subtle.importKey("jwk", toPublicKeyJwk(jwk), KEY_ALG, false, ["verify"]);
+    const key = await crypto.subtle.importKey(
+      "jwk",
+      toPublicKeyJwk(jwk),
+      KEY_ALG,
+      false,
+      ["verify"],
+    );
     const valid = await crypto.subtle.verify(
       SIGN_ALG,
       key,

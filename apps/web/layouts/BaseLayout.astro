@@ -20,6 +20,8 @@ export interface Props {
   locale?: Locale;
   /** Locale-neutral path of this page, used for hreflang and the language switch. */
   path?: string;
+  /** Exclude error/utility pages from search indexing and canonical/hreflang links. */
+  noindex?: boolean;
 }
 
 const {
@@ -27,6 +29,7 @@ const {
   path = "/",
   image = "/og-image.png",
   companyName = "dabang.dev",
+  noindex = false,
 } = Astro.props;
 const t = getDictionary(locale);
 const title = Astro.props.title ?? `dabang.dev — ${t.meta.titleSuffix}`;
@@ -83,9 +86,23 @@ const nav = [
     />
 
     <title>{title}</title>
-    <link rel="canonical" href={canonical.href} />
-    {alternates.map((alt) => <link rel="alternate" hreflang={alt.hreflang} href={alt.href} />)}
-    <link rel="alternate" hreflang="x-default" href={new URL(path, Astro.url).href} />
+    {
+      noindex ? (
+        <meta name="robots" content="noindex, nofollow" />
+      ) : (
+        <>
+          <link rel="canonical" href={canonical.href} />
+          {alternates.map((alt) => (
+            <link rel="alternate" hreflang={alt.hreflang} href={alt.href} />
+          ))}
+          <link
+            rel="alternate"
+            hreflang="x-default"
+            href={new URL(path, Astro.url).href}
+          />
+        </>
+      )
+    }
     <meta name="title" content={title} />
     <meta name="description" content={description} />
 
@@ -100,11 +117,11 @@ const nav = [
     <meta property="og:image:alt" content={`${companyName}: ${description}`} />
     <meta property="og:site_name" content={companyName} />
 
-    <meta property="twitter:card" content="summary_large_image" />
-    <meta property="twitter:url" content={Astro.url} />
-    <meta property="twitter:title" content={title} />
-    <meta property="twitter:description" content={description} />
-    <meta property="twitter:image" content={new URL(image, Astro.url)} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:url" content={Astro.url} />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={new URL(image, Astro.url)} />
     <script type="application/ld+json" set:html={JSON.stringify(structuredData)} />
     {
       cfAnalyticsToken && (

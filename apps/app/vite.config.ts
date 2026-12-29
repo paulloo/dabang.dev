@@ -59,15 +59,20 @@ export default defineProject(({ mode }) => {
 
     plugins: [
       tsconfigPaths(),
-      tanstackRouter({
-        routesDirectory: "./routes",
-        generatedRouteTree: "./lib/routeTree.gen.ts",
-        routeFileIgnorePrefix: "-",
-        quoteStyle: "single",
-        semicolons: false,
-        autoCodeSplitting: true,
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      }) as any,
+      ...(process.env.VITEST
+        ? []
+        : [
+            tanstackRouter({
+              routesDirectory: "./routes",
+              generatedRouteTree: "./lib/routeTree.gen.ts",
+              routeFileIgnorePrefix: "-",
+              routeFileIgnorePattern: "\\.test\\.tsx?$",
+              quoteStyle: "single",
+              semicolons: false,
+              autoCodeSplitting: true,
+              // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            }) as any,
+          ]),
       // https://github.com/vitejs/vite-plugin-react/tree/main/packages/plugin-react-swc
       react(),
     ],
@@ -99,7 +104,6 @@ export default defineProject(({ mode }) => {
     },
 
     test: {
-      ...{ cache: { dir: "../../.cache/vitest" } },
       environment: "happy-dom",
     },
   };

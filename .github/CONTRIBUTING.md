@@ -118,7 +118,7 @@ Looking for a place to start? Check out issues labeled with:
 5. **Run tests:**
 
    ```bash
-   bun test
+   bun run test
    ```
 
 ## Development Workflow
@@ -235,13 +235,13 @@ When proposing a new feature:
 
    ```bash
    # Run tests
-   bun test
+   bun run test
 
    # Check linting
-   bun lint
+   bun run lint
 
    # Build the project
-   bun build
+   bun run build
    ```
 
 5. **Commit your changes:**

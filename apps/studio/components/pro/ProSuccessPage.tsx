@@ -63,6 +63,7 @@ export function ProSuccessPage({
     }
     started.current = true;
     markClaiming(checkoutId);
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
     void (async () => {
       let code: ProErrorCode | null = null;
       for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
@@ -70,7 +71,9 @@ export function ProSuccessPage({
         if (cancelled.current) return;
         if (code === null || !RETRYABLE.has(code) || attempt === MAX_ATTEMPTS)
           break;
-        await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
+        await new Promise<void>((resolve) => {
+          retryTimer = setTimeout(resolve, retryDelayMs);
+        });
         if (cancelled.current) return;
       }
       clearClaimMarker(checkoutId);
@@ -88,25 +91,39 @@ export function ProSuccessPage({
     })();
     return () => {
       cancelled.current = true;
+      if (retryTimer) clearTimeout(retryTimer);
     };
     // eslint-disable-next-line @eslint-react/exhaustive-deps
   }, [checkoutId]);
 
   // A stored license only counts as done once its signature verifies locally.
-  const view: Phase | { kind: "unavailable" } = !pro.available
-    ? { kind: "unavailable" }
-    : pro.info
-      ? pro.verifying
-        ? { kind: "claiming" }
-        : pro.unverified
-          ? { kind: "inflight" }
-          : { kind: "done" }
-      : phase;
+  const view: Phase | { kind: "unavailable" } | { kind: "unverified" } =
+    !pro.available
+      ? { kind: "unavailable" }
+      : pro.info
+        ? pro.verifying
+          ? { kind: "claiming" }
+          : pro.unverified
+            ? { kind: "unverified" }
+            : { kind: "done" }
+        : phase;
 
   return (
     <main className="pro-page">
       <section className="pro-card pro-card-featured pro-success-card">
         {view.kind === "unavailable" && <p>{m.unavailable}</p>}
+        {view.kind === "unverified" && (
+          <>
+            <p className="pro-error" role="alert">
+              {m.unverified}
+            </p>
+            <div className="pro-actions">
+              <Link className="pro-btn-secondary" to="/pro">
+                {m.title}
+              </Link>
+            </div>
+          </>
+        )}
         {view.kind === "claiming" && (
           <div className="pro-status-head">
             <span className="pro-status-badge" aria-hidden="true">

@@ -3,6 +3,7 @@ import type { ProErrorCode } from "./protocol";
 
 export const proMessages = defineMessages<{
   nav: string;
+  eyebrow: string;
   title: string;
   lead: string;
   price: (amount: number, currency: string) => string;
@@ -10,6 +11,15 @@ export const proMessages = defineMessages<{
   perks: string[];
   freeNote: string;
   buy: string;
+  pdfProBadge: string;
+  pdfProTitle: string;
+  pdfProLead: string;
+  pdfProLifetime: string;
+  pdfProPerks: string[];
+  pdfProBuy: string;
+  bundleBadge: string;
+  bundleTitle: string;
+  entitlementsRow: string;
   haveKey: string;
   keyLabel: string;
   keyPlaceholder: string;
@@ -25,6 +35,7 @@ export const proMessages = defineMessages<{
   localRuntimeHint: string;
   copyToken: string;
   copyCliCmd: string;
+  copyKitInstallCmd: string;
   copied: string;
   unavailable: string;
   unverified: string;
@@ -38,6 +49,7 @@ export const proMessages = defineMessages<{
 }>({
   en: {
     nav: "Pro",
+    eyebrow: "LIFETIME · LOCAL-FIRST",
     title: "Dabang Pro",
     lead: "Everything runs locally either way. Pro is for people who repeat the same jobs.",
     price: (amount, currency) => `${currency} ${amount}`,
@@ -51,6 +63,22 @@ export const proMessages = defineMessages<{
     freeNote:
       "Free keeps every tool and one preset per tool — nothing is size-limited.",
     buy: "Buy Pro",
+    pdfProBadge: "AGENT KIT · EARLY BIRD",
+    pdfProTitle: "Dabang PDF Pro",
+    pdfProLead:
+      "Deterministic local PDF execution kit for Claude Code, Codex, Cursor, and MCP workflows — zero cloud uploads.",
+    pdfProLifetime: "one-time · early bird",
+    pdfProPerks: [
+      "pdf.redact — PII auto-redaction (email, phone, ID, card, SSN) + zero-leak audit JSON",
+      "pdf.extract-tables — Coordinate-clustered structured JSON/CSV table extraction",
+      "pdf.diff — Two-version PDF line/page/metadata diff JSON for agents",
+      "pdf.organize, pdf.watermark, pdf.page-numbers, pdf.compress & smart pdf.ocr",
+      "Offline ES256 v2 license on up to 3 devices — installs via `dabang kit install`",
+    ],
+    pdfProBuy: "Buy PDF Pro",
+    bundleBadge: "FULL SUITE · LIFETIME",
+    bundleTitle: "Dabang Pro (Full Bundle)",
+    entitlementsRow: "Unlocked kits",
     haveKey: "Already bought? Enter your license key",
     keyLabel: "License key",
     keyPlaceholder: "XXXX-XXXX-XXXX-XXXX",
@@ -67,7 +95,8 @@ export const proMessages = defineMessages<{
     localRuntimeHint:
       "Copy your offline ES256 token and paste it in Local Runtime (/automations), or run the CLI import command.",
     copyToken: "Copy offline token",
-    copyCliCmd: "Copy CLI command",
+    copyCliCmd: "Copy CLI import command",
+    copyKitInstallCmd: "Copy PDF Pro install command",
     copied: "Copied ✓",
     unavailable: "Pro isn't enabled in this build.",
     unverified:
@@ -101,6 +130,7 @@ export const proMessages = defineMessages<{
   },
   zh: {
     nav: "Pro",
+    eyebrow: "一次购买 · 本地优先",
     title: "Dabang Pro",
     lead: "无论是否付费，所有处理都在本地完成。Pro 为经常重复同类工作的人准备。",
     price: (amount, currency) => `${currency} ${amount}`,
@@ -112,7 +142,23 @@ export const proMessages = defineMessages<{
       "ES256 离线签名凭证，免账号断网可用，最多 3 台设备",
     ],
     freeNote: "免费版保留全部工具，每个工具 1 个预设，不限制文件大小。",
-    buy: "购买 Pro",
+    buy: "购买 Pro 全家桶",
+    pdfProBadge: "AGENT 专业套件 · 早鸟价",
+    pdfProTitle: "Dabang PDF Pro",
+    pdfProLead:
+      "面向 Claude Code / Codex / Cursor 与 MCP 的本地确定性 PDF 执行套件——零云端上传，零脚本调试。",
+    pdfProLifetime: "一次买断 · 早鸟测试价",
+    pdfProPerks: [
+      "pdf.redact — 中英文 PII 敏感信息自动遮盖 + 零原文泄露审计报告",
+      "pdf.extract-tables — 基于文本坐标聚类的结构化表格抽取（JSON / CSV）",
+      "pdf.diff — 双版本合同/文档逐页行级差异与元数据变更 JSON",
+      "pdf.organize、pdf.watermark、pdf.page-numbers、pdf.compress 与智能 pdf.ocr",
+      "ES256 v2 离线授权（最多 3 台设备），通过 `dabang kit install` 离线安装使用",
+    ],
+    pdfProBuy: "购买 PDF Pro",
+    bundleBadge: "全家桶 · 永久买断",
+    bundleTitle: "Dabang Pro（全家桶）",
+    entitlementsRow: "已解锁套件",
     haveKey: "已购买？输入 license key",
     keyLabel: "License key",
     keyPlaceholder: "XXXX-XXXX-XXXX-XXXX",
@@ -130,6 +176,7 @@ export const proMessages = defineMessages<{
       "复制离线 ES256 凭证后，粘贴到本机 Runtime 的「自动化」页面，或直接在终端运行 CLI 导入命令即可离线激活。",
     copyToken: "复制离线凭证",
     copyCliCmd: "复制 CLI 导入命令",
+    copyKitInstallCmd: "复制 PDF Pro 安装命令",
     copied: "已复制 ✓",
     unavailable: "此构建未启用 Pro。",
     unverified: "本地保存的授权无法验证，请重新输入 license key。",

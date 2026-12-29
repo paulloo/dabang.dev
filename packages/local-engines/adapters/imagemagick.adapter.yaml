@@ -27,6 +27,8 @@ capabilities:
         resize:
           type: string
           default: "1920x1920>"
+          pattern: "[0-9]{1,5}(x[0-9]{1,5})?[<>!^%]?|x[0-9]{1,5}[<>!^%]?"
+          maxLength: 24
           description: ImageMagick geometry string (e.g. '1920x1920>' to shrink larger images without upscaling).
         quality:
           type: integer
@@ -60,6 +62,8 @@ capabilities:
         resize:
           type: string
           default: "2048x2048>"
+          pattern: "[0-9]{1,5}(x[0-9]{1,5})?[<>!^%]?|x[0-9]{1,5}[<>!^%]?"
+          maxLength: 24
           description: ImageMagick geometry string.
         quality:
           type: integer
@@ -95,7 +99,10 @@ capabilities:
         text:
           type: string
           default: "CONFIDENTIAL"
-          description: Watermark text to render onto the image.
+          # Leading '@' would make ImageMagick read a file; '%' and '\' trigger escapes.
+          pattern: "[^@%\\\\\\n\\r][^%\\\\\\n\\r]{0,199}"
+          maxLength: 200
+          description: Watermark text to render onto the image (no leading '@', no '%' or backslash).
         gravity:
           type: string
           enum:
@@ -118,6 +125,8 @@ capabilities:
         fill:
           type: string
           default: "rgba(255,255,255,0.75)"
+          pattern: "#[0-9a-fA-F]{3,8}|[a-zA-Z]{1,32}|rgba?\\([0-9., ]{1,40}\\)"
+          maxLength: 48
           description: Text fill color in ImageMagick CSS/RGBA syntax.
     exec:
       argv:

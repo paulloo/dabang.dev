@@ -17,9 +17,12 @@ import {
   bootstrapLocalSessionToken,
   isLocalRuntimeHosted,
 } from "../lib/runtime-client";
+import { RouteErrorView, RouteNotFoundView } from "../components/RouteError";
 
 export const Route = createRootRoute({
   component: RootLayout,
+  errorComponent: RouteErrorView,
+  notFoundComponent: RouteNotFoundView,
 });
 
 function RootLayout() {
@@ -28,7 +31,9 @@ function RootLayout() {
 
   useEffect(() => {
     if (localHosted) {
+      // Local Runtime is zero-telemetry: no analytics timers or error beacons.
       bootstrapLocalSessionToken();
+      return;
     }
     const appVersion =
       typeof __APP_VERSION__ === "string" ? __APP_VERSION__ : "0.0.0";

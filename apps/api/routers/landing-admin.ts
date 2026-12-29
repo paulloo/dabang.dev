@@ -14,13 +14,20 @@ const projectSchema = z.object({
   platforms: z.array(z.string()).default([]),
 });
 
+const validDateString = z
+  .string()
+  .min(1)
+  .refine((value) => Number.isFinite(Date.parse(value)), {
+    message: "Invalid date string",
+  });
+
 const metricsSchema = z.object({
   metricKey: z.string().min(1),
   metricLabel: z.string().min(1),
   value: z.number(),
   unit: z.string().min(1),
-  periodStart: z.string().min(1),
-  periodEnd: z.string().min(1),
+  periodStart: validDateString,
+  periodEnd: validDateString,
 });
 
 const metricsBatchSchema = z.object({
@@ -39,10 +46,22 @@ const focusAreasSchema = z.object({
   focusAreas: z.array(focusAreaSchema),
 });
 
+const httpUrlSchema = z
+  .string()
+  .url()
+  .refine((value) => {
+    try {
+      const protocol = new URL(value).protocol;
+      return protocol === "https:" || protocol === "http:";
+    } catch {
+      return false;
+    }
+  }, "URL must use http or https");
+
 const socialChannelSchema = z.object({
   platform: z.string().min(1),
   handle: z.string().min(1),
-  url: z.string().url(),
+  url: httpUrlSchema,
   status: z.enum(["active", "planned"]),
   sortOrder: z.number().int().optional(),
 });
@@ -256,7 +275,6 @@ landingAdminRouter.get("/admin/landing-access", async (c) => {
 landingAdminRouter.get("/admin/super-admin/status", async (c) => {
   const user = c.get("user");
   const session = c.get("session");
-  console.log("user: ", user);
   return c.json({
     allowed: true,
     email: user?.email ?? null,

@@ -1,6 +1,6 @@
 import { defineMessages, useMessages } from "@repo/i18n";
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { NativeOnlyBanner } from "../../components/local-runtime/NativeOnlyBanner";
 import { DocumentReviewPane } from "../../components/review/DocumentReviewPane";
 import { ImageReviewGrid } from "../../components/review/ImageReviewGrid";
@@ -115,6 +115,12 @@ export function JobReviewView({
   const localHosted = forceLocalHosted ?? isLocalRuntimeHosted();
   const [manifest, setManifest] = useState<JobReviewManifest | null>(null);
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
+  // Read the current selection inside `load` without making selection changes
+  // re-trigger a full manifest fetch.
+  const selectedItemIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    selectedItemIdRef.current = selectedItemId;
+  }, [selectedItemId]);
   const [selectedArtifactRel, setSelectedArtifactRel] = useState<string | null>(
     null,
   );
@@ -142,13 +148,12 @@ export function JobReviewView({
       setNeedsAuth(false);
       setManifest(data);
       const firstItem = data.items[0] ?? null;
-      setSelectedItemId((prev) =>
-        prev && data.items.some((i) => i.itemId === prev)
-          ? prev
-          : (firstItem?.itemId ?? null),
-      );
+      const prevSelected = selectedItemIdRef.current;
       const targetItem =
-        data.items.find((i) => i.itemId === selectedItemId) ?? firstItem;
+        (prevSelected
+          ? data.items.find((i) => i.itemId === prevSelected)
+          : undefined) ?? firstItem;
+      setSelectedItemId(targetItem?.itemId ?? null);
       const primary =
         targetItem?.outputs.find((o) => o.role === "review-primary") ??
         targetItem?.outputs[0] ??
@@ -164,7 +169,7 @@ export function JobReviewView({
     } finally {
       setLoading(false);
     }
-  }, [jobId, localHosted, fetchImpl, selectedItemId]);
+  }, [jobId, localHosted, fetchImpl]);
 
   useEffect(() => {
     void load();

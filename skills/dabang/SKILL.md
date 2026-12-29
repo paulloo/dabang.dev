@@ -1,45 +1,49 @@
 ---
 name: dabang
-description: Orchestrate local-first file, media, document, and AI workflows through Dabang Local Harness (declarative Recipe v2 DAGs, zero-code Adapters, static validation, async batch MCP/CLI, and Studio /review visual inspection). Use whenever a user wants to batch-process local images, audio, video, subtitles, PDFs, or documents privately on their machine without writing fragile ad-hoc bash/FFmpeg glue scripts.
+description: Local Execution Engine for AI Agents — call deterministic, zero-upload local capabilities (PDF Kit, Image Kit, Media/OCR/Document Adapters, and Recipe v2 DAGs) via MCP or CLI with structured ExecutionResultEnvelope v1 outputs and SHA-256 artifact verification. Use whenever a user asks to inspect, merge, split, extract text/tables, redact PII, OCR, compress, diff PDFs, strip image EXIF, convert/optimize media, or batch-process local files without writing ad-hoc Python/bash scripts.
 ---
 
-# Dabang Local — AI-First Local Workflow Harness
+# Dabang Local — The Local Execution Engine for AI Agents
 
-Dabang Local is a **deterministic, local-first execution harness** that lets you compose existing local open-source tools (FFmpeg, whisper.cpp, Ollama / LM Studio / Strata, Pandoc, ImageMagick, QPDF, Tesseract OCR, OCRmyPDF, external local MCP servers, and Wasm image tools) into statically validated, zero-token-repeatable **Recipe v2 DAGs** — with strict filesystem boundaries and a local visual review UI (`/review/<jobId>`).
+Dabang Local gives you deterministic, tested, local-first capabilities over MCP and CLI so you **do not waste tokens writing, debugging, or installing dependencies for fragile ad-hoc scripts**.
 
-## Core Operating Loop (Follow in Order)
+## Decision Tree (Choose the Fastest Path)
 
-1. **Discover available adapters, saved recipes & typed contracts**
-   - MCP: call `dabang_list_adapters` and `dabang_list_recipes` (reuse the user's saved recipes by ID whenever one already fits — 0-token, deterministic!).
-   - CLI: run `dabang adapters list --dir <workspace> --json` and `dabang recipes list --json`.
-2. **Compile a declarative Recipe v2 DAG (`.yaml` or `.json`)**
-   - Prefer an existing saved recipe ID, builtin template (`video-subtitles-translate-burn`), or starter recipe in [`examples/`](./examples/) (`docs-to-markdown-digest`, `image-batch-webp-watermark`, `image-ocr-summary`, `pdf-ocr-optimize`), or author a compact YAML recipe (`version: 2`) wiring `$input.<slot>` and `$steps.<id>.output`.
-   - When the user asks to save a verified recipe for reuse, call `dabang_save_recipe` (or `dabang recipes save <file>`).
-   - Keep recipes strictly declarative — never write arbitrary bash/Python glue when a Recipe DAG fits.
-   - See [references/recipe-syntax.md](./references/recipe-syntax.md) for the exact grammar and examples.
-3. **Statically validate BEFORE executing (0-token self-repair)**
-   - MCP: call `dabang_validate_recipe({ recipe, params })`.
-   - CLI: run `dabang validate recipe.yaml --dir <workspace> --json`.
-   - If validation fails, read every item in `diagnostics` (`code`, `stepId`, `field`, `expected`, `actual`, `hint`) and fix the recipe in one pass.
-4. **Execute asynchronously for batches / media**
-   - MCP: call `dabang_run_recipe({ recipe, inputs: ["*.mp4"], params })` → returns `{ jobId, status, totalItems, outputDir, reviewUrl }` immediately. Poll `dabang_job_status({ jobId })` when needed, or cancel with `dabang_job_cancel({ jobId })`.
-   - CLI: run `dabang run recipe.yaml --dir <workspace> --input "*.mp4" --json`.
-5. **Hand off to the human via Studio Review URL**
-   - Always include the returned `reviewUrl` (`http://127.0.0.1:<port>/review/<jobId>`) in your final message so the human can visually inspect before/after diffs, tweak subtitles inline, re-run single items, or save the recipe for zero-token reuse.
+1. **Single-step deterministic task** (e.g. inspect/merge/split/extract/redact/diff PDFs, strip image EXIF, optimize to WebP)
+   - **MCP (preferred)**: Call the capability tool directly (e.g. `dabang_pdf_info`, `dabang_pdf_merge`, `dabang_pdf_split`, `dabang_pdf_extract_text`, `dabang_pdf_strip_metadata`, `dabang_pdf_redact`, `dabang_pdf_extract_tables`, `dabang_pdf_diff`, `dabang_image_strip_exif`).
+   - **CLI (headless)**: Run `dabang pdf <action>` / `dabang image <action>` / `dabang exec <capability-id>` with `--dir <workspace> --input <file-or-glob> --json`.
+   - Every call returns **`ExecutionResultEnvelope v1`** (`ok`, `exitCode`, `summary`, `stats`, `artifacts[].sha256`, `data`, `warnings`, `error`, `reviewUrl`).
+2. **Multi-step pipeline or large batch** (e.g. OCR → compress → page-numbers, or video → whisper → translate → burn subtitles)
+   - Author or reuse a declarative **Recipe v2 DAG** (`.yaml` / `.json`).
+   - Validate statically first (`dabang_validate_recipe` / `dabang validate`) — `<50ms`, zero external execution.
+   - Run asynchronously (`dabang_run_recipe` / `dabang run`) and inspect progress via `dabang_job_status`.
+3. **Discover what is installed on this machine**
+   - MCP: `dabang_list_capabilities` (kits + adapters + entitlements) or `dabang_list_adapters` / `dabang_list_recipes`.
+   - CLI: `dabang kit list --json`, `dabang adapters list --dir <workspace> --json`, `dabang doctor --json`.
 
-## Integrating a New Local Open-Source Tool (Zero-Code Adapter)
+## Handling Exit Codes & Pro Entitlements
 
-If the user asks to use a local CLI binary, local HTTP server, or local MCP server not yet registered:
+Never loop or write a workaround script blindly when a call returns non-zero:
 
-1. Author a minimal `*.adapter.yaml` in `<workspace>/.dabang/adapters/` or `~/.dabang/adapters/` following [references/adapter-authoring.md](./references/adapter-authoring.md).
-2. **Stop and ask the human to approve trust**: Dabang Local intentionally blocks untrusted user/AI-generated adapters (`adapter_untrusted`) until the human inspects permissions and runs:
-   ```bash
-   dabang trust <adapter-id> --dir <workspace>
-   ```
-   Never attempt to bypass trust pinning or tamper with `~/.dabang/trusted-adapters.json`.
+| `exitCode` | Meaning                                   | What to do                                                                                                           |
+| ---------: | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+|        `0` | Success                                   | Verify `artifacts[].relPath` & `sha256`, report `summary` + `reviewUrl`                                              |
+|        `1` | Runtime / file error                      | Read `error.code` & `error.message`; check corrupted/encrypted input                                                 |
+|        `2` | Invalid arguments / recipe                | Fix options or recipe fields from `error.hint` / `diagnostics` in 1 pass                                             |
+|        `3` | Missing optional binary (e.g. `ocrmypdf`) | Surface `error.installHint` to the user                                                                              |
+|        `4` | Trust / approval / Pro license required   | Surface `error.hint` (e.g. `dabang trust <id>` or `dabang license import` + `dabang kit install`) — **never bypass** |
+
+## Installing Commercial Pro Kits (Open-Core)
+
+When a Pro capability (e.g. `pdf.redact`, `pdf.extract-tables`, `pdf.diff`) is not installed or licensed:
+
+1. User activates offline ES256 license: `dabang license import --token <es256-jws>`
+2. User installs the commercial kit bundle: `dabang kit install <path-or-url> [--sha256 <hex>]`
+3. Once installed under `~/.dabang/kits/`, the kit runs **100% offline** with zero telemetry.
 
 ## Hard Safety Rules
 
-- **Never overwrite originals by default**: Leave `outputs[].mode` as `"isolated-dir"` (`dabang-output/<jobId>/`). Only set `mode: "in-place"` and pass `approveDestructive: true` / `--approve-destructive` when the user explicitly requests overwriting source files.
-- **No external uploads**: All processing happens locally inside the allowlisted `--dir` workspace.
-- **No shell injection**: Declarative CLI adapters use strict `argv` arrays; never wrap commands in `sh -c` or `cmd /c`.
+- **Never overwrite originals by default**: Outputs always land in isolated `dabang-output/<jobId>/`. Only pass `--approve-destructive` / `approveDestructive: true` when the user explicitly asks to overwrite originals.
+- **No external uploads**: All processing happens locally inside allowlisted `--dir` workspace roots.
+- **Respect trust & license gates**: Never tamper with `~/.dabang/trusted-adapters.json` or `~/.dabang/license.json`.
+- **Always hand back verifiable evidence**: Include artifact `relPath`, key `stats`/`metadata`, and `reviewUrl` when relevant.

@@ -21,7 +21,7 @@ export class DabangMcpServer {
     private readonly bridge: McpRegistryBridge,
     private readonly serverInfo = {
       name: "dabang",
-      version: "0.1.4",
+      version: "0.2.0",
     },
   ) {}
 
@@ -73,10 +73,14 @@ export class DabangMcpServer {
     }
 
     if (req.method === "tools/list") {
+      const tools =
+        typeof this.bridge.listToolsAsync === "function"
+          ? await this.bridge.listToolsAsync()
+          : this.bridge.listTools();
       return {
         jsonrpc: "2.0",
         id,
-        result: { tools: this.bridge.listTools() },
+        result: { tools },
       };
     }
 

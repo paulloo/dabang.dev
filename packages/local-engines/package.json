@@ -14,8 +14,7 @@
   },
   "dependencies": {
     "@jsquash/webp": "1.5.0",
-    "@repo/plugin-image-optimize": "workspace:*",
-    "@repo/plugin-image-privacy": "workspace:*",
+    "@repo/kit-image": "workspace:*",
     "@repo/workflow-core": "workspace:*",
     "yaml": "^2.9.1",
     "zod": "^4.3.4"

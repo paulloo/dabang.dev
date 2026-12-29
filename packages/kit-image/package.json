@@ -1,0 +1,30 @@
+{
+  "name": "@repo/kit-image",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./index.ts",
+    "./strip": "./src/strip.ts",
+    "./wasm": "./src/wasm/pkg/dabang_local_image_wasm.js",
+    "./wasm-binary": "./src/wasm/pkg/dabang_local_image_wasm_bg.wasm",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "test": "vitest",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@jsquash/webp": "1.5.0",
+    "@repo/workflow-core": "workspace:*",
+    "zod": "^4.3.4"
+  },
+  "devDependencies": {
+    "@repo/typescript-config": "workspace:*",
+    "@types/bun": "^1.3.5",
+    "@types/node": "^22.19.1",
+    "typescript": "~6.0.2",
+    "vitest": "~4.0.16"
+  }
+}

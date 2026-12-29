@@ -12,24 +12,51 @@ export type {
   SubtitlesValue,
   TextValue,
 } from "./src/kinds";
-export { WORKFLOW_ERROR_CODES, codeOf, failure } from "./src/errors";
-export type { WorkflowErrorCode } from "./src/errors";
+export {
+  CLI_EXIT_CODES,
+  WORKFLOW_ERROR_CODES,
+  codeOf,
+  exitCodeForError,
+  failure,
+} from "./src/errors";
+export type { CliExitCode, WorkflowErrorCode } from "./src/errors";
 export { BUILTIN_ENGINE_IDS, defineCapability } from "./src/capability";
 export type {
   AnyCapability,
   BuiltinEngineId,
   Capability,
+  CapabilityEntitlement,
+  CapabilityInputMode,
+  CapabilityPermissions,
   CapabilityRuntime,
   CapabilitySpec,
   Codecs,
   EngineId,
   ImageFormat,
+  KitCapabilityDefinition,
+  KitCapabilityExecutionOutput,
+  KitExecutionContext,
+  KitManifest,
   Raster,
   Rect,
   Resources,
   RunContext,
   Segmenter,
 } from "./src/capability";
+export {
+  createErrorEnvelope,
+  createSuccessEnvelope,
+  executionArtifactSchema,
+  executionErrorSchema,
+  executionResultEnvelopeSchema,
+  executionStatsSchema,
+} from "./src/envelope";
+export type {
+  ExecutionArtifact,
+  ExecutionError,
+  ExecutionResultEnvelope,
+  ExecutionStats,
+} from "./src/envelope";
 export type {
   BackendMode,
   ExecutionBackend,

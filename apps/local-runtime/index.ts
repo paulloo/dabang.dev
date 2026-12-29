@@ -15,10 +15,27 @@ export {
   tokensMatch,
 } from "./src/security/auth";
 export {
+  assertEntitlement,
+  hasEntitlement,
   loadOfflineLicenseStatus,
   verifyOfflineProToken,
 } from "./src/license/offline-verify";
 export type { ProLicenseStatus, PublicJwk } from "./src/license/offline-verify";
+export {
+  buildHarnessCatalog,
+  findCapabilityByCliAlias,
+  invokeCapabilityDirect,
+  runRecipeDagForItem,
+  validateRecipeWithHarness,
+} from "./src/harness/registry";
+export { loadInstalledKits } from "./src/harness/kit-loader";
+export type { KitLoadResult, LoadedKit } from "./src/harness/kit-loader";
+export {
+  installKitFromSource,
+  listInstalledKitSummaries,
+  removeInstalledKit,
+} from "./src/harness/kit-manager";
+export type { InstalledKitMetadata } from "./src/harness/kit-manager";
 export { EngineDownloadManager } from "./src/engines/download-manager";
 export type {
   DownloadManagerDeps,

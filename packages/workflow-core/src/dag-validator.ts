@@ -54,6 +54,15 @@ export type RecipeValidationResult = {
   diagnostics: ValidationDiagnostic[];
 };
 
+/**
+ * `subtitles` is a structured text payload (SRT/VTT), so any capability that
+ * accepts plain `text` can also consume it (e.g. summarize a transcript).
+ */
+export function isKindCompatible(expected: Kind, actual: Kind): boolean {
+  if (expected === actual) return true;
+  return expected === "text" && actual === "subtitles";
+}
+
 function coerceParamValue(
   raw: unknown,
   type: "string" | "number" | "boolean",
@@ -394,7 +403,11 @@ export function validateRecipe(
           actual: actualKind ?? step.in,
           hint: `Capability '${cap.id}' requires named inputs (${Object.keys(cap.inputs).join(", ")}).`,
         });
-      } else if (cap.input && actualKind && actualKind !== cap.input) {
+      } else if (
+        cap.input &&
+        actualKind &&
+        !isKindCompatible(cap.input, actualKind)
+      ) {
         diagnostics.push({
           severity: "error",
           code: "kind_mismatch",
@@ -432,7 +445,7 @@ export function validateRecipe(
             continue;
           }
           const actualKind = resolveRefKind(refRaw);
-          if (actualKind && actualKind !== expectedKind) {
+          if (actualKind && !isKindCompatible(expectedKind, actualKind)) {
             diagnostics.push({
               severity: "error",
               code: "kind_mismatch",

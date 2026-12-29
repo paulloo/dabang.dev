@@ -1,5 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { z } from "zod";
+import { imageKitManifest } from "@repo/kit-image";
+import { pdfKitManifest } from "@repo/kit-pdf";
 import {
   NATIVE_CAPABILITY_DESCRIPTORS,
   detectAllLocalEngines,
@@ -18,6 +20,7 @@ import {
 import { parseRecipeText } from "@repo/workflow-core/recipe-yaml";
 import {
   buildHarnessCatalog,
+  invokeCapabilityDirect,
   validateRecipeWithHarness,
   type HarnessDeps,
 } from "../harness/registry";
@@ -61,6 +64,13 @@ const listFilesInputSchema = z.object({
 const listEnginesInputSchema = z.object({});
 
 const listAdaptersInputSchema = z.object({});
+
+const listCapabilitiesInputSchema = z.object({
+  kit: z
+    .string()
+    .optional()
+    .describe("Optional kit filter (e.g. 'pdf', 'image')."),
+});
 
 const validateRecipeInputSchema = z.object({
   recipe: z
@@ -295,6 +305,20 @@ export class McpRegistryBridge {
       },
     });
 
+    this.toolMap.set("dabang_list_capabilities", {
+      targetType: "builtin",
+      targetId: "list_capabilities",
+      def: {
+        name: "dabang_list_capabilities",
+        description:
+          "Discover all available Dabang Local capabilities across built-in kits (pdf, image), installed external kits, media engines, and trusted declarative adapters.",
+        inputSchema: z.toJSONSchema(listCapabilitiesInputSchema) as Record<
+          string,
+          unknown
+        >,
+      },
+    });
+
     this.toolMap.set("dabang_validate_recipe", {
       targetType: "builtin",
       targetId: "validate_recipe",
@@ -392,6 +416,22 @@ export class McpRegistryBridge {
       });
     }
 
+    // Register builtin Kit capabilities (PDF Kit, Image Kit) with first-class MCP tools.
+    for (const kit of [pdfKitManifest, imageKitManifest]) {
+      for (const cap of kit.capabilities) {
+        const name = toSafeToolName("dabang", cap.id);
+        this.toolMap.set(name, {
+          targetType: "capability",
+          targetId: cap.id,
+          def: {
+            name,
+            description: cap.description,
+            inputSchema: buildInputSchema(cap.optionsSchema),
+          },
+        });
+      }
+    }
+
     for (const template of NATIVE_MEDIA_TEMPLATES) {
       const name = toSafeToolName("workflow", template.id);
       const schema = TEMPLATE_OPTION_SCHEMAS[template.id] ?? z.object({});
@@ -448,12 +488,90 @@ export class McpRegistryBridge {
     return Array.from(this.toolMap.values()).map((entry) => entry.def);
   }
 
+  /**
+   * Async tool listing that dynamically merges builtin tools with installed
+   * external SPI kits and trusted declarative adapters (e.g. qpdf, ocrmypdf).
+   */
+  async listToolsAsync(): Promise<McpToolDefinition[]> {
+    const merged = new Map<string, McpToolDefinition>();
+    for (const entry of this.toolMap.values()) {
+      merged.set(entry.def.name, entry.def);
+    }
+
+    try {
+      const catalog = await buildHarnessCatalog(
+        this.workspace,
+        this.engineConfig,
+        this.trustStore,
+        this.deps,
+        { skipEngineProbes: true },
+      );
+
+      for (const cap of catalog.kitCapabilities.values()) {
+        const name = toSafeToolName("dabang", cap.id);
+        if (!merged.has(name)) {
+          merged.set(name, {
+            name,
+            description: cap.description,
+            inputSchema: buildInputSchema(cap.optionsSchema),
+          });
+        }
+      }
+
+      for (const adapter of catalog.declarativeAdapters.values()) {
+        const eng = catalog.engines.get(adapter.manifest.id);
+        if (eng?.trust !== "builtin" && eng?.trust !== "trusted") continue;
+        for (const cap of adapter.manifest.capabilities) {
+          const name = toSafeToolName("dabang", cap.id);
+          if (!merged.has(name)) {
+            const spec = catalog.capabilities.get(cap.id);
+            merged.set(name, {
+              name,
+              description: cap.description,
+              inputSchema: buildInputSchema(
+                spec?.optionsSchema ?? z.object({}),
+              ),
+            });
+          }
+        }
+      }
+    } catch {
+      // Fall back cleanly to static toolMap if dynamic catalog fails.
+    }
+
+    return Array.from(merged.values());
+  }
+
   async callTool(
     name: string,
     rawArgs: Record<string, unknown> = {},
     signal?: AbortSignal,
   ): Promise<McpToolCallResult> {
-    const entry = this.toolMap.get(name);
+    let entry = this.toolMap.get(name);
+    if (!entry) {
+      // Resolve dynamically registered external kit or trusted declarative adapter tools.
+      const catalog = await buildHarnessCatalog(
+        this.workspace,
+        this.engineConfig,
+        this.trustStore,
+        this.deps,
+        { skipEngineProbes: true },
+      );
+      for (const cap of catalog.capabilities.values()) {
+        if (toSafeToolName("dabang", cap.id) === name) {
+          entry = {
+            targetType: "capability",
+            targetId: cap.id,
+            def: {
+              name,
+              description: cap.description ?? cap.id,
+              inputSchema: {},
+            },
+          };
+          break;
+        }
+      }
+    }
     if (!entry) {
       return {
         isError: true,
@@ -523,6 +641,40 @@ export class McpRegistryBridge {
                   null,
                   2,
                 ),
+              },
+            ],
+          };
+        }
+
+        if (entry.targetId === "list_capabilities") {
+          const parsed = listCapabilitiesInputSchema.parse(rawArgs);
+          const catalog = await buildHarnessCatalog(
+            this.workspace,
+            this.engineConfig,
+            this.trustStore,
+            this.deps,
+          );
+          const caps = Array.from(catalog.capabilities.values())
+            .filter((c) => !parsed.kit || c.kit === parsed.kit)
+            .map((c) => ({
+              id: c.id,
+              mcpTool: toSafeToolName("dabang", c.id),
+              kit: c.kit ?? null,
+              cliAlias: c.cliAlias ?? null,
+              title: c.title ?? c.id,
+              description: c.description ?? "",
+              entitlement: c.entitlement ?? "free",
+              inputMode: c.inputMode ?? "per-file",
+              input: c.input,
+              inputs: c.inputs,
+              output: c.output,
+              requiredEngines: c.requiredEngines ?? [],
+            }));
+          return {
+            content: [
+              {
+                type: "text",
+                text: JSON.stringify({ capabilities: caps }, null, 2),
               },
             ],
           };
@@ -854,6 +1006,126 @@ export class McpRegistryBridge {
       delete mergedOptions.outputDir;
       delete mergedOptions.preset;
 
+      if (entry.targetType === "capability") {
+        const fastCatalog = await buildHarnessCatalog(
+          this.workspace,
+          this.engineConfig,
+          this.trustStore,
+          this.deps,
+          { skipEngineProbes: true },
+        );
+        const capSpec = fastCatalog.capabilities.get(entry.targetId);
+        const isFileSet =
+          capSpec?.inputMode === "file-set" || capSpec?.input === "file-set";
+
+        if (asyncRequested || (!isFileSet && rawInputs.length > 0)) {
+          const patterns =
+            rawInputs.length > 0 ? rawInputs : inputPath ? [inputPath] : [];
+          if (patterns.length === 0) {
+            return {
+              isError: true,
+              content: [
+                {
+                  type: "text",
+                  text: JSON.stringify({
+                    error: "invalid_workflow",
+                    message: "inputPath or inputs is required",
+                  }),
+                },
+              ],
+            };
+          }
+          const matched = await this.workspace.expandGlobs(patterns, rootId);
+          const { jobId, outputDirRel } = this.jobs.submit({
+            targetType: "capability",
+            targetId: entry.targetId,
+            rootId,
+            inputs: matched.map((relPath) => ({ relPath })),
+            outputSubdir: outputDir,
+            options: mergedOptions,
+          });
+          return {
+            content: [
+              {
+                type: "text",
+                text: JSON.stringify(
+                  {
+                    ok: true,
+                    jobId,
+                    status: "queued",
+                    totalItems: matched.length,
+                    outputDir: outputDirRel,
+                    reviewUrl: `${this.reviewBaseUrl}/review/${jobId}`,
+                  },
+                  null,
+                  2,
+                ),
+              },
+            ],
+          };
+        }
+
+        const patterns =
+          rawInputs.length > 0 ? rawInputs : inputPath ? [inputPath] : [];
+        if (patterns.length === 0) {
+          return {
+            isError: true,
+            content: [
+              {
+                type: "text",
+                text: JSON.stringify({
+                  error: "invalid_workflow",
+                  message: "inputPath or inputs is required",
+                }),
+              },
+            ],
+          };
+        }
+
+        const matched =
+          rawInputs.length > 0
+            ? await this.workspace.expandGlobs(patterns, rootId)
+            : patterns;
+        const license = await this.getLicense();
+        const envelope = await invokeCapabilityDirect({
+          capabilityId: entry.targetId,
+          relPaths: matched,
+          rootId,
+          outputSubdir: outputDir,
+          options: mergedOptions,
+          workspace: this.workspace,
+          engineConfig: this.engineConfig,
+          trustStore: this.trustStore,
+          catalog:
+            (capSpec?.requiredEngines?.length ?? 0) === 0
+              ? fastCatalog
+              : undefined,
+          license,
+          reviewBaseUrl: this.reviewBaseUrl,
+          signal,
+          deps: this.deps,
+        });
+
+        return {
+          isError: !envelope.ok,
+          content: [
+            {
+              type: "text",
+              text: JSON.stringify(
+                {
+                  ...envelope,
+                  durationMs: envelope.stats.durationMs,
+                  outputs: envelope.artifacts,
+                  ...(envelope.error ? { errorCode: envelope.error.code } : {}),
+                },
+                null,
+                2,
+              ),
+            },
+          ],
+        };
+      }
+
       if (rawInputs.length > 0 || asyncRequested) {
         const patterns =
           rawInputs.length > 0 ? rawInputs : inputPath ? [inputPath] : [];
@@ -873,8 +1145,7 @@ export class McpRegistryBridge {
         }
         const matched = await this.workspace.expandGlobs(patterns, rootId);
         const { jobId, outputDirRel } = this.jobs.submit({
-          targetType:
-            entry.targetType === "capability" ? "capability" : "template",
+          targetType: "template",
           targetId: entry.targetId,
           rootId,
           inputs: matched.map((relPath) => ({ relPath })),
@@ -923,8 +1194,7 @@ export class McpRegistryBridge {
         this.engineConfig,
         {
           jobId: `mcp_${Date.now()}`,
-          targetType:
-            entry.targetType === "capability" ? "capability" : "template",
+          targetType: "template",
           targetId: entry.targetId,
           rootId,
           relPath: inputPath,

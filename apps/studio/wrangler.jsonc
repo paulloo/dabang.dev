@@ -43,14 +43,24 @@
   // /api/pro/* answer server_misconfigured until it is filled in.
   "vars": {
     "CREEM_API_BASE": "https://api.creem.io",
-    "CREEM_PRO_PRODUCT_ID": "",
+    "CREEM_PRO_PRODUCT_ID": "prod_59h4Li7pxpjafTWiCkCWZX",
+    "PRO_PRODUCT_CATALOG_JSON": "{\"pdf-pro\":{\"productId\":\"prod_3AMJEpEzHqu5gy18oX94V5\",\"entitlements\":[\"pdf-pro\"],\"edition\":\"kit\"}}",
     "PRO_SUCCESS_URL": "https://app.dabang.dev/pro/success",
     "PRO_MODE": "prod",
     "PRO_SIGNING_KID": "pro-prod-1"
   },
 
+  // R2 bucket for authenticated commercial kit downloads (`GET /api/pro/kits/:kitId/*`).
+  "r2_buckets": [
+    { "binding": "PRO_KITS_BUCKET", "bucket_name": "dabang-pro-kits" }
+  ],
+
   "ratelimits": [
-    { "name": "PRO_RATE_LIMITER", "namespace_id": "1017", "simple": { "limit": 20, "period": 60 } }
+    {
+      "name": "PRO_RATE_LIMITER",
+      "namespace_id": "1017",
+      "simple": { "limit": 20, "period": 60 }
+    }
   ],
 
   // [ENV:PRODUCTION]

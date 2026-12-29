@@ -74,6 +74,11 @@ describe("organization admin handlers", () => {
     });
 
     expect(result.status).toBe(200);
+    expect(repo.setMemberRole).toHaveBeenCalledWith({
+      organizationId: "org1",
+      memberId: "member1",
+      role: "admin",
+    });
   });
 
   it("sets active organization for session", async () => {

@@ -24,6 +24,7 @@ node_modules/
 
 # Cache
 /.cache
+**/.cache/
 /*/.swc/
 .eslintcache
 
@@ -81,6 +82,8 @@ docs/.vitepress/dist
 .workbuddy/
 scripts/_*.py
 dabang-output/
+benchmarks/fixtures/
+benchmarks/reports/
 /tmp/
 
 # macOS

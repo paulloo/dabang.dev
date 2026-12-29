@@ -11,6 +11,8 @@ interface MockCacheStore {
   match: (req: Request | string) => Promise<Response | undefined>;
   put: (req: Request | string, res: Response) => Promise<void>;
   addAll: (urls: string[]) => Promise<void>;
+  keys: () => Promise<Request[]>;
+  delete: (req: Request | string) => Promise<boolean>;
   entries: Map<string, Response>;
 }
 
@@ -42,6 +44,15 @@ function createSwHarness(
           for (const url of urls) {
             entries.set(url, new Response(`cached:${url}`, { status: 200 }));
           }
+        },
+        async keys() {
+          return [...entries.keys()].map(
+            (key) => new Request(new URL(key, "https://app.dabang.dev")),
+          );
+        },
+        async delete(req) {
+          const key = typeof req === "string" ? req : new URL(req.url).pathname;
+          return entries.delete(key);
         },
       };
       stores.set(name, store);
@@ -133,7 +144,7 @@ describe("public/sw.js", () => {
     await sw.dispatchLifecycle("install");
 
     expect(sw.skipWaiting).toHaveBeenCalledOnce();
-    const swCache = sw.stores.get("dabang-local-sw-v1");
+    const swCache = sw.stores.get("dabang-local-sw-v2");
     expect(swCache).toBeDefined();
     expect([...swCache!.entries.keys()]).toEqual([
       "/",
@@ -145,15 +156,15 @@ describe("public/sw.js", () => {
 
   it("purges outdated SW caches on activate without deleting model caches", async () => {
     const sw = createSwHarness({
-      "dabang-local-sw-v0": { "/": new Response("old") },
-      "dabang-local-sw-v1": { "/": new Response("current") },
+      "dabang-local-sw-v1": { "/": new Response("old") },
+      "dabang-local-sw-v2": { "/": new Response("current") },
       "dabang-models-v1": { "model.onnx": new Response("weights") },
     });
 
     await sw.dispatchLifecycle("activate");
 
-    expect(sw.stores.has("dabang-local-sw-v0")).toBe(false);
-    expect(sw.stores.has("dabang-local-sw-v1")).toBe(true);
+    expect(sw.stores.has("dabang-local-sw-v1")).toBe(false);
+    expect(sw.stores.has("dabang-local-sw-v2")).toBe(true);
     expect(sw.stores.has("dabang-models-v1")).toBe(true);
     expect(sw.claim).toHaveBeenCalledOnce();
   });
@@ -196,7 +207,7 @@ describe("public/sw.js", () => {
 
   it("uses network-first for navigation and falls back to cached / when offline", async () => {
     const sw = createSwHarness({
-      "dabang-local-sw-v1": {
+      "dabang-local-sw-v2": {
         "/": new Response("<!doctype html><html>cached-shell</html>", {
           status: 200,
         }),

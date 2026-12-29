@@ -71,15 +71,20 @@ export default defineProject({
   plugins: [
     tsconfigPaths(),
     pdfjsAssets(),
-    tanstackRouter({
-      routesDirectory: "./routes",
-      generatedRouteTree: "./lib/routeTree.gen.ts",
-      routeFileIgnorePrefix: "-",
-      quoteStyle: "single",
-      semicolons: false,
-      autoCodeSplitting: true,
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    }) as any,
+    ...(process.env.VITEST
+      ? []
+      : [
+          tanstackRouter({
+            routesDirectory: "./routes",
+            generatedRouteTree: "./lib/routeTree.gen.ts",
+            routeFileIgnorePrefix: "-",
+            routeFileIgnorePattern: "\\.test\\.tsx?$",
+            quoteStyle: "single",
+            semicolons: false,
+            autoCodeSplitting: true,
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          }) as any,
+        ]),
     react(),
   ],
 

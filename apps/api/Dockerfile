@@ -3,7 +3,7 @@
 # https://bun.com/guides/ecosystem/docker
 # https://docs.docker.com/guides/bun/containerize/
 
-FROM oven/bun:slim
+FROM oven/bun:1.3.5-slim
 
 # Install dumb-init and jq for proper signal handling and JSON processing
 RUN apt-get update && apt-get install -y --no-install-recommends dumb-init jq && \
@@ -35,11 +35,11 @@ RUN bun install --production
 # Copy pre-built server files from dist directory
 # The build process should be done outside of Docker
 # Note: Run `bun --filter @repo/api build` before building the Docker image
-# This bundles all dependencies including workspace packages into dist/index.js
+# This bundles all dependencies including workspace packages into dist/server.js
 COPY --chown=bun:bun ./apps/api/dist ./dist
 
-# Verify dist directory exists and has content
-RUN test -f ./dist/index.js || (echo "Error: dist/index.js not found" && exit 1)
+# Verify dist directory exists and has the standalone server entrypoint
+RUN test -f ./dist/server.js || (echo "Error: dist/server.js not found" && exit 1)
 
 # Switch to non-root user
 USER bun
@@ -47,6 +47,6 @@ USER bun
 # Expose the port your server runs on (default: 8080)
 EXPOSE 8080
 
-# Run the server using dumb-init for proper signal handling
+# Run the standalone server (with DB/auth middleware) using dumb-init
 ENTRYPOINT ["/usr/bin/dumb-init", "--"]
-CMD ["bun", "dist/index.js"]
+CMD ["bun", "dist/server.js"]

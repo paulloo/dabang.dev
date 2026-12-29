@@ -51,7 +51,13 @@ export async function listCachedModels(
     const hit = await cache.match(modelCacheKey(asset));
     if (!hit) continue;
     // 报真实字节数而不是 asset.sizeBytes：面板要告诉用户设备上实际占了多少。
-    found.push({ asset, bytes: (await hit.arrayBuffer()).byteLength });
+    // 优先读写入时记录的 Content-Length，避免为了算大小把 176 MB 模型读进 JS 堆。
+    const declared = Number(hit.headers.get("content-length"));
+    const bytes =
+      Number.isFinite(declared) && declared > 0
+        ? declared
+        : (await hit.blob()).size;
+    found.push({ asset, bytes });
   }
   return found;
 }
@@ -69,14 +75,30 @@ export async function fetchModel(
 ): Promise<ArrayBuffer> {
   const { signal, fetchImpl, opener = defaultOpener } = options;
   const key = modelCacheKey(asset);
-  const cache = await opener(MODEL_CACHE_NAME);
-
-  await migrateLegacyKeys(asset, cache);
-
-  const cached = await cache.match(key);
-  if (cached) return cached.arrayBuffer();
+  // 无痕模式 / 策略禁用 / 配额不足时 Cache API 会抛：降级为只下载不缓存，而不是整个功能失败。
+  let cache: CacheLike | null = null;
+  try {
+    const opened = await opener(MODEL_CACHE_NAME);
+    await migrateLegacyKeys(asset, opened);
+    const cached = await opened.match(key);
+    if (cached) return cached.arrayBuffer();
+    cache = opened;
+  } catch {
+    // Fall back to direct download without caching.
+  }
 
   const buffer = await downloadModel(asset, onProgress, { signal, fetchImpl });
-  await cache.put(key, new Response(buffer));
+  if (cache) {
+    try {
+      await cache.put(
+        key,
+        new Response(buffer, {
+          headers: { "content-length": String(buffer.byteLength) },
+        }),
+      );
+    } catch {
+      // QuotaExceededError etc.: the model still works for this session.
+    }
+  }
   return buffer;
 }

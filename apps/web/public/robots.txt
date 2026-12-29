@@ -1,5 +1,8 @@
-# Allow crawling of all content
+# Allow crawling of public marketing content; keep admin and API routes out of search indexes.
 User-agent: *
-Disallow:
+Disallow: /admin
+Disallow: /admin/
+Disallow: /api/
+Disallow: /_app/
 
 Sitemap: https://dabang.dev/sitemap.xml

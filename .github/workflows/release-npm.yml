@@ -36,7 +36,7 @@ jobs:
 
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: latest
+          bun-version: 1.3.5
 
       - uses: actions/setup-node@v4
         with:
@@ -71,11 +71,14 @@ jobs:
       - name: Run unit tests
         run: |
           bun --cwd apps/local-runtime test -- --run
-          bunx vitest run packages/local-engines packages/workflow-core apps/studio/lib/check-dist-assets.test.ts apps/studio/lib/runtime-client.test.tsx
+          bunx vitest run packages/kit-pdf packages/local-engines packages/workflow-core apps/studio/lib/check-dist-assets.test.ts apps/studio/lib/runtime-client.test.tsx
 
       - name: Build Studio UI and standalone npm package
         env:
           GITHUB_REPOSITORY_VISIBILITY: ${{ github.event.repository.private && 'private' || 'public' }}
+          VITE_PRO_MODE: prod
+          # Public ES256 verification key (non-secret curve coordinates).
+          VITE_PRO_PUBLIC_JWKS: '{"keys":[{"kty":"EC","crv":"P-256","x":"peMaoI7OjFhv1Rkmyu9WQibyC2otXRC2hztY-KBoQFo","y":"OcY1rSMArXDKK_kYLWxQAnLEa7srX7txBbecnkwHPWE","kid":"pro-prod-1"}]}'
         run: |
           bun studio:build
           bun run local:build:npm
@@ -94,6 +97,7 @@ jobs:
           BIN="$TMP_DIR/extract/package/bin/dabang.mjs"
 
           node "$BIN" --help | head -n 5
+          node "$BIN" kit list --json | node -e "const d = JSON.parse(require('fs').readFileSync(0,'utf8')); if (!d.kits.some(k => k.id === 'pdf')) process.exit(1); console.log('Kits OK:', d.kits.length);"
           node "$BIN" adapters list --dir "$TMP_DIR" --json | node -e "const d = JSON.parse(require('fs').readFileSync(0,'utf8')); if (d.adapters.length < 9) process.exit(1); console.log('Adapters OK:', d.adapters.length);"
           node "$BIN" skill status --json | node -e "const d = JSON.parse(require('fs').readFileSync(0,'utf8')); if (!d.sourceDir.includes('assets/skills/dabang')) process.exit(1); console.log('Skill OK:', d.sourceDir);"
 
@@ -116,7 +120,9 @@ jobs:
       - name: Dry-run npm publish
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
         working-directory: apps/local-runtime/dist/npm
-        run: npm publish --dry-run --registry=https://registry.npmjs.org/ --access public --tag "${{ inputs.dist_tag || 'latest' }}"
+        env:
+          DIST_TAG: ${{ inputs.dist_tag || 'latest' }}
+        run: npm publish --dry-run --registry=https://registry.npmjs.org/ --access public --tag "$DIST_TAG"
 
       - name: Publish dabang to npm (OIDC Trusted Publishing)
         if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.dry_run) }}

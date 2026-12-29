@@ -25,7 +25,10 @@ export const requireAdmin: MiddlewareHandler<AppContext> = async (c, next) => {
   ).activeOrganizationId;
   const userId = sessionData.user.id ?? sessionData.session.userId;
 
-  if (isSuperAdmin(c.env, sessionData.user.email)) {
+  if (
+    sessionData.user.emailVerified &&
+    isSuperAdmin(c.env, sessionData.user.email)
+  ) {
     await next();
     return;
   }
@@ -62,7 +65,10 @@ export const requireSuperAdmin: MiddlewareHandler<AppContext> = async (
   c.set("session", sessionData.session);
   c.set("user", sessionData.user);
 
-  if (!isSuperAdmin(c.env, sessionData.user.email)) {
+  if (
+    !sessionData.user.emailVerified ||
+    !isSuperAdmin(c.env, sessionData.user.email)
+  ) {
     return c.json({ error: "Forbidden" }, 403);
   }
 

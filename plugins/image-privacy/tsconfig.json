@@ -7,6 +7,8 @@
     "paths": {
       "@repo/i18n": ["../../packages/i18n"],
       "@repo/i18n/*": ["../../packages/i18n/*"],
+      "@repo/kit-image": ["../../packages/kit-image"],
+      "@repo/kit-image/*": ["../../packages/kit-image/*"],
       "@repo/plugin-sdk": ["../../packages/plugin-sdk"],
       "@repo/plugin-sdk/*": ["../../packages/plugin-sdk/*"],
       "@repo/image-core": ["../../packages/image-core"],
@@ -17,6 +19,7 @@
   "exclude": ["**/node_modules/**/*", "dist"],
   "references": [
     { "path": "../../packages/i18n" },
+    { "path": "../../packages/kit-image" },
     { "path": "../../packages/plugin-sdk" },
     { "path": "../../packages/image-core" }
   ]

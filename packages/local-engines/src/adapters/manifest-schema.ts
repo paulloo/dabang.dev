@@ -22,7 +22,13 @@ const jsonSchemaPropSchema = z.object({
   description: z.string().optional(),
   minimum: z.number().optional(),
   maximum: z.number().optional(),
+  /** Anchored ECMAScript regex the whole string must match (strings only). */
+  pattern: z.string().max(256).optional(),
+  maxLength: z.number().int().min(0).max(100_000).optional(),
 });
+
+// Hard ceiling for any declarative string option passed into argv.
+const DEFAULT_STRING_MAX_LENGTH = 4096;
 
 export const declarativeOptionsSchema = z.object({
   type: z.literal("object").default("object"),
@@ -49,7 +55,18 @@ export function compileDeclarativeOptionsSchema(
         ],
       );
     } else if (prop.type === "string") {
-      field = z.string();
+      let str = z.string().max(prop.maxLength ?? DEFAULT_STRING_MAX_LENGTH);
+      if (prop.pattern) {
+        let re: RegExp;
+        try {
+          re = new RegExp(`^(?:${prop.pattern})$`, "u");
+        } catch {
+          // An invalid pattern must never silently allow everything.
+          re = /^(?!)$/;
+        }
+        str = str.regex(re);
+      }
+      field = str;
     } else if (prop.type === "integer") {
       let num = z.number().int();
       if (prop.minimum !== undefined) num = num.min(prop.minimum);

@@ -65,7 +65,7 @@ export function AnalyticsToggle() {
 
 export function AnalyticsNotice() {
   const m = useMessages(analyticsMessages);
-  const [locale] = useLocale();
+  const locale = useLocale();
   const [enabled, setEnabled] = useState<boolean>(() => isAnalyticsEnabled());
   const [dismissed, setDismissed] = useState<boolean>(() =>
     isAnalyticsNoticeDismissed(),

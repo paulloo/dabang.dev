@@ -51,46 +51,52 @@ export function LoginDialog() {
   );
 }
 
+/** Controlled modal variant used with `useLoginDialog`. */
+export function ControlledLoginDialog({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const handleSuccess = () => {
+    onOpenChange(false);
+    // Post-auth behavior handled by React Query's automatic refetching
+    // and the auth error boundary's session invalidation
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader className="sr-only">
+          <DialogTitle>Sign in to your account</DialogTitle>
+          <DialogDescription>
+            Choose your preferred sign in method
+          </DialogDescription>
+        </DialogHeader>
+        <LoginForm
+          variant="modal"
+          onSuccess={handleSuccess}
+          // showTerms defaults to false for modals per LoginForm implementation
+        />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 /**
  * Hook for programmatically controlling a login dialog.
- * Returns dialog component and control functions.
+ * Returns dialog props/component and control functions.
  *
- * USAGE: Place LoginDialog component at app root, then call openLoginDialog()
- * from any component that detects auth is required (e.g., after 401 response).
- *
- * WARNING: Only one instance should be mounted to avoid conflicts.
+ * USAGE: Render `<LoginDialog {...dialogProps} />` at app root, then call
+ * `openLoginDialog()` from any component that detects auth is required.
  */
 export function useLoginDialog() {
   const [open, setOpen] = React.useState(false);
 
-  const LoginDialog = React.useCallback(() => {
-    const handleSuccess = () => {
-      setOpen(false);
-      // Post-auth behavior handled by React Query's automatic refetching
-      // and the auth error boundary's session invalidation
-    };
-
-    return (
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader className="sr-only">
-            <DialogTitle>Sign in to your account</DialogTitle>
-            <DialogDescription>
-              Choose your preferred sign in method
-            </DialogDescription>
-          </DialogHeader>
-          <LoginForm
-            variant="modal"
-            onSuccess={handleSuccess}
-            // showTerms defaults to false for modals per LoginForm implementation
-          />
-        </DialogContent>
-      </Dialog>
-    );
-  }, [open]);
-
   return {
-    LoginDialog,
+    LoginDialog: ControlledLoginDialog,
+    dialogProps: { open, onOpenChange: setOpen },
     openLoginDialog: () => setOpen(true),
     closeLoginDialog: () => setOpen(false),
     isOpen: open,

@@ -28,6 +28,14 @@ const trustFileSchema = z.object({
 
 export type TrustedAdapterEntry = z.infer<typeof trustedEntrySchema>;
 
+function sameFsPath(a: string, b: string): boolean {
+  const norm = (p: string) => {
+    const resolved = path.resolve(p);
+    return process.platform === "win32" ? resolved.toLowerCase() : resolved;
+  };
+  return norm(a) === norm(b);
+}
+
 export class TrustStore {
   private readonly filePath: string;
   private entries = new Map<string, TrustedAdapterEntry>();
@@ -66,7 +74,11 @@ export class TrustStore {
     if (adapter.source === "builtin") return "builtin";
     const stored = this.entries.get(adapter.manifest.id);
     if (!stored) return "untrusted";
-    return stored.sha256 === adapter.sha256 ? "trusted" : "hash-mismatch";
+    if (stored.sha256 !== adapter.sha256) return "hash-mismatch";
+    // Bind approval to the exact file location so an identical manifest copied
+    // into another (untrusted) workspace does not inherit trust.
+    if (!sameFsPath(stored.sourcePath, adapter.filePath)) return "untrusted";
+    return "trusted";
   }
 
   async trust(adapter: LoadedAdapter): Promise<TrustedAdapterEntry> {

@@ -13,7 +13,7 @@ import postgres from "postgres";
  *
  * @param db - Cloudflare Hyperdrive binding providing connection string
  */
-export function createDb(db: Hyperdrive) {
+export function createDb(db: Pick<Hyperdrive, "connectionString">) {
   const client = postgres(db.connectionString, {
     max: 1,
     connect_timeout: 10,

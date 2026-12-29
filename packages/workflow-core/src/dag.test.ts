@@ -58,6 +58,82 @@ function makeMediaCapabilities(): Map<string, CapabilitySpec> {
 }
 
 describe("Recipe v2 DAG validator & runner", () => {
+  it("lets text-consuming steps accept subtitles (audio-meeting-notes)", () => {
+    const caps = makeMediaCapabilities();
+    caps.set("llm.summarize-transcript", {
+      id: "llm.summarize-transcript",
+      requiredEngines: ["ollama-compat"],
+      input: "text",
+      output: "text",
+      optionsSchema: z.object({ language: z.string().default("same") }),
+    });
+    const recipe: RecipeV2 = {
+      version: 2,
+      id: "meeting-notes",
+      name: "Meeting notes",
+      inputs: {
+        media: { kind: "file-ref", accept: [".m4a"], batch: "per-file" },
+      },
+      params: {},
+      steps: [
+        {
+          id: "transcribe",
+          uses: "whisper.transcribe",
+          in: "$input.media",
+          with: {},
+        },
+        {
+          id: "summary",
+          uses: "llm.summarize-transcript",
+          in: "$steps.transcribe.output",
+          with: {},
+        },
+      ],
+      outputs: [
+        {
+          from: "$steps.summary.output",
+          role: "review-primary",
+          mode: "isolated-dir",
+        },
+      ],
+    };
+    const result = validateRecipe(recipe, { capabilities: caps });
+    expect(
+      result.diagnostics.filter((d) => d.code === "kind_mismatch"),
+    ).toEqual([]);
+    expect(result.ok).toBe(true);
+
+    // The reverse direction (text into a subtitles-only step) is still rejected.
+    const reverse: RecipeV2 = {
+      ...recipe,
+      steps: [
+        {
+          id: "summary",
+          uses: "llm.summarize-transcript",
+          in: "$input.media",
+          with: {},
+        },
+        {
+          id: "translate",
+          uses: "llm.translate-subtitles",
+          in: "$steps.summary.output",
+          with: {},
+        },
+      ],
+      outputs: [
+        {
+          from: "$steps.translate.output",
+          role: "review-primary",
+          mode: "isolated-dir",
+        },
+      ],
+    };
+    expect(
+      validateRecipe(reverse, { capabilities: caps }).diagnostics.some(
+        (d) => d.code === "kind_mismatch",
+      ),
+    ).toBe(true);
+  });
   it("validates multi-input video-subtitles-translate-burn DAG and round-trips YAML", () => {
     const yamlText = stringifyRecipeYaml(videoSubtitlesTranslateBurnRecipe);
     const parsed = parseRecipeText(yamlText, "yaml");

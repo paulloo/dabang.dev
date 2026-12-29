@@ -20,3 +20,4 @@
 # Misc
 /.husky
 *.hbs
+**/src/wasm/pkg/

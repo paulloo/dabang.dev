@@ -9,6 +9,10 @@
     "rootDir": "./",
     "tsBuildInfoFile": "../../.cache/tsconfig/local-runtime.tsbuildinfo",
     "paths": {
+      "@repo/kit-image": ["../../packages/kit-image"],
+      "@repo/kit-image/*": ["../../packages/kit-image/*"],
+      "@repo/kit-pdf": ["../../packages/kit-pdf"],
+      "@repo/kit-pdf/*": ["../../packages/kit-pdf/*"],
       "@repo/local-engines": ["../../packages/local-engines"],
       "@repo/workflow-core": ["../../packages/workflow-core"],
       "@repo/workflow-core/*": ["../../packages/workflow-core/*"]
@@ -17,6 +21,8 @@
   "include": ["**/*.ts"],
   "exclude": ["**/node_modules/**/*", "dist"],
   "references": [
+    { "path": "../../packages/kit-image" },
+    { "path": "../../packages/kit-pdf" },
     { "path": "../../packages/local-engines" },
     { "path": "../../packages/workflow-core" }
   ]

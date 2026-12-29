@@ -146,13 +146,15 @@ export function AutomationsView({
       setLicense(autoData.license);
       const allRecipes = [...recData.saved, ...recData.builtins];
       setRecipes(allRecipes);
-      if (allRecipes.length > 0 && !allRecipes.some((r) => r.id === recipeId)) {
-        setRecipeId(allRecipes[0]!.id);
+      if (allRecipes.length > 0) {
+        setRecipeId((prev) =>
+          allRecipes.some((r) => r.id === prev) ? prev : allRecipes[0]!.id,
+        );
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : "load_failed");
     }
-  }, [fetchImpl, localHosted, recipeId]);
+  }, [fetchImpl, localHosted]);
 
   useEffect(() => {
     void load();

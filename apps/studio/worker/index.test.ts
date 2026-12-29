@@ -443,4 +443,86 @@ describe("POST /api/feedback", () => {
     expect(res.status).toBe(429);
     expect(await res.json()).toEqual({ error: "rate_limited" });
   });
+
+  it("uses isolated rate-limit keys per endpoint and blocks cross-origin feedback POSTs", async () => {
+    const keys: string[] = [];
+    const trackedEnv: WorkerEnv = {
+      ...env,
+      PRO_RATE_LIMITER: {
+        limit: async ({ key }) => {
+          keys.push(key);
+          return { success: true };
+        },
+      },
+    };
+
+    const crossOrigin = await app.request(
+      "/api/feedback",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Origin: "https://evil.example",
+          "Sec-Fetch-Site": "cross-site",
+          "cf-connecting-ip": "198.51.100.55",
+        },
+        body: JSON.stringify({
+          category: "bug",
+          message: "Cross-site attempt",
+          page: "/",
+          locale: "en",
+        }),
+      },
+      trackedEnv,
+    );
+    expect(crossOrigin.status).toBe(403);
+
+    await app.request(
+      "/api/feedback",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "cf-connecting-ip": "198.51.100.55",
+        },
+        body: JSON.stringify({
+          category: "bug",
+          message: "Legit feedback",
+          page: "/",
+          locale: "en",
+        }),
+      },
+      trackedEnv,
+    );
+    await app.request(
+      "/api/client-logs",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "cf-connecting-ip": "198.51.100.55",
+        },
+        body: "{}",
+      },
+      trackedEnv,
+    );
+    await app.request(
+      "/e",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "cf-connecting-ip": "198.51.100.55",
+        },
+        body: "{}",
+      },
+      trackedEnv,
+    );
+
+    expect(keys).toEqual([
+      "feedback:198.51.100.55",
+      "logs:198.51.100.55",
+      "e:198.51.100.55",
+    ]);
+  });
 });

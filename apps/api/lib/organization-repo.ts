@@ -195,13 +195,19 @@ export function createOrganizationRepository(
     },
 
     async setMemberRole(input: {
+      organizationId: string;
       memberId: string;
       role: "owner" | "admin" | "member";
     }) {
       const [row] = await db
         .update(Db.member)
         .set({ role: input.role, updatedAt: new Date() })
-        .where(eq(Db.member.id, input.memberId))
+        .where(
+          and(
+            eq(Db.member.id, input.memberId),
+            eq(Db.member.organizationId, input.organizationId),
+          ),
+        )
         .returning({ id: Db.member.id, role: Db.member.role });
       return row ?? null;
     },
@@ -248,7 +254,10 @@ export function createOrganizationRepository(
           updatedAt: new Date(),
         })
         .where(query)
-        .returning({ id: Db.session.id, activeOrganizationId: Db.session.activeOrganizationId });
+        .returning({
+          id: Db.session.id,
+          activeOrganizationId: Db.session.activeOrganizationId,
+        });
 
       return row ?? null;
     },

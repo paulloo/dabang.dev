@@ -84,9 +84,8 @@ export function ImageReviewGrid({
           style={{
             position: "absolute",
             inset: 0,
-            width: `${splitPct}%`,
-            overflow: "hidden",
-            borderRight: "2px solid #38bdf8",
+            // Crop the "before" image instead of squeezing it into a narrower box.
+            clipPath: `inset(0 ${100 - splitPct}% 0 0)`,
           }}
         >
           <img
@@ -100,6 +99,18 @@ export function ImageReviewGrid({
             }}
           />
         </div>
+        <div
+          aria-hidden="true"
+          style={{
+            position: "absolute",
+            top: 0,
+            bottom: 0,
+            left: `${splitPct}%`,
+            width: 0,
+            borderLeft: "2px solid #38bdf8",
+            pointerEvents: "none",
+          }}
+        />
       </div>
 
       <input

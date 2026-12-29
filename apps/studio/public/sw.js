@@ -1,7 +1,10 @@
 /* global self, caches, fetch, URL, Response */
 
 const CACHE_PREFIX = "dabang-local-sw-";
-const CACHE_NAME = `${CACHE_PREFIX}v1`;
+// Bump when caching rules change; `activate` deletes every other version.
+const CACHE_NAME = `${CACHE_PREFIX}v2`;
+// Hashed assets accumulate across deploys; keep only the most recent entries.
+const MAX_ASSET_ENTRIES = 120;
 const PRECACHE_URLS = ["/", "/index.html", "/site.manifest", "/favicon.svg"];
 const PRECACHE_ASSET_PATHS = new Set(["/site.manifest", "/favicon.svg"]);
 
@@ -64,8 +67,24 @@ async function cacheFirst(request) {
   const response = await fetch(request);
   if (response.status === 200) {
     await cache.put(request, response.clone());
+    await trimCache(cache);
   }
   return response;
+}
+
+async function trimCache(cache) {
+  const keys = await cache.keys();
+  const assetKeys = keys.filter((req) => {
+    const { pathname } = new URL(req.url);
+    return (
+      pathname.startsWith("/_studio/assets/") || pathname.startsWith("/assets/")
+    );
+  });
+  // Cache keys are returned in insertion order: evict the oldest first.
+  const excess = assetKeys.length - MAX_ASSET_ENTRIES;
+  for (let i = 0; i < excess; i++) {
+    await cache.delete(assetKeys[i]);
+  }
 }
 
 async function networkFirstNavigation(request) {

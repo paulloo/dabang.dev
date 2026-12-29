@@ -63,15 +63,40 @@ function isExcludedPath(relPosix: string): boolean {
   return IGNORED_TEMP_SUFFIXES.some((s) => lower.endsWith(s));
 }
 
-function globToRegExp(glob: string): RegExp {
-  const escaped = glob
+/**
+ * Single-pass glob compiler: `**` / `**\/` / `*` / `?` are translated in one
+ * scan so later replacements cannot corrupt earlier ones.
+ */
+export function globToRegExp(glob: string): RegExp {
+  const norm = glob
     .replaceAll("\\", "/")
-    .replace(/[.+^${}()|[\]\\]/g, "\\$&")
-    .replaceAll("**/", "(?:.*/)?")
-    .replaceAll("**", ".*")
-    .replaceAll("*", "[^/]*")
-    .replaceAll("?", "[^/]");
-  return new RegExp(`^${escaped}$`, "i");
+    .replace(/^\.\//, "")
+    .replace(/(?:\*\*\/)+/g, "**/")
+    .replace(/\*{3,}/g, "**");
+  let regex = "^";
+  for (let i = 0; i < norm.length; i++) {
+    const ch = norm[i]!;
+    if (ch === "*") {
+      if (norm[i + 1] === "*") {
+        if (norm[i + 2] === "/") {
+          regex += "(?:.*/)?";
+          i += 2;
+        } else {
+          regex += ".*";
+          i += 1;
+        }
+      } else {
+        regex += "[^/]*";
+      }
+    } else if (ch === "?") {
+      regex += "[^/]";
+    } else if (".+^${}()|[]\\".includes(ch)) {
+      regex += `\\${ch}`;
+    } else {
+      regex += ch;
+    }
+  }
+  return new RegExp(`${regex}$`, "i");
 }
 
 function delay(ms: number): Promise<void> {
@@ -362,40 +387,35 @@ export class AutomationEngine {
     settleMs: number,
   ): Promise<ScannedFile[]> {
     if (candidates.length === 0 || settleMs <= 0) return [...candidates];
-    const settled: ScannedFile[] = [];
     const maxAttempts = 5;
 
-    for (const initial of candidates) {
+    // Settle all files concurrently: total latency ~= settleMs * attempts,
+    // not settleMs * fileCount.
+    const settleOne = async (
+      initial: ScannedFile,
+    ): Promise<ScannedFile | null> => {
       let prevSize = initial.size;
       let prevMtime = initial.mtimeMs;
-      let stable = false;
-
       for (let attempt = 0; attempt < maxAttempts; attempt++) {
         await delay(settleMs);
         try {
           const st = await stat(initial.absPath);
           if (st.size === prevSize && Math.abs(st.mtimeMs - prevMtime) < 1) {
-            settled.push({
-              ...initial,
-              size: st.size,
-              mtimeMs: st.mtimeMs,
-            });
-            stable = true;
-            break;
+            return { ...initial, size: st.size, mtimeMs: st.mtimeMs };
           }
           prevSize = st.size;
           prevMtime = st.mtimeMs;
         } catch {
           // File was deleted or moved while settling.
-          stable = false;
-          break;
+          return null;
         }
       }
-      if (!stable) {
-        // Skip still-mutating files for this pass; next event or poll picks them up.
-      }
-    }
-    return settled;
+      // Still mutating; next event or poll picks it up.
+      return null;
+    };
+
+    const results = await Promise.all(candidates.map(settleOne));
+    return results.filter((f): f is ScannedFile => f !== null);
   }
 
   private async pauseRuleForTrustFailure(
@@ -589,6 +609,7 @@ export class AutomationEngine {
       });
 
       await this.ledger.markProcessed(rule.id, settled, submitted.jobId);
+      this.retryFailedItemsLater(rule.id, rule.trigger.rootId, submitted.jobId);
       const reviewUrl = `${this.getReviewBaseUrl().replace(/\/+$/, "")}/review/${submitted.jobId}`;
       const timestamp = new Date().toISOString();
       const record: AutomationRunRecord = {
@@ -639,6 +660,34 @@ export class AutomationEngine {
     } finally {
       this.inflightRules.delete(ruleId);
     }
+  }
+
+  /**
+   * Files are recorded in the ledger at submit time (so concurrent passes do not
+   * double-submit). Once the job settles, any item that did not finish `done`
+   * is removed again so the next pass retries it instead of skipping it forever.
+   */
+  private retryFailedItemsLater(
+    ruleId: string,
+    rootId: string,
+    jobId: string,
+  ): void {
+    const record = this.jobs.get(jobId);
+    if (!record) return;
+    void record.donePromise
+      .then(async () => {
+        const manifest = await this.jobs.getReviewManifest(jobId, rootId);
+        if (!manifest) return;
+        const failed = manifest.items
+          .filter((item) => item.status !== "done")
+          .map((item) => item.inputRelPath);
+        if (failed.length > 0) {
+          await this.ledger.unmarkProcessed(ruleId, failed, jobId);
+        }
+      })
+      .catch(() => {
+        // Best effort: a failed bookkeeping update must not crash the daemon.
+      });
   }
 
   private stopWatcher(ruleId: string): void {

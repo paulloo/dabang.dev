@@ -24,6 +24,67 @@ import { fail } from "./respond";
 
 const MAX_FEEDBACK_BODY_BYTES = 4096;
 
+async function readCappedText(
+  request: Request,
+  maxBytes: number,
+): Promise<{ ok: true; text: string } | { ok: false; reason: "too_large" }> {
+  const contentLengthHeader = request.headers.get("content-length");
+  if (contentLengthHeader) {
+    const declaredBytes = Number(contentLengthHeader);
+    if (Number.isFinite(declaredBytes) && declaredBytes > maxBytes) {
+      return { ok: false, reason: "too_large" };
+    }
+  }
+
+  if (request.body) {
+    const reader = request.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (!value) continue;
+        total += value.byteLength;
+        if (total > maxBytes) {
+          await reader.cancel().catch(() => {});
+          return { ok: false, reason: "too_large" };
+        }
+        chunks.push(value);
+      }
+    } finally {
+      reader.releaseLock();
+    }
+    const merged = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) {
+      merged.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    return { ok: true, text: new TextDecoder().decode(merged) };
+  }
+
+  const text = await request.text();
+  if (new TextEncoder().encode(text).byteLength > maxBytes) {
+    return { ok: false, reason: "too_large" };
+  }
+  return { ok: true, text };
+}
+
+function isSameOriginBrowserRequest(request: Request): boolean {
+  const secFetchSite = request.headers.get("sec-fetch-site");
+  if (secFetchSite && secFetchSite.toLowerCase() === "cross-site") {
+    return false;
+  }
+  const origin = request.headers.get("origin");
+  if (!origin) return true;
+  try {
+    return new URL(origin).origin === new URL(request.url).origin;
+  } catch {
+    return false;
+  }
+}
+
 const feedbackPageSchema = z
   .string()
   .trim()
@@ -90,6 +151,19 @@ app.onError((err, c) => {
 // Privacy-first Studio analytics ingestion endpoint (specs/010-analytics/spec.md).
 // Always returns 204; strictly allowlisted; never stores client IP.
 app.post("/e", async (c) => {
+  if (!isSameOriginBrowserRequest(c.req.raw)) {
+    return c.body(null, 204);
+  }
+
+  const limiter = c.env?.PRO_RATE_LIMITER;
+  if (limiter) {
+    const ip = c.req.header("cf-connecting-ip") ?? "unknown";
+    const { success } = await limiter.limit({ key: `e:${ip}` });
+    if (!success) {
+      return c.body(null, 204);
+    }
+  }
+
   const ae = c.env?.STUDIO_EVENTS;
   const recordRejected = (): void => {
     try {
@@ -100,14 +174,14 @@ app.post("/e", async (c) => {
   };
 
   try {
-    const raw = await c.req.text();
-    if (!raw || raw.length > MAX_ANALYTICS_BODY_BYTES) {
+    const body = await readCappedText(c.req.raw, MAX_ANALYTICS_BODY_BYTES);
+    if (!body.ok || !body.text) {
       recordRejected();
       return c.body(null, 204);
     }
 
     const batchParsed = analyticsBatchSchema.safeParse(
-      JSON.parse(raw) as unknown,
+      JSON.parse(body.text) as unknown,
     );
     if (!batchParsed.success) {
       recordRejected();
@@ -142,12 +216,25 @@ app.post("/e", async (c) => {
 // Privacy-preserving client runtime error log ingestion (Workers Logs).
 // Always returns 204; never stores IP or user filenames.
 app.post("/api/client-logs", async (c) => {
-  try {
-    const raw = await c.req.text();
-    if (!raw || raw.length > MAX_CLIENT_LOG_BODY_BYTES) {
+  if (!isSameOriginBrowserRequest(c.req.raw)) {
+    return c.body(null, 204);
+  }
+
+  const limiter = c.env?.PRO_RATE_LIMITER;
+  if (limiter) {
+    const ip = c.req.header("cf-connecting-ip") ?? "unknown";
+    const { success } = await limiter.limit({ key: `logs:${ip}` });
+    if (!success) {
       return c.body(null, 204);
     }
-    const parsed = parseClientErrorReport(JSON.parse(raw) as unknown);
+  }
+
+  try {
+    const body = await readCappedText(c.req.raw, MAX_CLIENT_LOG_BODY_BYTES);
+    if (!body.ok || !body.text) {
+      return c.body(null, 204);
+    }
+    const parsed = parseClientErrorReport(JSON.parse(body.text) as unknown);
     if (!parsed) {
       return c.body(null, 204);
     }
@@ -179,31 +266,26 @@ app.post("/api/client-logs", async (c) => {
 // Zero-account user feedback & template request endpoint.
 // Persists structured JSON to Workers Observability Logs and anonymous counts to Analytics Engine.
 app.post("/api/feedback", async (c) => {
+  if (!isSameOriginBrowserRequest(c.req.raw)) {
+    return c.json({ error: "forbidden_origin" }, 403);
+  }
+
   const limiter = c.env?.PRO_RATE_LIMITER;
   if (limiter) {
+    const ip = c.req.header("cf-connecting-ip") ?? "unknown";
     const { success } = await limiter.limit({
-      key: c.req.header("cf-connecting-ip") ?? "unknown",
+      key: `feedback:${ip}`,
     });
     if (!success) {
       return c.json({ error: "rate_limited" }, 429);
     }
   }
 
-  const contentLengthHeader = c.req.header("content-length");
-  if (contentLengthHeader) {
-    const declaredBytes = Number(contentLengthHeader);
-    if (
-      Number.isFinite(declaredBytes) &&
-      declaredBytes > MAX_FEEDBACK_BODY_BYTES
-    ) {
-      return c.json({ error: "payload_too_large" }, 413);
-    }
-  }
-
-  const raw = await c.req.text();
-  if (new TextEncoder().encode(raw).byteLength > MAX_FEEDBACK_BODY_BYTES) {
+  const body = await readCappedText(c.req.raw, MAX_FEEDBACK_BODY_BYTES);
+  if (!body.ok) {
     return c.json({ error: "payload_too_large" }, 413);
   }
+  const raw = body.text;
   if (!raw.trim()) {
     return c.json({ error: "invalid_request" }, 400);
   }

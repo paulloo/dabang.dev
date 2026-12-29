@@ -67,12 +67,31 @@ function assertCleanRelativePath(relPath: string): void {
   }
 }
 
+const CASE_INSENSITIVE_FS = process.platform === "win32";
+
+function fsKey(p: string): string {
+  return CASE_INSENSITIVE_FS ? p.toLowerCase() : p;
+}
+
 function isInsideRoot(realRoot: string, realTarget: string): boolean {
-  if (realTarget === realRoot) return true;
-  const prefix = realRoot.endsWith(path.sep)
-    ? realRoot
-    : `${realRoot}${path.sep}`;
-  return realTarget.startsWith(prefix);
+  const root = fsKey(realRoot);
+  const target = fsKey(realTarget);
+  if (target === root) return true;
+  const prefix = root.endsWith(path.sep) ? root : `${root}${path.sep}`;
+  return target.startsWith(prefix);
+}
+
+/** Runtime-internal directories (adapters, trust, config) are never writable via the API. */
+function assertNotProtectedWritePath(relPath: string): void {
+  const segments = relPath
+    .replaceAll("\\", "/")
+    .split("/")
+    .filter((seg) => seg.length > 0 && seg !== ".");
+  if (segments.length === 0) throw failure("path_outside_workspace");
+  const first = segments[0]!.toLowerCase();
+  if (first === ".dabang" || first.startsWith(".dabang-tmp")) {
+    throw failure("path_outside_workspace");
+  }
 }
 
 async function resolveNearestExistingRealPath(
@@ -170,6 +189,7 @@ export class WorkspaceGuard {
     rootId = "default",
   ): Promise<{ absPath: string; relPath: string; rootId: string }> {
     assertCleanRelativePath(relPath);
+    assertNotProtectedWritePath(relPath);
     const root = this.getRoot(rootId);
     const candidate = path.resolve(root.realPath, relPath);
     const resolved = await resolveNearestExistingRealPath(candidate);
@@ -179,6 +199,8 @@ export class WorkspaceGuard {
     const canonicalRel = path
       .relative(root.realPath, resolved)
       .replaceAll("\\", "/");
+    // Re-check after symlink resolution (e.g. `out -> .dabang`).
+    assertNotProtectedWritePath(canonicalRel || ".");
     return { absPath: resolved, relPath: canonicalRel, rootId: root.id };
   }
 
@@ -249,7 +271,12 @@ export class WorkspaceGuard {
     const matched = new Set<string>();
 
     const compileGlob = (pattern: string): RegExp => {
-      const norm = pattern.replaceAll("\\", "/").replace(/^\.\//, "");
+      // Collapse runs like `**/**/` so nested `.*` quantifiers cannot explode.
+      const norm = pattern
+        .replaceAll("\\", "/")
+        .replace(/^\.\//, "")
+        .replace(/(?:\*\*\/)+/g, "**/")
+        .replace(/\*{3,}/g, "**");
       let regex = "^";
       for (let i = 0; i < norm.length; i++) {
         const ch = norm[i]!;
@@ -274,11 +301,16 @@ export class WorkspaceGuard {
         }
       }
       regex += "$";
-      return new RegExp(regex);
+      return new RegExp(regex, CASE_INSENSITIVE_FS ? "i" : "");
     };
 
     const allFiles: string[] = [];
+    const visitedDirs = new Set<string>();
     const walk = async (absDir: string): Promise<void> => {
+      // Guards against circular symlinks (a -> ..) and duplicate traversal.
+      const dirKey = fsKey(absDir);
+      if (visitedDirs.has(dirKey)) return;
+      visitedDirs.add(dirKey);
       const entries = await readdir(absDir, { withFileTypes: true });
       for (const entry of entries) {
         if (

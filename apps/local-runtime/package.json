@@ -1,6 +1,6 @@
 {
   "name": "@repo/local-runtime",
-  "version": "0.1.4",
+  "version": "0.2.0",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -22,6 +22,8 @@
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",
+    "@repo/kit-image": "workspace:*",
+    "@repo/kit-pdf": "workspace:*",
     "@repo/local-engines": "workspace:*",
     "@repo/workflow-core": "workspace:*",
     "hono": "^4.11.3",

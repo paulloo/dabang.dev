@@ -5,8 +5,6 @@
     "tsBuildInfoFile": "../../.cache/tsconfig/studio.tsbuildinfo",
     "paths": {
       "@/*": ["./*"],
-      "@repo/plugin-ai-chat": ["../../plugins/ai-chat"],
-      "@repo/plugin-ai-chat/*": ["../../plugins/ai-chat/*"],
       "@repo/plugin-background-remover": ["../../plugins/background-remover"],
       "@repo/plugin-background-remover/*": [
         "../../plugins/background-remover/*"
@@ -31,6 +29,10 @@
       "@repo/video-core/*": ["../../packages/video-core/*"],
       "@repo/image-core": ["../../packages/image-core"],
       "@repo/image-core/*": ["../../packages/image-core/*"],
+      "@repo/kit-image": ["../../packages/kit-image"],
+      "@repo/kit-image/*": ["../../packages/kit-image/*"],
+      "@repo/kit-pdf": ["../../packages/kit-pdf"],
+      "@repo/kit-pdf/*": ["../../packages/kit-pdf/*"],
       "@repo/model-core": ["../../packages/model-core"],
       "@repo/model-core/*": ["../../packages/model-core/*"],
       "@repo/plugin-sdk": ["../../packages/plugin-sdk"],
@@ -48,12 +50,15 @@
   "include": ["**/*.ts", "**/*.tsx", "**/*.json", "./global.d.ts"],
   "exclude": ["**/dist/**/*", "**/node_modules/**/*"],
   "references": [
+    { "path": "../../packages/core" },
     { "path": "../../packages/plugin-sdk" },
     { "path": "../../packages/i18n" },
     { "path": "../../packages/image-core" },
     { "path": "../../packages/model-core" },
     { "path": "../../packages/ui" },
     { "path": "../../packages/segment-core" },
+    { "path": "../../packages/video-core" },
+    { "path": "../../packages/watermark-core" },
     { "path": "../../packages/workflow-core" }
   ]
 }

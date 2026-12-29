@@ -12,8 +12,7 @@ const srtCue = (
   start: string,
   end: string,
   text: string,
-): string =>
-  [`${index}`, `${start} --> ${end}`, text, ""].join("\r\n");
+): string => [`${index}`, `${start} --> ${end}`, text, ""].join("\r\n");
 
 describe("parseSubtitles SRT edge cases", () => {
   it("strips a leading UTF-8 BOM and parses the cues normally", () => {
@@ -196,18 +195,16 @@ describe("chunkCues", () => {
     expect(chunkCues(cues, 0)).toHaveLength(3);
     expect(chunkCues(cues, -2).map((batch) => batch.length)).toEqual([1, 1, 1]);
     expect(chunkCues(cues, 1.9).map((batch) => batch.length)).toEqual([
-      1,
-      1,
-      1,
+      1, 1, 1,
     ]);
   });
 });
 
 describe("escapeFfmpegSubtitlesFilterPath", () => {
-  it("escapes Windows drive colons, apostrophes, brackets, and backslashes", () => {
+  it("escapes Windows drive colons and apostrophes (brackets are protected by filtergraph quoting)", () => {
     const input = "C:\\Users\\demo\\sub's [1].srt";
     expect(escapeFfmpegSubtitlesFilterPath(input)).toBe(
-      "C\\:/Users/demo/sub\\'s \\[1\\].srt",
+      "C\\:/Users/demo/sub\\'s [1].srt",
     );
   });
 

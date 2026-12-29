@@ -4,8 +4,10 @@ import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { codeOf } from "@repo/workflow-core";
 import {
+  assertEntitlement,
   assertProCapability,
   clearOfflineLicense,
+  hasEntitlement,
   loadOfflineLicenseStatus,
   resolveProVerifierConfig,
   saveOfflineLicenseToken,
@@ -128,5 +130,75 @@ describe("Offline ES256 Pro License Verification (017/021)", () => {
     expect(cfg.expectedMode).toBe("test");
     expect(cfg.publicKeys).toHaveLength(1);
     expect(cfg.publicKeys[0]?.kid).toBe("pro-test-1");
+  });
+
+  it("verifies JWS v2 modular entitlements and enforces expiration", async () => {
+    const pair = await crypto.subtle.generateKey(
+      { name: "ECDSA", namedCurve: "P-256" },
+      true,
+      ["sign", "verify"],
+    );
+    const pubRaw = await crypto.subtle.exportKey("jwk", pair.publicKey);
+    const publicJwk: PublicJwk = { ...pubRaw, kid: "pro-v2-1" };
+
+    const signPayload = async (body: Record<string, unknown>) => {
+      const header = base64UrlEncode(
+        JSON.stringify({ alg: "ES256", kid: "pro-v2-1" }),
+      );
+      const payload = base64UrlEncode(JSON.stringify(body));
+      const sig = await crypto.subtle.sign(
+        { name: "ECDSA", hash: "SHA-256" },
+        pair.privateKey,
+        new TextEncoder().encode(`${header}.${payload}`),
+      );
+      return `${header}.${payload}.${base64UrlEncode(new Uint8Array(sig))}`;
+    };
+
+    const now = Math.floor(Date.now() / 1000);
+    const pdfOnlyToken = await signPayload({
+      v: 2,
+      key: "DABANG-PDF-9999-1111",
+      instanceId: "inst_pdf_1",
+      productId: "prod_pdf_pro",
+      entitlements: ["pdf-pro"],
+      edition: "kit",
+      mode: "prod",
+      iat: now,
+    });
+
+    const pdfStatus = await verifyOfflineProToken(
+      pdfOnlyToken,
+      [publicJwk],
+      "prod",
+      now,
+    );
+    expect(pdfStatus.tier).toBe("pro");
+    expect(pdfStatus.edition).toBe("kit");
+    expect(hasEntitlement(pdfStatus, "free")).toBe(true);
+    expect(hasEntitlement(pdfStatus, "pdf-pro")).toBe(true);
+    expect(hasEntitlement(pdfStatus, "qa-pro")).toBe(false);
+    expect(() => assertEntitlement(pdfStatus, "qa-pro")).toThrow(
+      /license_required/,
+    );
+
+    const expiredToken = await signPayload({
+      v: 2,
+      key: "DABANG-EXP-1111-2222",
+      instanceId: "inst_exp",
+      productId: "prod_pdf_pro",
+      entitlements: ["pdf-pro"],
+      edition: "kit",
+      mode: "prod",
+      iat: now - 3600,
+      exp: now - 10,
+    });
+    const expStatus = await verifyOfflineProToken(
+      expiredToken,
+      [publicJwk],
+      "prod",
+      now,
+    );
+    expect(expStatus.tier).toBe("free");
+    expect(hasEntitlement(expStatus, "pdf-pro")).toBe(false);
   });
 });

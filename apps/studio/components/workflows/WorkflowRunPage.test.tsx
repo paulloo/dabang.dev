@@ -359,7 +359,7 @@ describe("WorkflowRunPage", () => {
       freeView.querySelector<HTMLButtonElement>(".wf-duplicate-btn");
     expect(proBtn).not.toBeNull();
     expect(proBtn?.disabled).toBe(true);
-    expect(proBtn?.textContent).toContain("Coming soon (019)");
+    expect(proBtn?.textContent).toContain("Coming soon");
   });
 
   it("renders queue item progress, done item with upscaleSkipped note & download, and failed item retry", async () => {

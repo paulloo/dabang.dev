@@ -46,6 +46,8 @@ export class AutomationStateLedger {
   readonly filePath: string;
   private state: PersistedState = { version: 1, processed: {}, history: [] };
   private loaded = false;
+  private flushChain: Promise<void> = Promise.resolve();
+  private flushSeq = 0;
 
   constructor(homeDir: string) {
     this.filePath = path.join(homeDir, "automation-state.json");
@@ -69,10 +71,16 @@ export class AutomationStateLedger {
   }
 
   private async flush(): Promise<void> {
-    await mkdir(path.dirname(this.filePath), { recursive: true });
-    const tmp = `${this.filePath}.${process.pid}.${Date.now()}.tmp`;
-    await writeFile(tmp, JSON.stringify(this.state, null, 2) + "\n", "utf8");
-    await rename(tmp, this.filePath);
+    // Serialize writes so concurrent passes never interleave or collide on tmp names.
+    const run = async () => {
+      await mkdir(path.dirname(this.filePath), { recursive: true });
+      const tmp = `${this.filePath}.${process.pid}.${Date.now()}.${this.flushSeq++}.tmp`;
+      await writeFile(tmp, JSON.stringify(this.state, null, 2) + "\n", "utf8");
+      await rename(tmp, this.filePath);
+    };
+    const next = this.flushChain.then(run, run);
+    this.flushChain = next.catch(() => {});
+    await next;
   }
 
   async isAlreadyProcessed(
@@ -104,6 +112,28 @@ export class AutomationStateLedger {
       };
     }
     await this.flush();
+  }
+
+  /**
+   * Removes ledger entries that were recorded for `jobId` but did not finish
+   * successfully, so the next watch/cron pass retries them.
+   */
+  async unmarkProcessed(
+    ruleId: string,
+    relPaths: readonly string[],
+    jobId: string,
+  ): Promise<void> {
+    await this.ensureLoaded();
+    const bucket = this.state.processed[ruleId];
+    if (!bucket) return;
+    let changed = false;
+    for (const relPath of relPaths) {
+      if (bucket[relPath]?.lastJobId === jobId) {
+        delete bucket[relPath];
+        changed = true;
+      }
+    }
+    if (changed) await this.flush();
   }
 
   async appendHistory(record: AutomationRunRecord): Promise<void> {

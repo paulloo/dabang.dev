@@ -7,6 +7,8 @@
     "paths": {
       "@repo/i18n": ["../../packages/i18n"],
       "@repo/i18n/*": ["../../packages/i18n/*"],
+      "@repo/kit-pdf": ["../../packages/kit-pdf"],
+      "@repo/kit-pdf/*": ["../../packages/kit-pdf/*"],
       "@repo/plugin-sdk": ["../../packages/plugin-sdk"],
       "@repo/plugin-sdk/*": ["../../packages/plugin-sdk/*"],
       "@repo/watermark-core/*": ["../../packages/watermark-core/*"],
@@ -17,6 +19,7 @@
   "exclude": ["**/node_modules/**/*", "dist"],
   "references": [
     { "path": "../../packages/i18n" },
+    { "path": "../../packages/kit-pdf" },
     { "path": "../../packages/plugin-sdk" },
     { "path": "../../packages/watermark-core" }
   ]

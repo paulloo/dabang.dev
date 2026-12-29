@@ -1,3 +1,4 @@
+import { createHash, randomUUID } from "node:crypto";
 import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -37,18 +38,39 @@ import {
   type WhisperDeps,
 } from "@repo/local-engines";
 import {
+  CLI_EXIT_CODES,
+  codeOf,
+  createErrorEnvelope,
+  createSuccessEnvelope,
   failure,
   runRecipeDag,
   validateRecipe,
   type AnyValue,
   type CapabilitySpec,
   type EngineAvailability,
+  type ExecutionArtifact,
+  type ExecutionResultEnvelope,
+  type FileRefValue,
+  type KitCapabilityDefinition,
+  type KitExecutionContext,
+  type KitManifest,
   type NamedInputMap,
   type RecipeV2,
   type RecipeValidationResult,
 } from "@repo/workflow-core";
+import {
+  assertEntitlement,
+  hasEntitlement,
+  loadOfflineLicenseStatus,
+  type ProLicenseStatus,
+} from "../license/offline-verify";
 import { TrustStore, type AdapterTrustDecision } from "../security/trust-store";
 import { guessMime, type WorkspaceGuard } from "../security/workspace-guard";
+import {
+  writeJobManifestAtomic,
+  type JobReviewManifest,
+} from "../jobs/manifest";
+import { loadInstalledKits, type LoadedKit } from "./kit-loader";
 
 export type HarnessDeps = {
   ffmpeg?: FfmpegDeps;
@@ -57,6 +79,22 @@ export type HarnessDeps = {
   cli?: CliRuntimeDeps;
   externalMcp?: ExternalMcpDeps;
   builtinAdaptersDir?: string;
+  extraKits?: readonly KitManifest[];
+  skipUserKitsDir?: boolean;
+};
+
+export type AdapterCapabilitySummary = {
+  id: string;
+  kit?: string;
+  cliAlias?: string;
+  title?: string;
+  description: string;
+  entitlement?: string;
+  inputMode?: string;
+  input?: string;
+  inputs?: Record<string, string>;
+  output: string;
+  optionsSchema?: Record<string, unknown>;
 };
 
 export type AdapterSummary = {
@@ -71,18 +109,13 @@ export type AdapterSummary = {
   version?: string;
   installHint?: string;
   permissions: { filesystem: string; network: string };
-  capabilities: {
-    id: string;
-    description: string;
-    input?: string;
-    inputs?: Record<string, string>;
-    output: string;
-    optionsSchema?: Record<string, unknown>;
-  }[];
+  capabilities: AdapterCapabilitySummary[];
 };
 
 export type HarnessCatalog = {
   capabilities: Map<string, CapabilitySpec>;
+  kitCapabilities: Map<string, KitCapabilityDefinition>;
+  kits: LoadedKit[];
   engines: Map<string, EngineAvailability>;
   engineStatuses: EngineStatus[];
   declarativeAdapters: Map<string, LoadedAdapter>;
@@ -97,21 +130,82 @@ function stemOf(filename: string): string {
   return ext ? base.slice(0, -ext.length) : base;
 }
 
+async function computeFileSha256(absPath: string): Promise<string> {
+  const buf = await readFile(absPath);
+  return createHash("sha256").update(buf).digest("hex");
+}
+
+function safeToJsonSchema(
+  schema: z.ZodType<unknown> | undefined,
+): Record<string, unknown> | undefined {
+  if (!schema) return undefined;
+  try {
+    return z.toJSONSchema(schema) as Record<string, unknown>;
+  } catch {
+    return undefined;
+  }
+}
+
+export function findCapabilityByCliAlias(
+  catalog: HarnessCatalog,
+  kitId: string,
+  alias: string,
+): CapabilitySpec | null {
+  const direct = catalog.capabilities.get(`${kitId}.${alias}`);
+  if (direct) return direct;
+  for (const cap of catalog.capabilities.values()) {
+    if (cap.kit === kitId && cap.cliAlias === alias) {
+      return cap;
+    }
+  }
+  return null;
+}
+
 export async function buildHarnessCatalog(
   workspace: WorkspaceGuard,
   engineConfig: LocalEngineConfig,
   trustStore: TrustStore,
   deps: HarnessDeps = {},
+  options: { skipEngineProbes?: boolean } = {},
 ): Promise<HarnessCatalog> {
   await trustStore.load();
   const capabilities = new Map<string, CapabilitySpec>();
+  const kitCapabilities = new Map<string, KitCapabilityDefinition>();
   const engines = new Map<string, EngineAvailability>();
   const declarativeAdapters = new Map<string, LoadedAdapter>();
   const capabilityToAdapter = new Map<string, LoadedAdapter>();
   const summaries: AdapterSummary[] = [];
+  const loadErrors: { filePath: string; message: string }[] = [];
 
-  // 1) Builtin TypeScript capabilities & core engines.
-  const coreStatuses = await detectAllLocalEngines(engineConfig, deps);
+  // 1) Core local media engines & builtin TypeScript capabilities.
+  const coreStatuses: EngineStatus[] = options.skipEngineProbes
+    ? [
+        {
+          id: "ffmpeg",
+          kind: "binary",
+          available: false,
+          source: "missing",
+          installable: false,
+          license: "LGPL/GPL",
+        },
+        {
+          id: "whisper-cpp",
+          kind: "binary",
+          available: false,
+          source: "missing",
+          installable: true,
+          license: "MIT",
+        },
+        {
+          id: "ollama-compat",
+          kind: "service",
+          available: false,
+          source: "missing",
+          installable: false,
+          license: "MIT",
+        },
+      ]
+    : await detectAllLocalEngines(engineConfig, deps);
   for (const status of coreStatuses) {
     engines.set(status.id, {
       available: status.available,
@@ -123,8 +217,11 @@ export async function buildHarnessCatalog(
   for (const desc of NATIVE_CAPABILITY_DESCRIPTORS) {
     capabilities.set(desc.id, {
       id: desc.id,
+      title: desc.title,
       description: desc.description,
       runtime: desc.runtime,
+      entitlement: "free",
+      inputMode: desc.inputs ? "named-map" : "per-file",
       requiredEngines: desc.requiredEngines,
       input: desc.input,
       inputs: desc.inputs,
@@ -152,40 +249,91 @@ export async function buildHarnessCatalog(
       },
       capabilities: caps.map((c) => ({
         id: c.id,
+        title: c.title,
         description: c.description,
+        entitlement: "free",
+        inputMode: c.inputs ? "named-map" : "per-file",
         input: c.input,
         inputs: c.inputs ? { ...c.inputs } : undefined,
         output: c.output,
-        optionsSchema: z.toJSONSchema(c.optionsSchema) as Record<
-          string,
-          unknown
-        >,
+        optionsSchema: safeToJsonSchema(c.optionsSchema),
       })),
     });
   }
 
-  // Portable in-process Wasm image capabilities (no external engine).
-  const portableCaps = NATIVE_CAPABILITY_DESCRIPTORS.filter(
-    (d) => d.requiredEngines.length === 0,
-  );
-  summaries.push({
-    id: "builtin:portable-image",
-    name: "Portable Image Wasm",
-    transport: "builtin-ts",
-    source: "builtin",
-    trust: "builtin",
-    available: true,
-    permissions: { filesystem: "workspace-only", network: "none" },
-    capabilities: portableCaps.map((c) => ({
-      id: c.id,
-      description: c.description,
-      input: c.input,
-      output: c.output,
-      optionsSchema: z.toJSONSchema(c.optionsSchema) as Record<string, unknown>,
-    })),
+  // 2) Modular Capability Kits (builtin MIT kits + external Open-Core SPI kits).
+  const loadedKits = await loadInstalledKits({
+    homeDir: engineConfig.homeDir,
+    extraKits: deps.extraKits,
+    skipUserKitsDir: deps.skipUserKitsDir,
   });
+  for (const err of loadedKits.errors) {
+    loadErrors.push({ filePath: err.source, message: err.message });
+  }
 
-  // 2) Declarative adapters (*.adapter.yaml / .json).
+  for (const loadedKit of loadedKits.kits) {
+    const { manifest } = loadedKit;
+    const summaryCaps: AdapterCapabilitySummary[] = [];
+
+    for (const cap of manifest.capabilities) {
+      kitCapabilities.set(cap.id, cap);
+      capabilities.set(cap.id, {
+        id: cap.id,
+        kit: cap.kit,
+        cliAlias: cap.cliAlias,
+        title: cap.title,
+        description: cap.description,
+        runtime: cap.runtime ?? "any",
+        entitlement: cap.entitlement,
+        inputMode: cap.inputMode,
+        requiredEngines: cap.requiredEngines,
+        permissions: cap.permissions,
+        input: cap.input,
+        inputs: cap.inputs,
+        output: cap.output,
+        optionsSchema: cap.optionsSchema,
+      });
+      summaryCaps.push({
+        id: cap.id,
+        kit: cap.kit,
+        cliAlias: cap.cliAlias,
+        title: cap.title,
+        description: cap.description,
+        entitlement: cap.entitlement,
+        inputMode: cap.inputMode,
+        input: cap.input,
+        inputs: cap.inputs ? { ...cap.inputs } : undefined,
+        output: cap.output,
+        optionsSchema: safeToJsonSchema(cap.optionsSchema),
+      });
+    }
+
+    const firstPerm = manifest.capabilities[0]?.permissions ?? {
+      filesystem: "workspace-write",
+      network: "none",
+    };
+
+    summaries.push({
+      id: `kit:${manifest.id}`,
+      name: manifest.name,
+      transport: "builtin-ts",
+      source: loadedKit.source === "builtin" ? "builtin" : "user",
+      trust: "builtin",
+      filePath: loadedKit.location,
+      available: true,
+      version: manifest.version,
+      permissions: {
+        filesystem:
+          firstPerm.filesystem === "workspace-write"
+            ? "workspace-only"
+            : firstPerm.filesystem,
+        network: firstPerm.network,
+      },
+      capabilities: summaryCaps,
+    });
+  }
+
+  // 3) Declarative adapters (*.adapter.yaml / .json).
   const wsDirs = workspace
     .listRoots()
     .map((r) => workspace.getRoot(r.id).realPath);
@@ -202,7 +350,33 @@ export async function buildHarnessCatalog(
     const trust = trustStore.check(adapter);
 
     let status: EngineStatus;
-    if (adapter.manifest.transport === "cli") {
+    const isTrusted = trust === "builtin" || trust === "trusted";
+    if (!isTrusted) {
+      // Never spawn binaries, compile regexes, or contact servers declared by
+      // an adapter the user has not approved (or whose file changed since).
+      status = {
+        id: adapter.manifest.id,
+        kind: adapter.manifest.transport === "cli" ? "binary" : "service",
+        available: false,
+        source: "missing",
+        installable: false,
+        license: adapter.manifest.license,
+        installHint: `Review this adapter and run 'dabang trust ${adapter.manifest.id}' to enable it.`,
+        errorCode:
+          trust === "hash-mismatch"
+            ? "adapter_hash_mismatch"
+            : "adapter_untrusted",
+      };
+    } else if (options.skipEngineProbes) {
+      status = {
+        id: adapter.manifest.id,
+        kind: adapter.manifest.transport === "cli" ? "binary" : "service",
+        available: true,
+        source: "system-path",
+        installable: false,
+        license: adapter.manifest.license,
+      };
+    } else if (adapter.manifest.transport === "cli") {
       status = await detectCliAdapter(adapter.manifest, deps.cli);
     } else if (adapter.manifest.transport === "external-mcp") {
       status = detectExternalMcpAdapter(adapter.manifest);
@@ -224,13 +398,19 @@ export async function buildHarnessCatalog(
       installHint: status.installHint,
     });
 
-    const summaryCaps: AdapterSummary["capabilities"] = [];
+    const summaryCaps: AdapterCapabilitySummary[] = [];
     for (const cap of adapter.manifest.capabilities) {
       const compiledSchema = compileDeclarativeOptionsSchema(cap.optionsSchema);
       capabilities.set(cap.id, {
         id: cap.id,
         description: cap.description,
         runtime: "native-only",
+        entitlement: "free",
+        inputMode: cap.inputs
+          ? "named-map"
+          : cap.input === "file-set"
+            ? "file-set"
+            : "per-file",
         requiredEngines: [adapter.manifest.id],
         input: cap.input,
         inputs: cap.inputs,
@@ -241,6 +421,12 @@ export async function buildHarnessCatalog(
       summaryCaps.push({
         id: cap.id,
         description: cap.description,
+        entitlement: "free",
+        inputMode: cap.inputs
+          ? "named-map"
+          : cap.input === "file-set"
+            ? "file-set"
+            : "per-file",
         input: cap.input,
         inputs: cap.inputs ? { ...cap.inputs } : undefined,
         output: cap.output,
@@ -264,17 +450,20 @@ export async function buildHarnessCatalog(
     });
   }
 
+  for (const err of loaded.errors) {
+    loadErrors.push({ filePath: err.filePath, message: err.message });
+  }
+
   return {
     capabilities,
+    kitCapabilities,
+    kits: loadedKits.kits,
     engines,
     engineStatuses,
     declarativeAdapters,
     capabilityToAdapter,
     summaries,
-    loadErrors: loaded.errors.map(({ filePath, message }) => ({
-      filePath,
-      message,
-    })),
+    loadErrors,
   };
 }
 
@@ -298,13 +487,17 @@ export async function validateRecipeWithHarness(
 export type RunRecipeForItemArgs = {
   jobId: string;
   rootId: string;
+  /** Single workspace-relative input path (for per-file execution). */
   relPath: string;
+  /** Multiple workspace-relative input paths (for batch: "all" / file-set execution). */
+  relPaths?: readonly string[];
   outputSubdir?: string;
   recipe: RecipeV2;
   validation: RecipeValidationResult;
   catalog: HarnessCatalog;
   workspace: WorkspaceGuard;
   engineConfig: LocalEngineConfig;
+  license?: ProLicenseStatus;
   signal: AbortSignal;
   seedStepOutputs?: Record<string, AnyValue>;
   fromStepId?: string;
@@ -323,8 +516,10 @@ export type PersistedDagArtifact = {
   mime: string;
   kind: AnyValue["kind"];
   size: number;
+  sha256?: string;
   role: "review-primary" | "artifact";
   fromStepId?: string;
+  metadata?: Record<string, unknown>;
 };
 
 export async function runRecipeDagForItem(
@@ -339,39 +534,84 @@ export async function runRecipeDagForItem(
     durationMs: number;
   }[];
   summary: string;
+  warnings: string[];
+  data?: unknown;
 }> {
   if (!args.validation.ok || !args.validation.recipe) {
     throw failure("invalid_workflow");
   }
 
-  const resolvedIn = await args.workspace.resolveRead(
-    args.relPath,
-    args.rootId,
-  );
-  const inStat = await stat(resolvedIn.absPath);
+  const inputSlot = Object.keys(args.recipe.inputs)[0]!;
+  const inputDef = args.recipe.inputs[inputSlot]!;
+  const isFileSet = inputDef.kind === "file-set" || inputDef.batch === "all";
+
   const outDir = await args.workspace.ensureOutputDir(
     args.jobId,
     args.rootId,
     args.outputSubdir,
   );
   const rootAbs = args.workspace.getRoot(args.rootId).realPath;
-  const stem = stemOf(resolvedIn.relPath);
   const tmpDir = await mkdtemp(path.join(os.tmpdir(), "dabang-dag-"));
 
-  const inputSlot = Object.keys(args.recipe.inputs)[0]!;
-  const initialFileRef: AnyValue = {
-    kind: "file-ref",
-    rootId: args.rootId,
-    relPath: resolvedIn.relPath,
-    name: path.basename(resolvedIn.relPath),
-    mime: guessMime(resolvedIn.relPath),
-    size: inStat.size,
-  };
+  let initialInput: AnyValue;
+  let stem: string;
+
+  if (isFileSet) {
+    const paths =
+      args.relPaths && args.relPaths.length > 0
+        ? args.relPaths
+        : [args.relPath];
+    const fileRefs: FileRefValue[] = [];
+    for (const rel of paths) {
+      const resolved = await args.workspace.resolveRead(rel, args.rootId);
+      const info = await stat(resolved.absPath);
+      fileRefs.push({
+        kind: "file-ref",
+        rootId: args.rootId,
+        relPath: resolved.relPath,
+        name: path.basename(resolved.relPath),
+        mime: guessMime(resolved.relPath),
+        size: info.size,
+      });
+    }
+    stem = stemOf(fileRefs[0]?.relPath ?? "batch");
+    initialInput = {
+      kind: "file-set",
+      name: `${stem}-set`,
+      items: fileRefs,
+    };
+  } else {
+    const resolvedIn = await args.workspace.resolveRead(
+      args.relPath,
+      args.rootId,
+    );
+    const inStat = await stat(resolvedIn.absPath);
+    stem = stemOf(resolvedIn.relPath);
+    initialInput = {
+      kind: "file-ref",
+      rootId: args.rootId,
+      relPath: resolvedIn.relPath,
+      name: path.basename(resolvedIn.relPath),
+      mime: guessMime(resolvedIn.relPath),
+      size: inStat.size,
+    };
+  }
 
   const toAbs = async (val: AnyValue): Promise<string> => {
     if (val.kind !== "file-ref") throw failure("kind_mismatch");
     const r = await args.workspace.resolveRead(val.relPath, val.rootId);
     return r.absPath;
+  };
+
+  const stepSummaries: string[] = [];
+  const warnings: string[] = [];
+  const stepMetadata = new Map<string, Record<string, unknown>>();
+  let licenseCache: ProLicenseStatus | null = args.license ?? null;
+  const resolveLicense = async (): Promise<ProLicenseStatus> => {
+    if (!licenseCache) {
+      licenseCache = await loadOfflineLicenseStatus(args.engineConfig.homeDir);
+    }
+    return licenseCache;
   };
 
   try {
@@ -380,7 +620,7 @@ export async function runRecipeDagForItem(
       executionOrder: args.validation.executionOrder,
       resolvedParams: args.validation.resolvedParams,
       resolvedStepOptions: args.validation.resolvedStepOptions,
-      inputs: { [inputSlot]: initialFileRef },
+      inputs: { [inputSlot]: initialInput },
       seedStepOutputs: args.seedStepOutputs,
       fromStepId: args.fromStepId,
       signal: args.signal,
@@ -394,12 +634,64 @@ export async function runRecipeDagForItem(
       },
       onStepProgress: (idx, pct) => args.onStepProgress?.(idx, pct),
       executeStep: async ({ step, input, options, signal, onProgress }) => {
-        // 1) Declarative adapter capability?
+        // 1) Modular Capability Kit (builtin MIT kits + installed SPI commercial kits)
+        const kitCap = args.catalog.kitCapabilities.get(step.uses);
+        if (kitCap) {
+          if (kitCap.entitlement !== "free") {
+            const lic = await resolveLicense();
+            assertEntitlement(lic, kitCap.entitlement);
+          }
+
+          const stepIdx = args.validation.executionOrder.indexOf(step.id);
+          const ctx: KitExecutionContext = {
+            jobId: args.jobId,
+            stepId: step.id,
+            rootId: args.rootId,
+            outputDirRel: outDir.relPath,
+            outputDirAbs: outDir.absPath,
+            signal,
+            resolveRead: async (relPath, rId) => {
+              const resolved = await args.workspace.resolveRead(
+                relPath,
+                rId ?? args.rootId,
+              );
+              return resolved.absPath;
+            },
+            resolveWrite: async (relPath, rId) => {
+              const resolved = await args.workspace.resolveWrite(
+                relPath,
+                rId ?? args.rootId,
+              );
+              return { absPath: resolved.absPath, relPath: resolved.relPath };
+            },
+            outputPath: async (fileName) => {
+              const safeName = path.basename(fileName);
+              const outRel = path.posix.join(outDir.relPath, safeName);
+              const resolved = await args.workspace.resolveWrite(
+                outRel,
+                args.rootId,
+              );
+              return { absPath: resolved.absPath, relPath: resolved.relPath };
+            },
+            onProgress: (pct, detail) =>
+              args.onStepProgress?.(stepIdx, pct, detail),
+            onLog: (level, msg) => args.onLog?.(level, msg, stepIdx),
+          };
+
+          const result = await kitCap.execute({ input, options, ctx });
+          if (result.summary) stepSummaries.push(result.summary);
+          if (result.warnings?.length) warnings.push(...result.warnings);
+          if (result.metadata) stepMetadata.set(step.id, result.metadata);
+          return result.value;
+        }
+
+        // 2) Declarative adapter capability
         const adapter = args.catalog.capabilityToAdapter.get(step.uses);
         if (adapter) {
           const engAvail = args.catalog.engines.get(adapter.manifest.id);
-          if (engAvail?.trust === "untrusted")
+          if (engAvail?.trust === "untrusted") {
             throw failure("adapter_untrusted");
+          }
           if (engAvail?.trust === "hash-mismatch") {
             throw failure("adapter_hash_mismatch");
           }
@@ -474,7 +766,7 @@ export async function runRecipeDagForItem(
           }
         }
 
-        // 2) Builtin TypeScript capabilities.
+        // 3) Builtin core media capabilities (FFmpeg / whisper.cpp / Ollama)
         switch (step.uses) {
           case "ffmpeg.extract-audio": {
             if (!("kind" in input) || input.kind !== "file-ref") {
@@ -494,8 +786,6 @@ export async function runRecipeDagForItem(
               },
               deps.ffmpeg,
             );
-            // Store temp WAV under workspace output temp path or carry directly?
-            // Keep inside isolated output subdir tmp for WorkspaceGuard compatibility.
             const outRel = path.posix.join(
               outDir.relPath,
               `${stem}.${step.id}.wav`,
@@ -543,15 +833,25 @@ export async function runRecipeDagForItem(
           }
 
           case "llm.translate-subtitles": {
-            if (!("kind" in input) || input.kind !== "subtitles") {
+            let subContent: string;
+            let subFormat: "srt" | "vtt";
+            if ("kind" in input && input.kind === "subtitles") {
+              subContent = input.content;
+              subFormat = input.format;
+            } else if ("kind" in input && input.kind === "file-ref") {
+              subContent = await readFile(await toAbs(input), "utf8");
+              subFormat = input.relPath.toLowerCase().endsWith(".vtt")
+                ? "vtt"
+                : "srt";
+            } else {
               throw failure("kind_mismatch");
             }
             const parsed = translateSubtitlesOptionsSchema.parse(options);
             const translated = await translateSubtitlesLocal(
               args.engineConfig,
               {
-                subtitles: input.content,
-                format: input.format,
+                subtitles: subContent,
+                format: subFormat,
                 targetLanguage: parsed.targetLanguage,
                 bilingual: parsed.bilingual,
                 batchSize: parsed.batchSize,
@@ -575,25 +875,30 @@ export async function runRecipeDagForItem(
             );
             return {
               kind: "subtitles",
-              name: `${stem}.translated.${input.format}`,
-              format: input.format,
+              name: `${stem}.translated.${subFormat}`,
+              format: subFormat,
               content: translated,
               language: parsed.targetLanguage,
             };
           }
 
           case "llm.summarize-transcript": {
+            let transcript: string;
             if (
-              !("kind" in input) ||
-              (input.kind !== "text" && input.kind !== "subtitles")
+              "kind" in input &&
+              (input.kind === "text" || input.kind === "subtitles")
             ) {
+              transcript = input.content;
+            } else if ("kind" in input && input.kind === "file-ref") {
+              transcript = await readFile(await toAbs(input), "utf8");
+            } else {
               throw failure("kind_mismatch");
             }
             const parsed = summarizeTranscriptOptionsSchema.parse(options);
             const md = await summarizeTranscriptLocal(
               args.engineConfig,
               {
-                subtitles: input.content,
+                subtitles: transcript,
                 language: parsed.language,
                 style: parsed.style,
                 model: parsed.model,
@@ -747,37 +1052,69 @@ export async function runRecipeDagForItem(
       },
     });
 
-    // Persist declared outputs into isolated output directory and collect manifest artifacts.
+    // Persist declared outputs into isolated output directory and collect manifest artifacts with sha256.
     const outputs: PersistedDagArtifact[] = [];
+    let primaryData: unknown;
+
     for (const out of dagResult.outputs) {
       const stepMatch = /^\$steps\.([^.]+)\.output$/.exec(out.from);
       const fromStepId = stepMatch?.[1];
+      const meta = fromStepId ? stepMetadata.get(fromStepId) : undefined;
       const val = out.value;
 
       if (val.kind === "file-ref") {
+        const resolved = await args.workspace.resolveRead(
+          val.relPath,
+          val.rootId,
+        );
+        const sha256 = await computeFileSha256(resolved.absPath);
         outputs.push({
           name: val.name,
           relPath: val.relPath,
           mime: val.mime,
           kind: "file-ref",
           size: val.size,
+          sha256,
           role: out.role,
           fromStepId,
+          ...(meta ? { metadata: meta } : {}),
         });
+      } else if (val.kind === "file-set") {
+        for (const [idx, fileRef] of val.items.entries()) {
+          const resolved = await args.workspace.resolveRead(
+            fileRef.relPath,
+            fileRef.rootId,
+          );
+          const sha256 = await computeFileSha256(resolved.absPath);
+          outputs.push({
+            name: fileRef.name,
+            relPath: fileRef.relPath,
+            mime: fileRef.mime,
+            kind: "file-ref",
+            size: fileRef.size,
+            sha256,
+            role: idx === 0 ? out.role : "artifact",
+            fromStepId,
+            ...(idx === 0 && meta ? { metadata: meta } : {}),
+          });
+        }
       } else if (val.kind === "subtitles") {
         const outRel = path.posix.join(outDir.relPath, val.name);
         const outAbs = (await args.workspace.resolveWrite(outRel, args.rootId))
           .absPath;
         await writeFile(outAbs, val.content, "utf8");
         const s = await stat(outAbs);
+        const sha256 = await computeFileSha256(outAbs);
         outputs.push({
           name: val.name,
           relPath: outRel,
           mime: val.format === "vtt" ? "text/vtt" : "application/x-subrip",
           kind: "subtitles",
           size: s.size,
+          sha256,
           role: out.role,
           fromStepId,
+          ...(meta ? { metadata: meta } : {}),
         });
       } else if (val.kind === "text") {
         const outRel = path.posix.join(outDir.relPath, val.name);
@@ -785,14 +1122,18 @@ export async function runRecipeDagForItem(
           .absPath;
         await writeFile(outAbs, val.content, "utf8");
         const s = await stat(outAbs);
+        const sha256 = await computeFileSha256(outAbs);
+        if (primaryData === undefined) primaryData = val.content;
         outputs.push({
           name: val.name,
           relPath: outRel,
           mime: val.mime,
           kind: "text",
           size: s.size,
+          sha256,
           role: out.role,
           fromStepId,
+          ...(meta ? { metadata: meta } : {}),
         });
       } else if (val.kind === "json") {
         const outRel = path.posix.join(outDir.relPath, val.name);
@@ -801,24 +1142,425 @@ export async function runRecipeDagForItem(
         const body = `${JSON.stringify(val.data, null, 2)}\n`;
         await writeFile(outAbs, body, "utf8");
         const s = await stat(outAbs);
+        const sha256 = await computeFileSha256(outAbs);
+        if (primaryData === undefined) primaryData = val.data;
         outputs.push({
           name: val.name,
           relPath: outRel,
           mime: "application/json",
           kind: "json",
           size: s.size,
+          sha256,
           role: out.role,
           fromStepId,
+          ...(meta ? { metadata: meta } : {}),
         });
       }
     }
 
+    const summary =
+      stepSummaries.length > 0
+        ? stepSummaries.join("; ")
+        : `Completed ${args.recipe.id} (${outputs.length} output artifact(s) in ${outDir.relPath})`;
+
     return {
       outputs,
       steps: dagResult.steps,
-      summary: `Completed ${args.recipe.id} (${outputs.length} output artifact(s) in ${outDir.relPath})`,
+      summary,
+      warnings,
+      ...(primaryData !== undefined ? { data: primaryData } : {}),
     };
   } finally {
     await rm(tmpDir, { recursive: true, force: true }).catch(() => {});
   }
+}
+
+export function buildSingleCapabilityRecipe(
+  cap: CapabilitySpec,
+  options: Record<string, unknown>,
+): RecipeV2 {
+  const isFileSet = cap.inputMode === "file-set" || cap.input === "file-set";
+  // Capabilities that accept `text` or `subtitles` in a DAG can still receive
+  // a workspace `file-ref` when invoked directly (the executor reads the file).
+  const inputKind = isFileSet ? "file-set" : "file-ref";
+  return {
+    version: 2,
+    id: `direct-${cap.id.replace(/[^a-zA-Z0-9_-]+/g, "-")}`,
+    name: cap.title ?? cap.id,
+    inputs: {
+      source: {
+        kind: inputKind,
+        batch: isFileSet ? "all" : "per-file",
+      },
+    },
+    steps: [
+      {
+        id: "run",
+        uses: cap.id,
+        in: "$input.source",
+        with: options,
+      },
+    ],
+    outputs: [
+      {
+        from: "$steps.run.output",
+        role: "review-primary",
+        mode: "isolated-dir",
+      },
+    ],
+  };
+}
+
+export type InvokeCapabilityDirectArgs = {
+  capabilityId: string;
+  relPaths: readonly string[];
+  rootId?: string;
+  outputSubdir?: string;
+  options?: Record<string, unknown>;
+  workspace: WorkspaceGuard;
+  engineConfig: LocalEngineConfig;
+  trustStore: TrustStore;
+  catalog?: HarnessCatalog;
+  license?: ProLicenseStatus;
+  reviewBaseUrl?: string;
+  signal?: AbortSignal;
+  deps?: HarnessDeps;
+};
+
+/**
+ * Unified ExecutionService entry point shared by CLI (`dabang exec`, `dabang pdf <action>`),
+ * MCP single-capability tools, and Local HTTP API. Always returns `ExecutionResultEnvelope v1`.
+ */
+export async function invokeCapabilityDirect(
+  args: InvokeCapabilityDirectArgs,
+): Promise<ExecutionResultEnvelope> {
+  const startedAt = Date.now();
+  const rootId = args.rootId ?? "default";
+  // Fast-path: discover kits & capability specs without probing external binaries/HTTP first.
+  let catalog =
+    args.catalog ??
+    (await buildHarnessCatalog(
+      args.workspace,
+      args.engineConfig,
+      args.trustStore,
+      args.deps,
+      { skipEngineProbes: true },
+    ));
+
+  let cap = catalog.capabilities.get(args.capabilityId);
+  if (!cap) {
+    return createErrorEnvelope({
+      capability: args.capabilityId,
+      code: "unknown_capability",
+      message: `Capability '${args.capabilityId}' is not registered.`,
+      hint: "Run 'dabang adapters list' to inspect available capabilities.",
+    });
+  }
+
+  // Only probe external engines if the target capability actually depends on them.
+  if (!args.catalog && (cap.requiredEngines?.length ?? 0) > 0) {
+    catalog = await buildHarnessCatalog(
+      args.workspace,
+      args.engineConfig,
+      args.trustStore,
+      args.deps,
+      { skipEngineProbes: false },
+    );
+    cap = catalog.capabilities.get(args.capabilityId) ?? cap;
+  }
+
+  // 1) Entitlement gate
+  const requiredEntitlement = cap.entitlement ?? "free";
+  if (requiredEntitlement !== "free") {
+    const license =
+      args.license ??
+      (await loadOfflineLicenseStatus(args.engineConfig.homeDir));
+    if (!hasEntitlement(license, requiredEntitlement)) {
+      return createErrorEnvelope({
+        capability: cap.id,
+        code: "license_required",
+        requiredEntitlement,
+        message: `Capability '${cap.id}' requires a Dabang ${requiredEntitlement} license.`,
+        hint: `Purchase at https://app.dabang.dev/pro?kit=${encodeURIComponent(requiredEntitlement)} and run \`dabang license import --token <es256-jws>\` (works 100% offline).`,
+        upgradeUrl: `https://app.dabang.dev/pro?kit=${encodeURIComponent(requiredEntitlement)}`,
+        exitCode: CLI_EXIT_CODES.AUTH_OR_LICENSE_REQUIRED,
+      });
+    }
+  }
+
+  // 2) Engine trust & availability gate
+  for (const engId of cap.requiredEngines ?? []) {
+    const eng = catalog.engines.get(engId);
+    if (!eng) {
+      return createErrorEnvelope({
+        capability: cap.id,
+        code: "engine_missing",
+        message: `Required engine '${engId}' is not installed or registered.`,
+        installHint: `Run 'dabang doctor' to inspect engine installation instructions.`,
+      });
+    }
+    if (eng.trust === "untrusted" || eng.trust === "hash-mismatch") {
+      return createErrorEnvelope({
+        capability: cap.id,
+        code:
+          eng.trust === "hash-mismatch"
+            ? "adapter_hash_mismatch"
+            : "adapter_untrusted",
+        message: `Adapter '${engId}' requires trust approval before execution.`,
+        hint: `Review the adapter and run 'dabang trust ${engId}'.`,
+      });
+    }
+    if (!eng.available) {
+      return createErrorEnvelope({
+        capability: cap.id,
+        code: "engine_missing",
+        message: `Required engine '${engId}' is unavailable.`,
+        installHint: eng.installHint,
+        hint: eng.installHint ?? `Run 'dabang doctor' to check '${engId}'.`,
+      });
+    }
+  }
+
+  // 3) Options schema validation
+  const rawOptions = args.options ?? {};
+  let parsedOptions = rawOptions;
+  if (cap.optionsSchema) {
+    const parsed = cap.optionsSchema.safeParse(rawOptions);
+    if (!parsed.success) {
+      const detail = parsed.error.issues
+        .map((i) => `${i.path.join(".") || "options"}: ${i.message}`)
+        .join("; ");
+      return createErrorEnvelope({
+        capability: cap.id,
+        code: "invalid_options",
+        message: `Invalid options for '${cap.id}': ${detail}`,
+        hint: "Check parameter types and allowed values.",
+      });
+    }
+    if (parsed.data && typeof parsed.data === "object") {
+      parsedOptions = parsed.data as Record<string, unknown>;
+    }
+  }
+
+  if (args.relPaths.length === 0) {
+    return createErrorEnvelope({
+      capability: cap.id,
+      code: "invalid_options",
+      message: "At least one input file is required.",
+      hint: "Provide --input <file-or-glob> inside the authorized workspace.",
+    });
+  }
+
+  // 4) Compute input byte stats & execute through unified DAG runner
+  const jobId = `job_${randomUUID().replaceAll("-", "").slice(0, 12)}`;
+  const outputDirRel =
+    args.outputSubdir ?? path.posix.join("dabang-output", jobId);
+  const reviewUrl = args.reviewBaseUrl
+    ? `${args.reviewBaseUrl}/review/${jobId}`
+    : undefined;
+
+  let inputBytes = 0;
+  const normalizedPaths: string[] = [];
+  try {
+    for (const p of args.relPaths) {
+      const resolved = await args.workspace.resolveRead(p, rootId);
+      const info = await stat(resolved.absPath);
+      inputBytes += info.size;
+      normalizedPaths.push(resolved.relPath);
+    }
+  } catch (error) {
+    const code = codeOf(error);
+    return createErrorEnvelope({
+      capability: cap.id,
+      jobId,
+      code,
+      message: error instanceof Error ? error.message : String(error),
+      stats: { durationMs: Date.now() - startedAt },
+    });
+  }
+
+  const recipe = buildSingleCapabilityRecipe(cap, parsedOptions);
+  const isFileSet = cap.inputMode === "file-set" || cap.input === "file-set";
+
+  // Build synthetic validation result directly (we already validated options & engines,
+  // and direct invocation allows file-ref -> text/subtitles adaptation).
+  const validation: RecipeValidationResult = {
+    ok: true,
+    recipe,
+    resolvedParams: {},
+    resolvedStepOptions: { run: parsedOptions },
+    executionOrder: ["run"],
+    requiredEngines: [...(cap.requiredEngines ?? [])],
+    sensitiveActions: [],
+    diagnostics: [],
+  };
+
+  const artifacts: ExecutionArtifact[] = [];
+  const warnings: string[] = [];
+  const summaries: string[] = [];
+  const dataItems: unknown[] = [];
+  const manifestItems: JobReviewManifest["items"] = [];
+  const computeStart = Date.now();
+  const signal = args.signal ?? new AbortController().signal;
+
+  try {
+    if (isFileSet) {
+      const itemStart = Date.now();
+      const res = await runRecipeDagForItem(
+        {
+          jobId,
+          rootId,
+          relPath: normalizedPaths[0]!,
+          relPaths: normalizedPaths,
+          outputSubdir: outputDirRel,
+          recipe,
+          validation,
+          catalog,
+          workspace: args.workspace,
+          engineConfig: args.engineConfig,
+          license: args.license,
+          signal,
+        },
+        args.deps,
+      );
+      summaries.push(res.summary);
+      warnings.push(...res.warnings);
+      if (res.data !== undefined) dataItems.push(res.data);
+      for (const out of res.outputs) {
+        artifacts.push({
+          name: out.name,
+          relPath: out.relPath,
+          kind: out.kind,
+          mime: out.mime,
+          size: out.size,
+          sha256: out.sha256,
+          role: out.role,
+          metadata: out.metadata,
+        });
+      }
+      manifestItems.push({
+        itemId: "item_1",
+        inputRelPath: normalizedPaths[0]!,
+        inputName: `${normalizedPaths.length} files`,
+        inputMime: guessMime(normalizedPaths[0]!),
+        inputSize: inputBytes,
+        status: "done",
+        durationMs: Date.now() - itemStart,
+        steps: res.steps,
+        outputs: res.outputs,
+      });
+    } else {
+      for (const [idx, relPath] of normalizedPaths.entries()) {
+        const itemStart = Date.now();
+        const res = await runRecipeDagForItem(
+          {
+            jobId,
+            rootId,
+            relPath,
+            outputSubdir: outputDirRel,
+            recipe,
+            validation,
+            catalog,
+            workspace: args.workspace,
+            engineConfig: args.engineConfig,
+            license: args.license,
+            signal,
+          },
+          args.deps,
+        );
+        summaries.push(res.summary);
+        warnings.push(...res.warnings);
+        if (res.data !== undefined) dataItems.push(res.data);
+        for (const out of res.outputs) {
+          artifacts.push({
+            name: out.name,
+            relPath: out.relPath,
+            kind: out.kind,
+            mime: out.mime,
+            size: out.size,
+            sha256: out.sha256,
+            role: out.role,
+            metadata: out.metadata,
+          });
+        }
+        const resolved = await args.workspace.resolveRead(relPath, rootId);
+        const info = await stat(resolved.absPath);
+        manifestItems.push({
+          itemId: `item_${idx + 1}`,
+          inputRelPath: relPath,
+          inputName: path.basename(relPath),
+          inputMime: guessMime(relPath),
+          inputSize: info.size,
+          status: "done",
+          durationMs: Date.now() - itemStart,
+          steps: res.steps,
+          outputs: res.outputs,
+        });
+      }
+    }
+  } catch (error) {
+    const code = codeOf(error);
+    return createErrorEnvelope({
+      capability: cap.id,
+      jobId,
+      code,
+      message: error instanceof Error ? error.message : String(error),
+      stats: {
+        durationMs: Date.now() - startedAt,
+        localComputeMs: Date.now() - computeStart,
+        inputCount: normalizedPaths.length,
+        inputBytes,
+        outputCount: artifacts.length,
+        outputBytes: artifacts.reduce((sum, a) => sum + a.size, 0),
+      },
+      artifacts,
+      warnings,
+      reviewUrl,
+    });
+  }
+
+  const nowIso = new Date().toISOString();
+  const manifest: JobReviewManifest = {
+    version: 1,
+    jobId,
+    createdAt: nowIso,
+    updatedAt: nowIso,
+    status: "done",
+    rootId,
+    outputDirRel,
+    targetType: "capability",
+    targetId: cap.id,
+    recipeSnapshot: recipe,
+    params: parsedOptions,
+    items: manifestItems,
+  };
+  try {
+    await writeJobManifestAtomic(args.workspace, manifest);
+  } catch {
+    // Best-effort manifest persistence.
+  }
+
+  const outputBytes = artifacts.reduce((sum, a) => sum + a.size, 0);
+  return createSuccessEnvelope({
+    capability: cap.id,
+    jobId,
+    status: "done",
+    summary: summaries.join(" | "),
+    stats: {
+      durationMs: Date.now() - startedAt,
+      localComputeMs: Date.now() - computeStart,
+      inputCount: normalizedPaths.length,
+      inputBytes,
+      outputCount: artifacts.length,
+      outputBytes,
+    },
+    artifacts,
+    ...(dataItems.length === 1
+      ? { data: dataItems[0] }
+      : dataItems.length > 1
+        ? { data: dataItems }
+        : {}),
+    warnings,
+    reviewUrl,
+  });
 }

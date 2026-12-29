@@ -22,13 +22,14 @@ on:
         required: true
 
 env:
-  BUN_VERSION: latest
+  BUN_VERSION: 1.3.5
   VERSION: ${{ github.event.pull_request.number }}
   HUSKY: 0
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  # Only cancel stale PR runs; never interrupt an in-flight main/tag/deploy run.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
@@ -42,7 +43,7 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: ${{ env.BUN_VERSION }}
-      - run: bun install
+      - run: bun install --frozen-lockfile
 
       # Analyze code for potential problems
       - run: bun .github/scripts/check-quality.mjs format
@@ -54,18 +55,10 @@ jobs:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         if: ${{ github.event_name == 'pull_request' }}
 
-      # Type checking
+      # Type checking & full unit test suite
       - run: bun email:build # Build email templates first
       - run: bun tsc --build
-      - run: bun run test --run apps/studio/routes/models.test.tsx
-
-      # Testing (commented out - enable as needed)
-      # - run: bun --filter @repo/web test
-      #   if: ${{ github.event_name == 'pull_request' }}
-      # - run: bun --filter @repo/api test
-      #   if: ${{ github.event_name == 'pull_request' }}
-      # - run: bun --filter @repo/app test
-      #   if: ${{ github.event_name == 'pull_request' }}
+      - run: bun run test -- --run
 
       # Build all workspaces
       - run: bun --filter @repo/web build
@@ -77,6 +70,30 @@ jobs:
       - uses: hashicorp/setup-terraform@v3
       - run: terraform fmt -check -recursive infra/
       # - run: terraform validate infra/environments/preview/
+
+  local-runtime-matrix:
+    name: "Local Runtime (${{ matrix.os }})"
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - run: bun install --frozen-lockfile
+      - name: Run core runtime & kit tests
+        run: |
+          bun --cwd packages/workflow-core test -- --run
+          bun --cwd packages/kit-pdf test -- --run
+          bun --cwd packages/local-engines test -- --run
+          bun --cwd apps/local-runtime test -- --run
+      - name: CLI direct execution smoke check
+        run: |
+          bun run apps/local-runtime/src/cli.ts --help
+          bun run apps/local-runtime/src/cli.ts adapters list --dir . --json
 
   # Manual-only. Staging is NOT wired to push-to-main: apps/api's staging
   # Hyperdrive bindings are still placeholder IDs, so a staging deploy fails

@@ -29,6 +29,15 @@ function configureRuntime(backend: Backend): void {
   ort.env.wasm.wasmPaths = resolveWasmPaths(backend, ARTIFACTS, detectJspi());
 }
 
+/** Releases ORT tensor memory; tolerant of non-tensor values and test doubles. */
+function disposeTensor(value: unknown): void {
+  try {
+    (value as { dispose?: () => void } | null)?.dispose?.();
+  } catch {
+    // Already disposed or not disposable.
+  }
+}
+
 /**
  * Active ONNX Runtime segmentation session with normalized tensor inference and
  * idempotent resource cleanup.
@@ -86,12 +95,19 @@ export async function createSegmentSession(
         PREPROCESS_CONFIG.size,
       ]);
       const results = await session.run({ [session.inputNames[0]]: input });
-      const result = results[session.outputNames[0]];
-      if (!(result.data instanceof Float32Array)) {
-        throw new Error(BG_ERRORS.maskFormat);
+      try {
+        const result = results[session.outputNames[0]];
+        if (!(result.data instanceof Float32Array)) {
+          throw new Error(BG_ERRORS.maskFormat);
+        }
+        const output = new Float32Array(result.data);
+        return { output, size: PREPROCESS_CONFIG.size };
+      } finally {
+        // ISNet emits several 1024x1024 maps per run; without dispose() each
+        // inference leaks tens of MB of WASM/WebGPU memory in batch mode.
+        disposeTensor(input);
+        for (const tensor of Object.values(results)) disposeTensor(tensor);
       }
-      const output = new Float32Array(result.data);
-      return { output, size: PREPROCESS_CONFIG.size };
     },
     async release() {
       const current = session;

@@ -1,11 +1,10 @@
 /**
- * Edge router for the marketing site.
+ * Edge router for the marketing site (`dabang.dev`).
  *
- * Routes "/" based on auth-hint cookie presence:
- * - Cookie present: proxy to app (session validated there)
- * - No cookie: serve marketing site
- *
- * See docs/adr/001-auth-hint-cookie.md
+ * Static marketing pages (including `/`) are served directly by Cloudflare
+ * Workers Assets with full edge caching and `public/_headers`.
+ * Dynamic app/API paths (`/api/*`, `/admin*`, `/_app/*`) are routed via
+ * service bindings with baseline security headers attached.
  */
 
 import {
@@ -14,7 +13,6 @@ import {
   serializeError,
 } from "@repo/core";
 import { Hono } from "hono";
-import { getCookie } from "hono/cookie";
 
 interface Env {
   ASSETS: Fetcher;
@@ -24,6 +22,32 @@ interface Env {
 }
 
 const app = new Hono<{ Bindings: Env }>();
+
+const PROXY_SECURITY_HEADERS: ReadonlyArray<readonly [string, string]> = [
+  ["Strict-Transport-Security", "max-age=31536000; includeSubDomains; preload"],
+  ["X-Content-Type-Options", "nosniff"],
+  ["Referrer-Policy", "strict-origin-when-cross-origin"],
+  ["Permissions-Policy", "camera=(), microphone=(), geolocation=()"],
+  ["X-Frame-Options", "DENY"],
+];
+
+async function proxyWithSecurityHeaders(
+  fetcher: Fetcher,
+  request: Request,
+): Promise<Response> {
+  const upstream = await fetcher.fetch(request);
+  const headers = new Headers(upstream.headers);
+  for (const [name, value] of PROXY_SECURITY_HEADERS) {
+    if (!headers.has(name)) {
+      headers.set(name, value);
+    }
+  }
+  return new Response(upstream.body, {
+    status: upstream.status,
+    statusText: upstream.statusText,
+    headers,
+  });
+}
 
 type CloudflareRequest = Request & {
   cf?: { colo?: string; country?: string };
@@ -65,34 +89,20 @@ app.onError((err, c) => {
 });
 
 // API proxy
-app.all("/api/*", (c) => c.env.API_SERVICE.fetch(c.req.raw));
+app.all("/api/*", (c) =>
+  proxyWithSecurityHeaders(c.env.API_SERVICE, c.req.raw),
+);
 
-// App routes
-app.all("/_app/*", (c) => c.env.APP_SERVICE.fetch(c.req.raw));
-app.all("/admin", (c) => c.env.APP_SERVICE.fetch(c.req.raw));
-app.all("/admin/*", (c) => c.env.APP_SERVICE.fetch(c.req.raw));
-
-// Home page: route based on auth-hint cookie presence
-// __Host-auth (HTTPS) or auth (HTTP dev) — see docs/adr/001-auth-hint-cookie.md
-app.on(["GET", "HEAD"], "/", async (c) => {
-  const hasAuthHint =
-    getCookie(c, "__Host-auth") === "1" || getCookie(c, "auth") === "1";
-
-  const upstream = await (hasAuthHint ? c.env.APP_SERVICE : c.env.ASSETS).fetch(
-    c.req.raw,
-  );
-
-  // Prevent caching — response varies by auth state
-  const headers = new Headers(upstream.headers);
-  headers.set("Cache-Control", "private, no-store");
-  headers.set("Vary", "Cookie");
-
-  return new Response(upstream.body, {
-    status: upstream.status,
-    statusText: upstream.statusText,
-    headers,
-  });
-});
+// Admin SPA routes
+app.all("/_app/*", (c) =>
+  proxyWithSecurityHeaders(c.env.APP_SERVICE, c.req.raw),
+);
+app.all("/admin", (c) =>
+  proxyWithSecurityHeaders(c.env.APP_SERVICE, c.req.raw),
+);
+app.all("/admin/*", (c) =>
+  proxyWithSecurityHeaders(c.env.APP_SERVICE, c.req.raw),
+);
 
 // Marketing pages
 app.all("*", (c) => c.env.ASSETS.fetch(c.req.raw));

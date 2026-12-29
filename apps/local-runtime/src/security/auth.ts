@@ -54,6 +54,7 @@ export function isOriginAllowed(
   originHeader: string | undefined,
   allowedHosts: ReadonlySet<string>,
   allowAnyNonLoopback = false,
+  requestHost?: string,
 ): boolean {
   if (!originHeader) return true; // Non-browser clients (CLI/MCP/curl) omit Origin.
   let parsed: URL;
@@ -62,7 +63,16 @@ export function isOriginAllowed(
   } catch {
     return false;
   }
-  return isHostAllowed(parsed.host, allowedHosts, allowAnyNonLoopback);
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return false;
+  const originHost = parsed.host.toLowerCase();
+  // Same-origin browser requests (Studio served by this runtime) are always fine.
+  if (requestHost && originHost === requestHost.trim().toLowerCase()) {
+    return true;
+  }
+  // Otherwise require an exact host[:port] match — another app on a different
+  // localhost port must not be able to call the API.
+  if (allowedHosts.has(originHost)) return true;
+  return allowAnyNonLoopback;
 }
 
 export function extractBearerToken(
@@ -78,7 +88,12 @@ export function extractBearerToken(
 
 export function createSecurityMiddleware(
   policy: SecurityPolicy,
-  options: { allowAnyHost?: boolean; allowQueryTokenForGetSse?: boolean } = {},
+  options: {
+    allowAnyHost?: boolean;
+    allowQueryTokenForGetSse?: boolean;
+    /** When set, `?token=` is accepted only for GET requests whose path matches. */
+    queryTokenPathPattern?: RegExp;
+  } = {},
 ): MiddlewareHandler {
   return async (c, next) => {
     const hostHeader = c.req.header("host");
@@ -86,17 +101,21 @@ export function createSecurityMiddleware(
       return c.json({ error: "host_not_allowed" }, 403);
     }
 
+    // Origin checks stay strict even when non-loopback hosts are allowed:
+    // a browser on another site must never drive the runtime API.
     const originHeader = c.req.header("origin");
     if (
-      !isOriginAllowed(originHeader, policy.allowedHosts, options.allowAnyHost)
+      !isOriginAllowed(originHeader, policy.allowedHosts, false, hostHeader)
     ) {
       return c.json({ error: "forbidden_origin" }, 403);
     }
 
-    const queryToken =
-      options.allowQueryTokenForGetSse && c.req.method === "GET"
-        ? c.req.query("token")
-        : undefined;
+    const queryTokenAllowed =
+      options.allowQueryTokenForGetSse &&
+      c.req.method === "GET" &&
+      (!options.queryTokenPathPattern ||
+        options.queryTokenPathPattern.test(c.req.path));
+    const queryToken = queryTokenAllowed ? c.req.query("token") : undefined;
     const supplied = extractBearerToken(
       c.req.header("authorization"),
       queryToken,

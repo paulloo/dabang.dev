@@ -1,4 +1,17 @@
 # Parsed by Cloudflare Workers static assets; not served itself.
+# Apply security headers across all Studio pages and assets.
+/*
+  Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  X-Frame-Options: DENY
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; connect-src 'self' blob: data: https:; frame-ancestors 'none'; object-src 'none'; base-uri 'self'
+
+# Always revalidate the service worker script so cache version updates apply promptly.
+/sw.js
+  Cache-Control: no-cache
+
 # Everything under /_studio/assets/ is content-hashed by Vite (enforced by
 # scripts/check-dist-assets.ts), so it can be cached forever. index.html and
 # the unhashed pdf.js runtime files keep the default revalidation.

@@ -20,6 +20,9 @@ const outDir = path.resolve(appDir, "dist/npm");
 const requireFromEngines = createRequire(
   path.join(repoRoot, "packages", "local-engines", "package.json"),
 );
+const requireFromKitPdf = createRequire(
+  path.join(repoRoot, "packages", "kit-pdf", "package.json"),
+);
 
 async function main() {
   const appPkg = JSON.parse(
@@ -30,6 +33,7 @@ async function main() {
   await mkdir(path.join(outDir, "bin"), { recursive: true });
   await mkdir(path.join(outDir, "assets", "adapters"), { recursive: true });
   await mkdir(path.join(outDir, "assets", "wasm"), { recursive: true });
+  await mkdir(path.join(outDir, "assets", "pdf"), { recursive: true });
 
   // 1. Bundle CLI + all internal workspace packages & pure-JS deps for Node + Bun
   const buildResult = await Bun.build({
@@ -82,8 +86,8 @@ async function main() {
   await copyFile(
     path.join(
       repoRoot,
-      "plugins",
-      "image-optimize",
+      "packages",
+      "kit-image",
       "src",
       "wasm",
       "pkg",
@@ -97,6 +101,13 @@ async function main() {
   await copyFile(
     webpWasmSrc,
     path.join(outDir, "assets", "wasm", "webp_enc.wasm"),
+  );
+  const pdfWorkerSrc = requireFromKitPdf.resolve(
+    "pdfjs-dist/legacy/build/pdf.worker.mjs",
+  );
+  await copyFile(
+    pdfWorkerSrc,
+    path.join(outDir, "assets", "pdf", "pdf.worker.mjs"),
   );
 
   // 5. Copy slimmed Studio UI static bundle (exclude ~50MB browser ORT wasm
@@ -123,29 +134,37 @@ async function main() {
 
   const npmReadme = `# dabang
 
-**Open-Core (MIT)** AI-First Local Workflow Harness — declarative Recipe v2 DAG runner, zero-code Adapter loader (\`cli\` / \`local-http\` / \`external-mcp\`), offline Wasm image tools, and built-in async batch **MCP Server** for [dabang.dev](https://dabang.dev).
+**Dabang Local — The Local Execution Engine for AI Agents.**
 
-> Works with both **Node.js 20+** (\`npx dabang\`) and **Bun 1.3+** (\`bunx dabang\`).
+Open-Core (MIT) deterministic local execution runtime with zero-dependency **PDF Kit** & **Image Kit**, declarative Recipe v2 DAG runner, zero-code CLI/MCP Adapter loader, modular Pro Kit manager (\`dabang kit install\`), and built-in **MCP Server** for [dabang.dev](https://dabang.dev).
+
+> Works with both **Node.js 20+** (\`npx dabang\`) and **Bun 1.3+** (\`bunx dabang\`). 100% local, zero cloud uploads.
 
 ## Quick Start
 
 \`\`\`bash
-# Inspect available local engines (FFmpeg, whisper.cpp, Ollama / LM Studio) & hardware profile
+# Zero-dependency headless PDF & Image capabilities (structured ExecutionResultEnvelope v1 JSON)
+npx dabang pdf info --dir ./docs --input contract.pdf --json
+npx dabang pdf merge --dir ./docs --input "*.pdf" --output-name merged.pdf --json
+npx dabang pdf split --dir ./docs --input merged.pdf --range "1-2,3" --json
+npx dabang pdf extract-text --dir ./docs --input contract.pdf --json
+npx dabang pdf strip-metadata --dir ./docs --input contract.pdf --json
+npx dabang image strip-exif --dir ./photos --input "*.jpg" --json
+
+# Install commercial Pro kits (e.g. Dabang PDF Pro: redact, extract-tables, diff, ocr, compress)
+npx dabang license import --token "<es256-jws>"
+npx dabang kit install pdf-pro
+npx dabang kit list
+
+# Inspect available local engines (FFmpeg, whisper.cpp, Ollama / LM Studio) & adapters
 npx dabang doctor
-
-# Inspect builtin & declarative adapters (including SHA-256 trust status)
-npx dabang adapters list
-
-# Statically validate & run a Recipe v2 DAG over local files
-npx dabang validate video-subtitles-translate-burn --dir ./media --json
-npx dabang run video-subtitles-translate-burn --dir ./media --input "*.mp4"
+npx dabang adapters list --dir ./workspace --json
 
 # Install the bundled Agent Skill (Claude Code / Codex / Cursor / ~/.agents)
 npx dabang skill install
-npx dabang skill status
 
 # Start Local Studio UI + /review/<jobId> + API + Streamable HTTP MCP on 127.0.0.1:4173
-npx dabang serve --dir ./media
+npx dabang serve --dir ./workspace
 \`\`\`
 
 ## Built-in MCP Server (Claude Code / Claude Desktop / Cursor / Codex)
@@ -165,7 +184,7 @@ npx dabang serve --dir ./media
 
 1. **Explicit Workspace Allowlist**: Only files inside \`--dir\` roots can be read or written (canonical \`realpath\` validation blocks traversal and symlink escapes).
 2. **Loopback-First + Bearer Token**: Binds to \`127.0.0.1\` by default with an ephemeral 256-bit session token. Non-loopback hosts require \`--auth-token\` / \`DABANG_AUTH_TOKEN\`.
-3. **SHA-256 Pinned Adapter Trust**: Builtin offline adapters (\`pandoc\`, \`imagemagick\`, \`qpdf\`, \`tesseract\`, \`ocrmypdf\`) are auto-trusted; custom/community \`*.adapter.yaml\` files require explicit approval via \`dabang trust <adapter-id>\`.
+3. **SHA-256 Pinned Adapter Trust & Kit Verification**: Custom \`*.adapter.yaml\` files require explicit approval via \`dabang trust <adapter-id>\`; commercial kits verify SHA-256 and ES256 offline entitlements.
 4. **No Shell Execution**: Native binaries are always spawned via \`argv\` arrays (\`shell: false\`).
 
 ## License
@@ -183,7 +202,7 @@ MIT © [dabang.dev](https://dabang.dev)
     name: "dabang",
     version: appPkg.version,
     description:
-      "AI-First local workflow harness, declarative Recipe v2 DAG runner, zero-code CLI/MCP adapter engine, and built-in MCP server.",
+      "The Local Execution Engine for AI Agents — deterministic local PDF/Image kits, Recipe v2 DAG runner, zero-code adapters, and built-in MCP server.",
     license: appPkg.license ?? "MIT",
     type: "module",
     homepage: "https://dabang.dev",

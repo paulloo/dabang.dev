@@ -37,6 +37,25 @@ describe("landing admin social channels", () => {
     expect(repo.upsertSocialChannels).toHaveBeenCalledTimes(1);
   });
 
+  it("rejects non-http(s) social URLs to prevent stored XSS", async () => {
+    const repo = {
+      upsertSocialChannels: vi.fn(),
+    } as unknown as Parameters<typeof handleSocialChannelsUpsert>[0];
+    const result = await handleSocialChannelsUpsert(repo, {
+      socialChannels: [
+        {
+          platform: "x",
+          handle: "@dabang",
+          url: "javascript:alert(1)",
+          status: "active",
+        },
+      ],
+    });
+
+    expect(result.status).toBe(400);
+    expect(repo.upsertSocialChannels).not.toHaveBeenCalled();
+  });
+
   it("lists social channels", async () => {
     const repo = {
       getSocialChannels: vi.fn().mockResolvedValue([

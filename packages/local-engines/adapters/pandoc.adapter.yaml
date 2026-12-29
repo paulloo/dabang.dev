@@ -33,6 +33,7 @@ capabilities:
       argv:
         [
           "{{in.path}}",
+          "--sandbox",
           "-t",
           "gfm",
           "--wrap={{opt.wrap}}",

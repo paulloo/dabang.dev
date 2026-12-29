@@ -16,6 +16,11 @@ export type OllamaCompatDeps = {
 
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1", "[::1]"]);
 
+/**
+ * Only origins explicitly listed in `config.llmEndpoints` (defaults: Ollama,
+ * LM Studio, Strata on loopback) are reachable. Arbitrary loopback ports are
+ * NOT allowed, so recipes cannot POST to unrelated local services (SSRF).
+ */
 export function isAllowlistedLlmEndpoint(
   endpoint: string,
   config: LocalEngineConfig,
@@ -27,8 +32,8 @@ export function isAllowlistedLlmEndpoint(
     return false;
   }
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return false;
+  if (parsed.username || parsed.password) return false;
   const normalized = parsed.origin;
-  if (LOOPBACK_HOSTS.has(parsed.hostname.toLowerCase())) return true;
   return config.llmEndpoints.some((allowed) => {
     try {
       return new URL(allowed).origin === normalized;
@@ -36,6 +41,10 @@ export function isAllowlistedLlmEndpoint(
       return false;
     }
   });
+}
+
+export function isLoopbackHostname(hostname: string): boolean {
+  return LOOPBACK_HOSTS.has(hostname.toLowerCase());
 }
 
 async function fetchJsonWithTimeout(

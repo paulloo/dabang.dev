@@ -187,14 +187,24 @@ export type MuxSubtitlesOptions = {
   onProgress?: (pct: number) => void;
 };
 
-/** Escapes a local file path for FFmpeg's libass `subtitles=` filtergraph syntax (including Windows drive letters and spaces). */
+/**
+ * Escapes a local file path for the *filter option* level of FFmpeg's
+ * `subtitles=` syntax (drive-letter colons and quotes). Wrap the result with
+ * {@link quoteFfmpegFilterGraphValue} before embedding it in `-vf`.
+ */
 export function escapeFfmpegSubtitlesFilterPath(filePath: string): string {
   return filePath
     .replaceAll("\\", "/")
     .replaceAll(":", "\\:")
-    .replaceAll("'", "\\'")
-    .replaceAll("[", "\\[")
-    .replaceAll("]", "\\]");
+    .replaceAll("'", "\\'");
+}
+
+/**
+ * Quotes a value for the *filtergraph* level. Inside single quotes `,;[]` are
+ * literal; a literal quote is emitted as `'\''` (close, escaped quote, reopen).
+ */
+export function quoteFfmpegFilterGraphValue(value: string): string {
+  return `'${value.replaceAll("'", "'\\''")}'`;
 }
 
 export async function muxSubtitlesWithFfmpeg(
@@ -234,7 +244,7 @@ export async function muxSubtitlesWithFfmpeg(
           "-i",
           options.videoPath,
           "-vf",
-          `subtitles='${escapeFfmpegSubtitlesFilterPath(options.subtitlesPath)}'`,
+          `subtitles=${quoteFfmpegFilterGraphValue(escapeFfmpegSubtitlesFilterPath(options.subtitlesPath))}`,
           "-c:v",
           "libx264",
           "-crf",

@@ -4,6 +4,10 @@ export type CliCommand =
   | "serve"
   | "mcp"
   | "doctor"
+  | "exec"
+  | "pdf"
+  | "image"
+  | "kit"
   | "validate"
   | "plan"
   | "run"
@@ -42,6 +46,7 @@ export type RuntimeCliConfig = {
   tags: string[];
   dryRun: boolean;
   file?: string;
+  sha256?: string;
   strategy?: "skip" | "overwrite";
   subdir?: string;
   recursive: boolean;
@@ -53,6 +58,17 @@ export function isLoopbackHost(host: string): boolean {
   return LOOPBACK_HOSTS.has(host.trim().toLowerCase());
 }
 
+function parseTypedValue(valRaw: string): string | number | boolean {
+  if (valRaw === "true") return true;
+  if (valRaw === "false") return false;
+  if (/^-?\d+(?:\.\d+)?$/.test(valRaw)) return Number(valRaw);
+  return valRaw;
+}
+
+function kebabToCamel(key: string): string {
+  return key.replace(/-([a-zA-Z0-9])/g, (_, ch: string) => ch.toUpperCase());
+}
+
 function parseParamPair(raw: string): [string, string | number | boolean] {
   const eq = raw.indexOf("=");
   if (eq <= 0) {
@@ -60,16 +76,17 @@ function parseParamPair(raw: string): [string, string | number | boolean] {
   }
   const key = raw.slice(0, eq).trim();
   const valRaw = raw.slice(eq + 1);
-  if (valRaw === "true") return [key, true];
-  if (valRaw === "false") return [key, false];
-  if (/^-?\d+(?:\.\d+)?$/.test(valRaw)) return [key, Number(valRaw)];
-  return [key, valRaw];
+  return [key, parseTypedValue(valRaw)];
 }
 
 const VALID_COMMANDS = new Set<string>([
   "serve",
   "mcp",
   "doctor",
+  "exec",
+  "pdf",
+  "image",
+  "kit",
   "validate",
   "plan",
   "run",
@@ -119,6 +136,7 @@ export function parseCliArgs(
   const tags: string[] = [];
   let dryRun = false;
   let file: string | undefined;
+  let sha256: string | undefined;
   let strategy: "skip" | "overwrite" | undefined;
   let subdir: string | undefined;
   let recursive = false;
@@ -154,7 +172,7 @@ export function parseCliArgs(
       inputs.push(next());
     } else if (flag === "--out" || flag === "-o") {
       outputSubdir = next();
-    } else if (flag === "--param") {
+    } else if (flag === "--param" || flag === "--opt" || flag === "--option") {
       const [k, v] = parseParamPair(next());
       params[k] = v;
     } else if (flag === "--approve-destructive") {
@@ -175,6 +193,8 @@ export function parseCliArgs(
       dryRun = true;
     } else if (flag === "--file" || flag === "-f") {
       file = path.resolve(next());
+    } else if (flag === "--sha256") {
+      sha256 = next();
     } else if (flag === "--strategy") {
       const val = next();
       if (val !== "skip" && val !== "overwrite") {
@@ -189,6 +209,24 @@ export function parseCliArgs(
       recursive = true;
     } else if (flag === "--help" || flag === "-h") {
       command = "help";
+    } else if (
+      flag.startsWith("--") &&
+      (command === "exec" || command === "pdf" || command === "image")
+    ) {
+      const rawFlag = flag.slice(2);
+      const eq = rawFlag.indexOf("=");
+      if (eq > 0) {
+        const key = kebabToCamel(rawFlag.slice(0, eq));
+        params[key] = parseTypedValue(rawFlag.slice(eq + 1));
+      } else {
+        const key = kebabToCamel(rawFlag);
+        const peek = args[i + 1];
+        if (peek !== undefined && !peek.startsWith("--")) {
+          params[key] = parseTypedValue(args[++i]!);
+        } else {
+          params[key] = true;
+        }
+      }
     } else if (!flag.startsWith("-")) {
       positional.push(flag);
     }
@@ -204,6 +242,7 @@ export function parseCliArgs(
     command !== "trust" &&
     command !== "skill" &&
     command !== "license" &&
+    command !== "kit" &&
     command !== "recipes"
   ) {
     dirs.push(process.cwd());
@@ -246,6 +285,7 @@ export function parseCliArgs(
     tags,
     dryRun,
     file,
+    sha256,
     strategy,
     subdir,
     recursive,

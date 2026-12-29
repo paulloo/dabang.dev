@@ -178,6 +178,7 @@ export async function handleOrganizationSetRole(params: {
   }
 
   const updated = await params.repo.setMemberRole({
+    organizationId: params.organizationId,
     memberId: params.memberId,
     role: params.role,
   });

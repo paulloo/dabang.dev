@@ -26,9 +26,9 @@
     "binding": "ASSETS",
     // Serve dist/404.html (branded) with a 404 status for unknown paths.
     "not_found_handling": "404-page",
-    // Force worker execution before serving matching static assets:
-    // - "/" enables auth-aware routing (see docs/adr/001-auth-hint-cookie.md)
-    "run_worker_first": ["/", "/api/*"]
+    // Force worker execution only for dynamic proxy routes so "/" and all
+    // marketing pages are served straight from edge static assets with caching.
+    "run_worker_first": ["/api/*", "/admin", "/admin/*", "/_app/*"]
   },
 
   // [SERVICE BINDINGS]
@@ -48,7 +48,7 @@
   ],
   "vars": {
     "ENVIRONMENT": "production",
-    "API_ORIGIN": "https://dabang.dev/api"
+    "API_ORIGIN": "https://dabang.dev"
   },
 
   "env": {
@@ -70,7 +70,7 @@
       ],
       "vars": {
         "ENVIRONMENT": "staging",
-        "API_ORIGIN": "https://staging.dabang.dev/api"
+        "API_ORIGIN": "https://staging.dabang.dev"
       },
       // prettier-ignore
       "routes": [
@@ -87,7 +87,7 @@
       ],
       "vars": {
         "ENVIRONMENT": "preview",
-        "API_ORIGIN": "https://preview.dabang.dev/api"
+        "API_ORIGIN": "https://preview.dabang.dev"
       },
       // prettier-ignore
       "routes": [

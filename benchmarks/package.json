@@ -1,0 +1,16 @@
+{
+  "name": "@repo/benchmarks",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "generate": "bun run generate-fixtures.ts",
+    "run": "bun run run.ts"
+  },
+  "dependencies": {
+    "@repo/kit-pdf": "workspace:*",
+    "@repo/local-engines": "workspace:*",
+    "@repo/local-runtime": "workspace:*",
+    "pdf-lib": "^1.17.1"
+  }
+}

@@ -1,3 +1,4 @@
+import { createReadStream } from "node:fs";
 import {
   appendFile,
   mkdir,
@@ -7,6 +8,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import path from "node:path";
+import { Readable } from "node:stream";
 import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import { z } from "zod";
@@ -26,6 +28,7 @@ import {
   normalizeWorkflowToRecipe,
   recipeV2Schema,
   videoSubtitlesTranslateBurnRecipe,
+  type JobProgressEvent,
   type RecipeV2,
 } from "@repo/workflow-core";
 import {
@@ -37,6 +40,7 @@ import { automationRuleInputSchema } from "../automation/schema";
 import { EngineDownloadManager } from "../engines/download-manager";
 import {
   buildHarnessCatalog,
+  invokeCapabilityDirect,
   validateRecipeWithHarness,
   type HarnessDeps,
 } from "../harness/registry";
@@ -61,7 +65,7 @@ import { TrustStore } from "../security/trust-store";
 import { guessMime, type WorkspaceGuard } from "../security/workspace-guard";
 import { defaultSkillSourceDir } from "../skill-installer";
 
-export const RUNTIME_VERSION = "0.1.4";
+export const RUNTIME_VERSION = "0.2.0";
 
 const createJobBodySchema = z.object({
   targetType: z.enum(["template", "capability", "recipe"]).default("template"),
@@ -224,6 +228,82 @@ export function downloadContentDisposition(filename: string): string {
   return `attachment; filename="${fallback}"; filename*=UTF-8''${encoded}`;
 }
 
+// MIME types a browser would execute or render as an active document.
+const ACTIVE_CONTENT_MIME_RE =
+  /^(?:text\/html|application\/xhtml\+xml|image\/svg\+xml|text\/xml|application\/xml|application\/javascript|text\/javascript)/i;
+
+/**
+ * Streams a workspace file (no whole-file buffering) with HTTP Range support for
+ * `<video>`/`<audio>` scrubbing. Untrusted active content (HTML/SVG/XML) is
+ * served sandboxed so it can never run script in the runtime origin and read
+ * the session token.
+ */
+export async function serveLocalFile(
+  request: Request,
+  absPath: string,
+  options: { download: boolean },
+): Promise<Response> {
+  const info = await stat(absPath);
+  if (!info.isFile()) throw new Error("not_a_file");
+  const mime = guessMime(absPath);
+  const headers = new Headers({
+    "content-type": mime,
+    "x-content-type-options": "nosniff",
+    "accept-ranges": "bytes",
+    "cache-control": "private, no-store",
+    "cross-origin-resource-policy": "same-origin",
+  });
+  if (ACTIVE_CONTENT_MIME_RE.test(mime)) {
+    headers.set("content-security-policy", "sandbox; default-src 'none'");
+    headers.set(
+      "content-disposition",
+      downloadContentDisposition(path.basename(absPath)),
+    );
+  } else if (options.download) {
+    headers.set(
+      "content-disposition",
+      downloadContentDisposition(path.basename(absPath)),
+    );
+  }
+
+  const total = info.size;
+  const rangeHeader = request.headers.get("range");
+  const match = rangeHeader
+    ? /^bytes=(\d*)-(\d*)$/.exec(rangeHeader.trim())
+    : null;
+  if (match && total > 0 && (match[1] || match[2])) {
+    let start: number;
+    let end: number;
+    if (!match[1]) {
+      const suffix = Number(match[2]);
+      start = Math.max(0, total - suffix);
+      end = total - 1;
+    } else {
+      start = Number(match[1]);
+      end = match[2] ? Math.min(Number(match[2]), total - 1) : total - 1;
+    }
+    if (!Number.isFinite(start) || start >= total || start > end) {
+      headers.set("content-range", `bytes */${total}`);
+      return new Response(null, { status: 416, headers });
+    }
+    headers.set("content-range", `bytes ${start}-${end}/${total}`);
+    headers.set("content-length", String(end - start + 1));
+    const body = Readable.toWeb(
+      createReadStream(absPath, { start, end }),
+    ) as unknown as ReadableStream<Uint8Array>;
+    return new Response(body, { status: 206, headers });
+  }
+
+  headers.set("content-length", String(total));
+  if (request.method === "HEAD" || total === 0) {
+    return new Response(null, { status: 200, headers });
+  }
+  const body = Readable.toWeb(
+    createReadStream(absPath),
+  ) as unknown as ReadableStream<Uint8Array>;
+  return new Response(body, { status: 200, headers });
+}
+
 export function createLocalRuntimeApp(
   options: CreateLocalRuntimeAppOptions,
 ): LocalRuntimeAppBundle {
@@ -281,7 +361,15 @@ export function createLocalRuntimeApp(
 
   const apiAuth = createSecurityMiddleware(
     { token, allowedHosts },
-    { allowAnyHost: options.allowAnyHost, allowQueryTokenForGetSse: true },
+    {
+      allowAnyHost: options.allowAnyHost,
+      allowQueryTokenForGetSse: true,
+      // `<img src>`, `<a href>` and `EventSource` cannot send headers, so only
+      // read-only file and SSE endpoints accept `?token=`; everything else
+      // (all mutations) requires an `Authorization: Bearer` header.
+      queryTokenPathPattern:
+        /^\/api\/v1\/(?:jobs\/[^/]+\/(?:artifact|events)|workspace\/download|[a-z-]+(?:\/[a-z-]+)?\/events)$/,
+    },
   );
   const mcpAuth = createSecurityMiddleware(
     { token, allowedHosts },
@@ -386,16 +474,8 @@ export function createLocalRuntimeApp(
     const relPath = c.req.query("path") || "";
     try {
       const resolved = await options.workspace.resolveRead(relPath, rootId);
-      const data = await readFile(resolved.absPath);
-      return new Response(data, {
-        status: 200,
-        headers: {
-          "content-type": guessMime(resolved.absPath),
-          "content-disposition": downloadContentDisposition(
-            path.basename(resolved.absPath),
-          ),
-          "x-content-type-options": "nosniff",
-        },
+      return await serveLocalFile(c.req.raw, resolved.absPath, {
+        download: true,
       });
     } catch (error) {
       const code = codeOf(error);
@@ -434,8 +514,74 @@ export function createLocalRuntimeApp(
     });
   });
 
+  app.post("/api/v1/capabilities/:id/run", async (c) => {
+    let capabilityId: string;
+    try {
+      capabilityId = decodeURIComponent(c.req.param("id"));
+    } catch {
+      return c.json({ ok: false, error: "invalid_request" }, 400);
+    }
+    const body = await c.req.json().catch(() => null);
+    const parsed = z
+      .object({
+        rootId: z.string().default("default"),
+        inputs: z.array(z.string().min(1)).min(1).max(500),
+        outputSubdir: z.string().optional(),
+        options: z.record(z.string(), z.unknown()).optional(),
+      })
+      .safeParse(body);
+    if (!parsed.success) {
+      return c.json(
+        {
+          ok: false,
+          error: "invalid_options",
+          details: parsed.error.issues.map((i) => i.message),
+        },
+        400,
+      );
+    }
+    const matched = await options.workspace.expandGlobs(
+      parsed.data.inputs,
+      parsed.data.rootId,
+    );
+    const license = await getLicense();
+    const envelope = await invokeCapabilityDirect({
+      capabilityId,
+      relPaths: matched,
+      rootId: parsed.data.rootId,
+      outputSubdir: parsed.data.outputSubdir,
+      options: parsed.data.options,
+      workspace: options.workspace,
+      engineConfig: options.engineConfig,
+      trustStore,
+      license,
+      reviewBaseUrl,
+      deps: options.deps,
+    });
+    const statusCode = envelope.ok
+      ? 200
+      : envelope.error?.code === "license_required" ||
+          envelope.error?.code === "pro_required"
+        ? 402
+        : envelope.error?.code === "adapter_untrusted" ||
+            envelope.error?.code === "adapter_hash_mismatch" ||
+            envelope.error?.code === "path_outside_workspace"
+          ? 403
+          : envelope.error?.code === "engine_missing"
+            ? 503
+            : envelope.exitCode === 2
+              ? 400
+              : 500;
+    return c.json(envelope, statusCode);
+  });
+
   app.post("/api/v1/adapters/:id/trust", async (c) => {
-    const adapterId = decodeURIComponent(c.req.param("id"));
+    let adapterId: string;
+    try {
+      adapterId = decodeURIComponent(c.req.param("id"));
+    } catch {
+      return c.json({ error: "invalid_request" }, 400);
+    }
     const catalog = await buildHarnessCatalog(
       options.workspace,
       options.engineConfig,
@@ -1022,7 +1168,16 @@ export function createLocalRuntimeApp(
       for (const item of parsed.data.inputs) {
         await options.workspace.resolveRead(item.relPath, parsed.data.rootId);
       }
-      if (parsed.data.outputSubdir) {
+      if (parsed.data.outputSubdir !== undefined) {
+        const trimmed = parsed.data.outputSubdir
+          .replaceAll("\\", "/")
+          .replace(/^\.\/+/, "")
+          .replace(/\/+$/, "");
+        // Writing straight into the workspace root would let review edits
+        // overwrite arbitrary user files.
+        if (!trimmed || trimmed === ".") {
+          return c.json({ error: "path_outside_workspace" }, 403);
+        }
         await options.workspace.resolveWrite(
           parsed.data.outputSubdir,
           parsed.data.rootId,
@@ -1088,13 +1243,8 @@ export function createLocalRuntimeApp(
         relPath,
         manifest.rootId,
       );
-      const data = await readFile(resolved.absPath);
-      return new Response(data, {
-        status: 200,
-        headers: {
-          "content-type": guessMime(resolved.absPath),
-          "x-content-type-options": "nosniff",
-        },
+      return await serveLocalFile(c.req.raw, resolved.absPath, {
+        download: false,
       });
     } catch (error) {
       const code = codeOf(error);
@@ -1168,23 +1318,37 @@ export function createLocalRuntimeApp(
       let writeChain = Promise.resolve();
       await new Promise<void>((resolve) => {
         let finished = false;
+        // Declared before subscribe(): finished jobs replay `job-done`
+        // synchronously inside subscribe(), before it returns.
+        let unsubscribe: (() => void) | null = null;
+        let pendingUnsubscribe = false;
         const finish = () => {
           if (finished) return;
           finished = true;
           resolve();
         };
-        const unsubscribe = jobs.subscribe(jobId, (event) => {
-          writeChain = writeChain.then(() =>
-            stream.writeSSE({
-              event: event.type,
-              data: JSON.stringify(event),
-            }),
-          );
+        const enqueue = (event: JobProgressEvent) => {
+          writeChain = writeChain
+            .then(() =>
+              stream.writeSSE({
+                event: event.type,
+                data: JSON.stringify(event),
+              }),
+            )
+            .catch(() => {
+              // Client disconnected; stop streaming.
+              finish();
+            });
+        };
+        unsubscribe = jobs.subscribe(jobId, (event) => {
+          enqueue(event);
           if (event.type === "job-done") {
-            unsubscribe?.();
+            if (unsubscribe) unsubscribe();
+            else pendingUnsubscribe = true;
             void writeChain.finally(finish);
           }
         });
+        if (pendingUnsubscribe) unsubscribe?.();
         stream.onAbort(() => {
           unsubscribe?.();
           finish();

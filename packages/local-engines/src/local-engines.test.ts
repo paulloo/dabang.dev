@@ -351,6 +351,9 @@ describe("subtitles & ollama-compat translation", () => {
     const cfg = await loadLocalEngineConfig({ homeDir: dir }, {});
     expect(isAllowlistedLlmEndpoint("http://127.0.0.1:11434", cfg)).toBe(true);
     expect(isAllowlistedLlmEndpoint("http://169.254.169.254", cfg)).toBe(false);
+    // Arbitrary loopback services are NOT reachable (local SSRF guard).
+    expect(isAllowlistedLlmEndpoint("http://127.0.0.1:6379", cfg)).toBe(false);
+    expect(isAllowlistedLlmEndpoint("http://localhost:9200", cfg)).toBe(false);
 
     const status = await detectOllamaCompat(cfg, {
       fetchImpl: (async (url: string | URL) => {
@@ -443,6 +446,28 @@ describe("ffmpeg & whisper-cpp adapters", () => {
       }
     }
     expect(captured[3]).toContain("subtitles='D\\:/media/captions.srt'");
+  });
+
+  it("quotes apostrophes and filtergraph separators in burn-in subtitle paths", async () => {
+    const cfg = baseConfig(await makeTempDir());
+    let vf = "";
+    await muxSubtitlesWithFfmpeg(
+      cfg,
+      {
+        videoPath: "in.mp4",
+        subtitlesPath: "/tmp/Bob's clip, part [1];x.srt",
+        outputPath: "out.mp4",
+        mode: "burn",
+      },
+      {
+        findInPath: async () => "ffmpeg",
+        spawn: async (_exe: string, argv: readonly string[]) => {
+          vf = argv[argv.indexOf("-vf") + 1] ?? "";
+          return { exitCode: 0, stdout: "", stderr: "" };
+        },
+      },
+    );
+    expect(vf).toBe("subtitles='/tmp/Bob\\'\\''s clip, part [1];x.srt'");
   });
 
   it.each([

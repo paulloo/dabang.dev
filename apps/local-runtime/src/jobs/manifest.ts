@@ -9,8 +9,10 @@ export type JobManifestArtifact = {
   mime: string;
   kind: Kind;
   size: number;
+  sha256?: string;
   role: "review-primary" | "artifact";
   fromStepId?: string;
+  metadata?: Record<string, unknown>;
 };
 
 export type JobManifestStepSummary = {
@@ -94,25 +96,40 @@ export function isPathAssociatedWithJob(
   manifest: JobReviewManifest,
   relPath: string,
 ): { allowed: boolean; writable: boolean } {
-  const normalized = relPath.replaceAll("\\", "/");
+  // Windows/macOS default filesystems are case-insensitive: compare that way so
+  // `.DABANG-JOB.JSON` cannot bypass the manifest write guard.
+  const caseInsensitive =
+    process.platform === "win32" || process.platform === "darwin";
+  const norm = (p: string) => {
+    const n = p.replaceAll("\\", "/").replace(/^\.\//, "");
+    return caseInsensitive ? n.toLowerCase() : n;
+  };
+  const normalized = norm(relPath);
+  if (!normalized || normalized.split("/").some((seg) => seg === "..")) {
+    return { allowed: false, writable: false };
+  }
+  const isManifestFile =
+    normalized === norm(JOB_MANIFEST_FILENAME) ||
+    normalized.endsWith(`/${norm(JOB_MANIFEST_FILENAME)}`);
+
   for (const item of manifest.items) {
-    if (item.inputRelPath === normalized) {
+    if (norm(item.inputRelPath) === normalized) {
       // Source inputs are readable for before/after diffing, NEVER writable.
       return { allowed: true, writable: false };
     }
     for (const out of item.outputs) {
-      if (out.relPath === normalized) {
-        return { allowed: true, writable: true };
+      if (out.relPath && norm(out.relPath) === normalized) {
+        return { allowed: true, writable: !isManifestFile };
       }
     }
   }
-  const prefix = manifest.outputDirRel.endsWith("/")
-    ? manifest.outputDirRel
-    : `${manifest.outputDirRel}/`;
-  if (
-    normalized.startsWith(prefix) &&
-    !normalized.endsWith(`/${JOB_MANIFEST_FILENAME}`)
-  ) {
+  const outDir = norm(manifest.outputDirRel);
+  // An output dir of "." or "" would make the whole workspace writable.
+  if (!outDir || outDir === "." || outDir === "/") {
+    return { allowed: false, writable: false };
+  }
+  const prefix = outDir.endsWith("/") ? outDir : `${outDir}/`;
+  if (normalized.startsWith(prefix) && !isManifestFile) {
     return { allowed: true, writable: true };
   }
   return { allowed: false, writable: false };
