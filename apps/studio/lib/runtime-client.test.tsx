@@ -54,6 +54,7 @@ afterEach(async () => {
     .querySelectorAll('meta[name="dabang-runtime"]')
     .forEach((node) => node.remove());
   window.sessionStorage.clear();
+  window.localStorage.clear();
   window.history.replaceState({}, "", "/");
   vi.restoreAllMocks();
 });
@@ -91,6 +92,12 @@ describe("Studio Local Runtime detection & EnginesPage", () => {
     expect(window.sessionStorage.getItem("dabang_local_runtime_token")).toBe(
       "secret-tok-123",
     );
+    expect(window.localStorage.getItem("dabang_local_runtime_token")).toBe(
+      "secret-tok-123",
+    );
+    // Simulates opening a new tab on 127.0.0.1 where sessionStorage starts empty.
+    window.sessionStorage.clear();
+    expect(bootstrapLocalSessionToken()).toBe("secret-tok-123");
 
     vi.spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(

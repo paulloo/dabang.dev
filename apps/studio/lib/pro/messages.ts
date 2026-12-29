@@ -37,6 +37,20 @@ export const proMessages = defineMessages<{
   copyCliCmd: string;
   copyKitInstallCmd: string;
   copied: string;
+  localAuthTitle: string;
+  localAuthHint: string;
+  localAuthPlaceholder: string;
+  localAuthConnect: string;
+  localOfflineActivateTitle: string;
+  localOfflineActivateHint: string;
+  localOfflineTokenLabel: string;
+  localOfflineTokenPlaceholder: string;
+  localOfflineActivateBtn: string;
+  localOpenWebPro: string;
+  localActiveNote: string;
+  localRefresh: string;
+  localClear: string;
+  localConfirmClear: string;
   unavailable: string;
   unverified: string;
   successTitle: string;
@@ -93,11 +107,29 @@ export const proMessages = defineMessages<{
     confirmDeactivate: "Deactivate Pro on this device? Your presets stay.",
     localRuntimeTitle: "Use Pro in Local Runtime & CLI",
     localRuntimeHint:
-      "Copy your offline ES256 token and paste it in Local Runtime (/automations), or run the CLI import command.",
+      "Copy your offline ES256 token and paste it on Local Runtime's /pro or /automations page, or run the CLI import command. Offline verification does not consume an extra device slot.",
     copyToken: "Copy offline token",
     copyCliCmd: "Copy CLI import command",
     copyKitInstallCmd: "Copy PDF Pro install command",
     copied: "Copied ✓",
+    localAuthTitle: "Connect to Local Runtime",
+    localAuthHint:
+      "Open Studio via the http://127.0.0.1:4173/?token=... URL printed by `dabang serve`, or paste the Session Token below to read your local ~/.dabang/license.json status.",
+    localAuthPlaceholder: "Paste Session Token from `dabang serve`…",
+    localAuthConnect: "Connect",
+    localOfflineActivateTitle: "Already bought? Import offline ES256 token",
+    localOfflineActivateHint:
+      'Copy the offline ES256 token from app.dabang.dev/pro and paste it below, or run `npx dabang license import --token "..."`. Pure offline verification — uses 0 extra device slots.',
+    localOfflineTokenLabel: "Offline ES256 token",
+    localOfflineTokenPlaceholder: "eyJhbGciOiJFUzI1NiIs…",
+    localOfflineActivateBtn: "Activate Local Pro",
+    localOpenWebPro: "Buy or copy offline token on app.dabang.dev/pro →",
+    localActiveNote:
+      "Verified offline from ~/.dabang/license.json and shared across CLI, MCP, and every browser tab connected to this Local Runtime.",
+    localRefresh: "Refresh status",
+    localClear: "Clear local token",
+    localConfirmClear:
+      "Remove the offline license from ~/.dabang/license.json? This only clears the local file and does not release your online device slot on app.dabang.dev.",
     unavailable: "Pro isn't enabled in this build.",
     unverified:
       "Your saved license couldn't be verified. Please enter your license key again.",
@@ -173,11 +205,29 @@ export const proMessages = defineMessages<{
     confirmDeactivate: "确定在此设备停用 Pro？已保存的预设会保留。",
     localRuntimeTitle: "在本机 Local Runtime / CLI 中使用 Pro",
     localRuntimeHint:
-      "复制离线 ES256 凭证后，粘贴到本机 Runtime 的「自动化」页面，或直接在终端运行 CLI 导入命令即可离线激活。",
+      "复制离线 ES256 凭证后，粘贴到本机 Runtime 的「Pro」或「自动化」页面，或直接在终端运行 CLI 导入命令即可离线激活（不额外消耗设备名额）。",
     copyToken: "复制离线凭证",
     copyCliCmd: "复制 CLI 导入命令",
     copyKitInstallCmd: "复制 PDF Pro 安装命令",
     copied: "已复制 ✓",
+    localAuthTitle: "需要连接本机 Local Runtime",
+    localAuthHint:
+      "请通过 `dabang serve` 输出的带 `?token=...` 链接打开，或在下方粘贴终端输出的 Session Token 以读取本机 `~/.dabang/license.json` 授权状态。",
+    localAuthPlaceholder: "粘贴终端输出的 Session Token…",
+    localAuthConnect: "连接",
+    localOfflineActivateTitle: "已购买？导入离线 ES256 凭证",
+    localOfflineActivateHint:
+      '在 app.dabang.dev/pro 复制离线 ES256 凭证后粘贴到下方，或在终端运行 `npx dabang license import --token "..."`。纯离线验签，不会额外消耗设备名额。',
+    localOfflineTokenLabel: "离线 ES256 凭证",
+    localOfflineTokenPlaceholder: "eyJhbGciOiJFUzI1NiIs…",
+    localOfflineActivateBtn: "离线激活本机 Pro",
+    localOpenWebPro: "前往 app.dabang.dev/pro 购买或复制离线凭证 →",
+    localActiveNote:
+      "已从本机 `~/.dabang/license.json` 离线验签加载。本机 CLI、MCP 以及所有连接此 Local Runtime 的浏览器标签页共享同一份授权。",
+    localRefresh: "刷新状态",
+    localClear: "清除本机凭证",
+    localConfirmClear:
+      "确定移除本机 `~/.dabang/license.json` 离线凭证？此操作仅清除本地文件，不会停用官网已占用的设备名额。",
     unavailable: "此构建未启用 Pro。",
     unverified: "本地保存的授权无法验证，请重新输入 license key。",
     successTitle: "感谢购买，Pro 已激活",

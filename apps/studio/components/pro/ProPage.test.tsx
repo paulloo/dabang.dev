@@ -108,4 +108,62 @@ describe("ProPage", () => {
     expect(confirm).toHaveBeenCalled();
     expect(pro.deactivate).toHaveBeenCalled();
   });
+
+  it("renders Session Token connect form in Local Runtime mode when unauthorized", async () => {
+    const refreshLocalLicense = vi.fn(async () => {});
+    const host = await render({
+      ...base(),
+      localHosted: true,
+      localAuthRequired: true,
+      refreshLocalLicense,
+    });
+    expect(host.textContent).toContain("Connect to Local Runtime");
+    expect(host.querySelector('input[type="password"]')).not.toBeNull();
+    expect(host.textContent).not.toContain("Buy Pro");
+  });
+
+  it("renders offline token import form and external web Pro links in Local Runtime free mode", async () => {
+    const importOfflineToken = vi.fn(async () => null);
+    const host = await render({
+      ...base(),
+      localHosted: true,
+      localAuthRequired: false,
+      importOfflineToken,
+    });
+    expect(host.textContent).toContain("Import offline ES256 token");
+    const links = [...host.querySelectorAll("a")].map((a) =>
+      a.getAttribute("href"),
+    );
+    expect(links).toContain("https://app.dabang.dev/pro");
+    expect(links).toContain("https://app.dabang.dev/pro?kit=pdf-pro");
+  });
+
+  it("renders Local Runtime ActiveCard with Refresh and Clear local token when active", async () => {
+    const confirm = vi.fn(() => true);
+    window.confirm = confirm;
+    const pro = {
+      ...base(),
+      localHosted: true,
+      tier: "pro" as const,
+      entitlements: ["pdf-pro", "automation-pro"],
+      info: {
+        token: "",
+        maskedKey: "MIS6…6JQH",
+        instanceName: "Local Runtime · lki_123",
+        activatedAt: 1,
+        lastValidatedAt: 1,
+      },
+    };
+    const host = await render(pro);
+    expect(host.textContent).toContain("MIS6…6JQH");
+    expect(host.textContent).toContain("Local Runtime · lki_123");
+    expect(host.textContent).toContain("pdf-pro, automation-pro");
+    await act(async () =>
+      [...host.querySelectorAll("button")]
+        .find((b) => b.textContent === "Clear local token")!
+        .click(),
+    );
+    expect(confirm).toHaveBeenCalled();
+    expect(pro.deactivate).toHaveBeenCalled();
+  });
 });

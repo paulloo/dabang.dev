@@ -1,6 +1,45 @@
 import type { EngineId, JobProgressEvent } from "@repo/workflow-core";
 
 const TOKEN_STORAGE_KEY = "dabang_local_runtime_token";
+const tokenListeners = new Set<() => void>();
+const licenseListeners = new Set<() => void>();
+
+function notifyTokenListeners(): void {
+  tokenListeners.forEach((listener) => listener());
+}
+
+export function notifyLocalLicenseChanged(): void {
+  licenseListeners.forEach((listener) => listener());
+}
+
+export function subscribeLocalSessionToken(listener: () => void): () => void {
+  tokenListeners.add(listener);
+  if (typeof window === "undefined") {
+    return () => {
+      tokenListeners.delete(listener);
+    };
+  }
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === TOKEN_STORAGE_KEY || event.key === null) listener();
+  };
+  window.addEventListener("storage", onStorage);
+  return () => {
+    tokenListeners.delete(listener);
+    window.removeEventListener("storage", onStorage);
+  };
+}
+
+export function subscribeLocalLicenseChanged(listener: () => void): () => void {
+  licenseListeners.add(listener);
+  return () => {
+    licenseListeners.delete(listener);
+  };
+}
+
+export function isLocalAuthError(error: unknown): boolean {
+  const msg = error instanceof Error ? error.message : String(error ?? "");
+  return msg === "unauthorized" || msg.includes("_401");
+}
 
 export type LocalEngineInfo = {
   id: EngineId;
@@ -68,8 +107,9 @@ export function isLocalRuntimeHosted(): boolean {
 }
 
 /**
- * Extracts a one-time `?token=` query param into sessionStorage and scrubs it
- * from the browser URL bar via replaceState.
+ * Extracts a one-time `?token=` query param into sessionStorage (and
+ * same-origin localStorage so new tabs on 127.0.0.1 stay authenticated) and
+ * scrubs it from the browser URL bar via replaceState.
  */
 export function bootstrapLocalSessionToken(): string | null {
   if (typeof window === "undefined") return null;
@@ -77,12 +117,30 @@ export function bootstrapLocalSessionToken(): string | null {
     const url = new URL(window.location.href);
     const fromQuery = url.searchParams.get("token");
     if (fromQuery) {
-      window.sessionStorage.setItem(TOKEN_STORAGE_KEY, fromQuery);
+      const trimmed = fromQuery.trim();
+      window.sessionStorage.setItem(TOKEN_STORAGE_KEY, trimmed);
+      try {
+        window.localStorage.setItem(TOKEN_STORAGE_KEY, trimmed);
+      } catch {
+        // Ignore storage restriction errors.
+      }
       url.searchParams.delete("token");
       window.history.replaceState({}, "", url.pathname + url.search + url.hash);
-      return fromQuery;
+      notifyTokenListeners();
+      return trimmed;
     }
-    return window.sessionStorage.getItem(TOKEN_STORAGE_KEY);
+    const fromSession = window.sessionStorage.getItem(TOKEN_STORAGE_KEY);
+    if (fromSession) return fromSession;
+    try {
+      const fromLocal = window.localStorage.getItem(TOKEN_STORAGE_KEY);
+      if (fromLocal) {
+        window.sessionStorage.setItem(TOKEN_STORAGE_KEY, fromLocal);
+        return fromLocal;
+      }
+    } catch {
+      // Ignore storage restriction errors.
+    }
+    return null;
   } catch {
     return null;
   }
@@ -94,9 +152,20 @@ export function setLocalSessionToken(token: string): void {
     const trimmed = token.trim();
     if (trimmed) {
       window.sessionStorage.setItem(TOKEN_STORAGE_KEY, trimmed);
+      try {
+        window.localStorage.setItem(TOKEN_STORAGE_KEY, trimmed);
+      } catch {
+        // Ignore storage restriction errors.
+      }
     } else {
       window.sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+      try {
+        window.localStorage.removeItem(TOKEN_STORAGE_KEY);
+      } catch {
+        // Ignore storage restriction errors.
+      }
     }
+    notifyTokenListeners();
   } catch {
     // Ignore storage restriction errors.
   }
@@ -626,7 +695,11 @@ export type LocalProLicense = {
   mode?: "test" | "prod";
   instanceId?: string;
   maskedKey?: string;
+  productId?: string;
+  edition?: "kit" | "bundle" | "enterprise";
+  entitlements?: readonly string[];
   iat?: number;
+  exp?: number;
 };
 
 export type SavedRecipeSummary = {
@@ -747,6 +820,7 @@ export async function syncLocalLicenseToken(
   if (!res.ok || !data.license) {
     throw new Error(data.error ?? `license_sync_failed_${res.status}`);
   }
+  notifyLocalLicenseChanged();
   return data.license;
 }
 
@@ -758,6 +832,7 @@ export async function clearLocalLicenseToken(
     headers: authHeaders(),
   });
   if (!res.ok) throw new Error(`license_clear_failed_${res.status}`);
+  notifyLocalLicenseChanged();
 }
 
 export async function fetchRecipesLibrary(

@@ -119,4 +119,32 @@ describe("AutomationsView (/automations)", () => {
     expect(calls).toContain("POST /api/v1/automations/dry-run");
     expect(host.textContent).toContain("inbox/clip.mp4");
   });
+
+  it("shows Session Token connect prompt instead of raw unauthorized error on 401", async () => {
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(JSON.stringify({ error: "unauthorized" }), {
+          status: 401,
+        }),
+    ) as unknown as typeof fetch;
+
+    const host = document.createElement("div");
+    const root = createRoot(host);
+    roots.push(root);
+
+    await act(async () => {
+      root.render(
+        <ProLicenseProvider>
+          <AutomationsView fetchImpl={fetchMock} forceLocalHosted />
+        </ProLicenseProvider>,
+      );
+    });
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 15));
+    });
+
+    expect(host.textContent).toContain("Local Runtime session token required");
+    expect(host.querySelector('input[type="password"]')).not.toBeNull();
+    expect(host.textContent).not.toContain("Local Runtime License: Free");
+  });
 });

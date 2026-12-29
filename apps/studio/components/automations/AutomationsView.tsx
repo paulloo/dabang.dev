@@ -9,8 +9,11 @@ import {
   dryRunAutomationRule,
   fetchAutomations,
   fetchRecipesLibrary,
+  isLocalAuthError,
   isLocalRuntimeHosted,
   saveAutomationRule,
+  setLocalSessionToken,
+  subscribeLocalSessionToken,
   syncLocalLicenseToken,
   triggerAutomationRule,
   type AutomationDryRunPayload,
@@ -62,6 +65,11 @@ const automationMessages = defineMessages({
     nextRuns: "Next scheduled runs",
     proRequiredHint:
       "Active background Watch / Cron triggers require Dabang Local Pro. Use Dry-Run Preview freely or sync your Pro license above.",
+    tokenTitle: "Local Runtime session token required",
+    tokenHint:
+      "Open Studio via the ?token=... URL printed by `dabang serve`, or paste the Session Token below to connect.",
+    tokenPlaceholder: "Paste Session Token from `dabang serve`…",
+    connect: "Connect",
   },
   zh: {
     title: "本地自动化（Watch Folder 与 Cron 定时）",
@@ -102,6 +110,11 @@ const automationMessages = defineMessages({
     nextRuns: "未来 3 次预计触发",
     proRequiredHint:
       "启用持续后台 Watch / Cron 需要 Dabang Local Pro。免费版可无限次使用 Dry-Run 预览，或在上方一键同步 Pro 凭证。",
+    tokenTitle: "需要连接本机 Local Runtime",
+    tokenHint:
+      "请通过 `dabang serve` 输出的带 `?token=...` 链接打开，或在下方粘贴终端输出的 Session Token。",
+    tokenPlaceholder: "粘贴终端输出的 Session Token…",
+    connect: "连接",
   },
 });
 
@@ -122,6 +135,8 @@ export function AutomationsView({
   const [recipes, setRecipes] = useState<SavedRecipeSummary[]>([]);
   const [preview, setPreview] = useState<AutomationDryRunPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [needsAuth, setNeedsAuth] = useState(false);
+  const [tokenInput, setTokenInput] = useState("");
   const [pasteToken, setPasteToken] = useState("");
   const [importingToken, setImportingToken] = useState(false);
 
@@ -144,6 +159,7 @@ export function AutomationsView({
       setRules(autoData.rules);
       setHistory(autoData.history);
       setLicense(autoData.license);
+      setNeedsAuth(false);
       const allRecipes = [...recData.saved, ...recData.builtins];
       setRecipes(allRecipes);
       if (allRecipes.length > 0) {
@@ -152,13 +168,21 @@ export function AutomationsView({
         );
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : "load_failed");
+      if (isLocalAuthError(e)) {
+        setNeedsAuth(true);
+      } else {
+        setError(e instanceof Error ? e.message : "load_failed");
+      }
     }
   }, [fetchImpl, localHosted]);
 
   useEffect(() => {
     void load();
-  }, [load]);
+    if (!localHosted) return;
+    return subscribeLocalSessionToken(() => {
+      void load();
+    });
+  }, [load, localHosted]);
 
   if (!localHosted) {
     return (
@@ -168,6 +192,46 @@ export function AutomationsView({
           <p className="wf-lead">{m.browserLead}</p>
         </header>
         <NativeOnlyBanner />
+      </main>
+    );
+  }
+
+  if (needsAuth) {
+    return (
+      <main className="wf-page" style={{ display: "grid", gap: "1rem" }}>
+        <header className="wf-header">
+          <h1>{m.title}</h1>
+          <p className="wf-lead">{m.lead}</p>
+        </header>
+        <form
+          className="wf-panel"
+          style={{ padding: "1rem", display: "grid", gap: "0.65rem" }}
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!tokenInput.trim()) return;
+            setLocalSessionToken(tokenInput.trim());
+            setTokenInput("");
+            void load();
+          }}
+        >
+          <strong>{m.tokenTitle}</strong>
+          <p className="field-help" style={{ margin: 0 }}>
+            {m.tokenHint}
+          </p>
+          <div style={{ display: "flex", gap: "0.5rem" }}>
+            <input
+              type="password"
+              value={tokenInput}
+              onChange={(e) => setTokenInput(e.target.value)}
+              placeholder={m.tokenPlaceholder}
+              aria-label={m.tokenTitle}
+              style={{ flex: 1, padding: "0.45rem 0.65rem" }}
+            />
+            <button type="submit" className="wf-btn-primary">
+              {m.connect}
+            </button>
+          </div>
+        </form>
       </main>
     );
   }
@@ -261,7 +325,11 @@ export function AutomationsView({
       await syncLocalLicenseToken(browserPro.info.token, fetchImpl);
       await load();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "license_sync_failed");
+      if (isLocalAuthError(e)) {
+        setNeedsAuth(true);
+      } else {
+        setError(e instanceof Error ? e.message : "license_sync_failed");
+      }
     }
   };
 
@@ -275,7 +343,11 @@ export function AutomationsView({
       setPasteToken("");
       await load();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "invalid_token");
+      if (isLocalAuthError(e)) {
+        setNeedsAuth(true);
+      } else {
+        setError(e instanceof Error ? e.message : "invalid_token");
+      }
     } finally {
       setImportingToken(false);
     }

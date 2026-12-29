@@ -33,6 +33,16 @@ import {
   writeStoredPro,
   type StoredPro,
 } from "./storage";
+import {
+  clearLocalLicenseToken,
+  fetchLocalLicense,
+  isLocalAuthError,
+  isLocalRuntimeHosted,
+  subscribeLocalLicenseChanged,
+  subscribeLocalSessionToken,
+  syncLocalLicenseToken,
+  type LocalProLicense,
+} from "../runtime-client";
 import { verifyProToken } from "./token-core";
 
 export type ProApi = {
@@ -52,11 +62,17 @@ export type ProLicense = {
   info: StoredPro | null;
   busy: boolean;
   error: ProErrorCode | null;
+  localHosted?: boolean;
+  localAuthRequired?: boolean;
+  localLicense?: LocalProLicense | null;
   startCheckout(locale: string, product?: string): Promise<ProErrorCode | null>;
   claim(checkoutId: string): Promise<ProErrorCode | null>;
   activate(key: string): Promise<ProErrorCode | null>;
   revalidate(options?: { silent?: boolean }): Promise<ProErrorCode | null>;
   deactivate(): Promise<ProErrorCode | null>;
+  importOfflineToken?(token: string): Promise<ProErrorCode | null>;
+  clearLocalLicense?(): Promise<ProErrorCode | null>;
+  refreshLocalLicense?(): Promise<void>;
 };
 
 // Module-level so the object identity is stable across renders.
@@ -123,22 +139,92 @@ export function ProLicenseProvider({
   config = BUILD_CONFIG,
   api = DEFAULT_API,
   now = Date.now,
+  localHosted: forceLocalHosted,
+  fetchImpl = fetch,
 }: {
   children: ReactNode;
   config?: ProClientConfig | null;
   api?: ProApi;
   now?: () => number;
+  localHosted?: boolean;
+  fetchImpl?: typeof fetch;
 }) {
+  const localHosted = forceLocalHosted ?? isLocalRuntimeHosted();
   const stored = useSyncExternalStore(
     subscribeStoredPro,
     readStoredPro,
     getServerSnapshot,
   );
-  const verification = useVerification(stored?.token ?? null, config);
+  const verification = useVerification(
+    localHosted ? null : (stored?.token ?? null),
+    config,
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ProErrorCode | null>(null);
+  const [localLicense, setLocalLicense] = useState<LocalProLicense | null>(
+    null,
+  );
+  const [localLoading, setLocalLoading] = useState(localHosted);
+  const [localAuthRequired, setLocalAuthRequired] = useState(false);
 
-  const tier: Tier = config && stored && verification?.valid ? "pro" : "free";
+  const refreshLocalLicense = useCallback(async () => {
+    if (!localHosted) return;
+    setLocalLoading(true);
+    try {
+      const res = await fetchLocalLicense(fetchImpl);
+      setLocalLicense(res.license);
+      setLocalAuthRequired(false);
+      setError(null);
+    } catch (err) {
+      if (isLocalAuthError(err)) {
+        setLocalAuthRequired(true);
+        setLocalLicense(null);
+      } else {
+        setLocalLicense({ tier: "free" });
+      }
+    } finally {
+      setLocalLoading(false);
+    }
+  }, [fetchImpl, localHosted]);
+
+  useEffect(() => {
+    if (!localHosted) return;
+    void refreshLocalLicense();
+    const unsubToken = subscribeLocalSessionToken(() => {
+      void refreshLocalLicense();
+    });
+    const unsubLicense = subscribeLocalLicenseChanged(() => {
+      void refreshLocalLicense();
+    });
+    return () => {
+      unsubToken();
+      unsubLicense();
+    };
+  }, [localHosted, refreshLocalLicense]);
+
+  const localProActive = localHosted && localLicense?.tier === "pro";
+  const localInfo = useMemo<StoredPro | null>(() => {
+    if (!localProActive || !localLicense) return null;
+    const activatedAt = localLicense.iat ? localLicense.iat * 1000 : now();
+    const instanceSuffix = localLicense.instanceId
+      ? ` · ${localLicense.instanceId}`
+      : "";
+    return {
+      token: "",
+      maskedKey: localLicense.maskedKey ?? "••••",
+      instanceName: `Local Runtime${instanceSuffix}`,
+      activatedAt,
+      lastValidatedAt: now(),
+    };
+  }, [localProActive, localLicense, now]);
+
+  const tier: Tier = localHosted
+    ? localProActive
+      ? "pro"
+      : "free"
+    : config && stored && verification?.valid
+      ? "pro"
+      : "free";
   const instanceName = () =>
     buildInstanceName(navigator.userAgent, new Date(now()));
 
@@ -172,6 +258,15 @@ export function ProLicenseProvider({
     async (
       options: { silent?: boolean } = {},
     ): Promise<ProErrorCode | null> => {
+      if (localHosted) {
+        setBusy(true);
+        try {
+          await refreshLocalLicense();
+          return null;
+        } finally {
+          setBusy(false);
+        }
+      }
       const current = readStoredPro();
       if (!config || !current) return null;
       const result = await settle(() => api.validateToken(current.token));
@@ -191,31 +286,96 @@ export function ProLicenseProvider({
       if (!options.silent || revoked) setError(result.code);
       return result.code;
     },
-    [api, config, now],
+    [api, config, localHosted, now, refreshLocalLicense],
   );
 
-  // Background revalidation at most once per mount per token.
+  const importOfflineToken = useCallback(
+    async (rawToken: string): Promise<ProErrorCode | null> => {
+      const trimmed = rawToken.trim();
+      if (!trimmed) return "invalid_token";
+      setBusy(true);
+      setError(null);
+      try {
+        const saved = await syncLocalLicenseToken(trimmed, fetchImpl);
+        setLocalLicense(saved);
+        setLocalAuthRequired(false);
+        return null;
+      } catch (err) {
+        if (isLocalAuthError(err)) {
+          setLocalAuthRequired(true);
+          return "upstream_unavailable";
+        }
+        const msg = err instanceof Error ? err.message : "";
+        const code: ProErrorCode =
+          msg === "invalid_token"
+            ? "invalid_token"
+            : msg === "verifier_unconfigured"
+              ? "server_misconfigured"
+              : "upstream_unavailable";
+        setError(code);
+        return code;
+      } finally {
+        setBusy(false);
+      }
+    },
+    [fetchImpl],
+  );
+
+  const clearLocalLicense =
+    useCallback(async (): Promise<ProErrorCode | null> => {
+      setBusy(true);
+      setError(null);
+      try {
+        await clearLocalLicenseToken(fetchImpl);
+        setLocalLicense({ tier: "free" });
+        setLocalAuthRequired(false);
+        return null;
+      } catch (err) {
+        if (isLocalAuthError(err)) {
+          setLocalAuthRequired(true);
+        }
+        setError("upstream_unavailable");
+        return "upstream_unavailable";
+      } finally {
+        setBusy(false);
+      }
+    }, [fetchImpl]);
+
+  // Background revalidation at most once per mount per token (Browser Mode only).
   const revalidatedFor = useRef<string | null>(null);
   useEffect(() => {
+    if (localHosted) return;
     if (tier !== "pro" || !stored || revalidatedFor.current === stored.token)
       return;
     if (!shouldRevalidate(stored, now(), navigator.onLine)) return;
     revalidatedFor.current = stored.token;
     void revalidate({ silent: true });
-  }, [tier, stored, now, revalidate]);
+  }, [localHosted, tier, stored, now, revalidate]);
 
   const value = useMemo<ProLicense>(
     () => ({
-      available: config !== null,
+      available: localHosted || config !== null,
       tier,
-      entitlements: tier === "pro" ? (verification?.entitlements ?? []) : [],
-      verifying: Boolean(config && stored && !verification),
-      unverified: Boolean(
-        config && stored && verification && !verification.valid,
-      ),
-      info: stored,
+      entitlements:
+        tier !== "pro"
+          ? []
+          : localHosted
+            ? localLicense?.entitlements?.length
+              ? localLicense.entitlements
+              : LEGACY_V1_ENTITLEMENTS
+            : (verification?.entitlements ?? []),
+      verifying: localHosted
+        ? localLoading
+        : Boolean(config && stored && !verification),
+      unverified: localHosted
+        ? false
+        : Boolean(config && stored && verification && !verification.valid),
+      info: localHosted ? localInfo : stored,
       busy,
       error,
+      localHosted,
+      localAuthRequired,
+      localLicense,
       startCheckout: (locale, product) =>
         run(
           () =>
@@ -230,6 +390,9 @@ export function ProLicenseProvider({
         run(() => api.activateKey(key.trim(), instanceName()), store),
       revalidate,
       deactivate: async () => {
+        if (localHosted) {
+          return clearLocalLicense();
+        }
         const current = readStoredPro();
         if (!current) return null;
         setBusy(true);
@@ -250,8 +413,29 @@ export function ProLicenseProvider({
         setError(result.code);
         return result.code;
       },
+      importOfflineToken,
+      clearLocalLicense,
+      refreshLocalLicense,
     }),
-    [config, tier, stored, verification, busy, error, run, api, revalidate],
+    [
+      config,
+      tier,
+      stored,
+      verification,
+      busy,
+      error,
+      localHosted,
+      localAuthRequired,
+      localLicense,
+      localLoading,
+      localInfo,
+      run,
+      api,
+      revalidate,
+      importOfflineToken,
+      clearLocalLicense,
+      refreshLocalLicense,
+    ],
   );
 
   return (

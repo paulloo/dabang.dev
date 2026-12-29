@@ -7,6 +7,9 @@ import {
   PRO_PRICE,
 } from "../../lib/pro/pro-config";
 import { useProLicense } from "../../lib/pro/pro-license";
+import { setLocalSessionToken } from "../../lib/runtime-client";
+
+const WEB_PRO_URL = "https://app.dabang.dev/pro";
 
 export function ProPage() {
   const m = useMessages(proMessages);
@@ -44,10 +47,14 @@ export function ProPage() {
           {m.unverified}
         </p>
       )}
-      {pro.tier === "pro" && pro.info ? (
+      {pro.localHosted && pro.localAuthRequired ? (
+        <LocalSessionTokenForm />
+      ) : pro.tier === "pro" && pro.info ? (
         <ActiveCard />
       ) : (
         <>
+          {pro.localHosted && <LocalOfflineImportForm />}
+
           <section
             className={focusPdfPro ? "pro-card pro-card-featured" : "pro-card"}
           >
@@ -64,14 +71,25 @@ export function ProPage() {
               ))}
             </ul>
             <div className="pro-actions">
-              <button
-                type="button"
-                className="process-button"
-                disabled={pro.busy}
-                onClick={() => void pro.startCheckout(locale, "pdf-pro")}
-              >
-                {m.pdfProBuy}
-              </button>
+              {pro.localHosted ? (
+                <a
+                  className="process-button"
+                  href={`${WEB_PRO_URL}?kit=pdf-pro`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {m.localOpenWebPro}
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  className="process-button"
+                  disabled={pro.busy}
+                  onClick={() => void pro.startCheckout(locale, "pdf-pro")}
+                >
+                  {m.pdfProBuy}
+                </button>
+              )}
             </div>
           </section>
 
@@ -90,21 +108,115 @@ export function ProPage() {
               ))}
             </ul>
             <div className="pro-actions">
-              <button
-                type="button"
-                className="process-button"
-                disabled={pro.busy}
-                onClick={() => void pro.startCheckout(locale)}
-              >
-                {m.buy}
-              </button>
+              {pro.localHosted ? (
+                <a
+                  className="process-button"
+                  href={WEB_PRO_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {m.localOpenWebPro}
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  className="process-button"
+                  disabled={pro.busy}
+                  onClick={() => void pro.startCheckout(locale)}
+                >
+                  {m.buy}
+                </button>
+              )}
             </div>
             <p className="field-help">{m.freeNote}</p>
           </section>
-          <ActivateForm />
+          {!pro.localHosted && <ActivateForm />}
         </>
       )}
     </main>
+  );
+}
+
+function LocalSessionTokenForm() {
+  const m = useMessages(proMessages);
+  const pro = useProLicense();
+  const [token, setToken] = useState("");
+  return (
+    <form
+      className="pro-card pro-card-featured"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const trimmed = token.trim();
+        if (!trimmed) return;
+        setLocalSessionToken(trimmed);
+        setToken("");
+        void pro.refreshLocalLicense?.();
+      }}
+    >
+      <h2>{m.localAuthTitle}</h2>
+      <p className="field-help">{m.localAuthHint}</p>
+      <div className="pro-input-row">
+        <input
+          id="local-session-token"
+          type="password"
+          autoComplete="off"
+          spellCheck={false}
+          aria-label={m.localAuthTitle}
+          placeholder={m.localAuthPlaceholder}
+          value={token}
+          onChange={(e) => setToken(e.target.value)}
+        />
+        <button
+          type="submit"
+          className="process-button"
+          disabled={!token.trim()}
+        >
+          {m.localAuthConnect}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function LocalOfflineImportForm() {
+  const m = useMessages(proMessages);
+  const pro = useProLicense();
+  const [token, setToken] = useState("");
+  return (
+    <form
+      className="pro-card pro-card-featured"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!token.trim()) return;
+        void pro.importOfflineToken?.(token).then((err) => {
+          if (!err) setToken("");
+        });
+      }}
+    >
+      <h2>{m.localOfflineActivateTitle}</h2>
+      <p className="field-help">{m.localOfflineActivateHint}</p>
+      <label className="field-label" htmlFor="pro-offline-token">
+        {m.localOfflineTokenLabel}
+      </label>
+      <div className="pro-input-row">
+        <input
+          id="pro-offline-token"
+          type="text"
+          autoComplete="off"
+          spellCheck={false}
+          placeholder={m.localOfflineTokenPlaceholder}
+          value={token}
+          onChange={(e) => setToken(e.target.value)}
+        />
+        <button
+          type="submit"
+          className="process-button"
+          disabled={pro.busy || !token.trim()}
+        >
+          {m.localOfflineActivateBtn}
+        </button>
+      </div>
+    </form>
   );
 }
 
@@ -187,7 +299,11 @@ function ActiveCard() {
             </>
           )}
         </dl>
-        <p className="field-help">{m.deviceLimit(PRO_DEVICE_LIMIT)}</p>
+        <p className="field-help">
+          {pro.localHosted
+            ? m.localActiveNote
+            : m.deviceLimit(PRO_DEVICE_LIMIT)}
+        </p>
         <div className="pro-actions">
           <button
             type="button"
@@ -195,55 +311,80 @@ function ActiveCard() {
             disabled={pro.busy}
             onClick={() => void pro.revalidate()}
           >
-            {m.revalidate}
+            {pro.localHosted ? m.localRefresh : m.revalidate}
           </button>
           <button
             type="button"
             className="pro-btn-danger"
             disabled={pro.busy}
             onClick={() => {
-              if (window.confirm(m.confirmDeactivate)) void pro.deactivate();
+              const prompt = pro.localHosted
+                ? m.localConfirmClear
+                : m.confirmDeactivate;
+              if (window.confirm(prompt)) void pro.deactivate();
             }}
           >
-            {m.deactivate}
+            {pro.localHosted ? m.localClear : m.deactivate}
           </button>
         </div>
       </section>
 
-      <section className="pro-card">
-        <h2>{m.localRuntimeTitle}</h2>
-        <p className="field-help">{m.localRuntimeHint}</p>
-        <div className="pro-actions">
-          <button
-            type="button"
-            className="pro-btn-primary"
-            onClick={() => void copyText("token", pro.info!.token)}
-          >
-            {copiedKind === "token" ? m.copied : m.copyToken}
-          </button>
-          <button
-            type="button"
-            className="pro-btn-secondary"
-            onClick={() =>
-              void copyText(
-                "cli",
-                `dabang license import --token "${pro.info!.token}"`,
-              )
-            }
-          >
-            {copiedKind === "cli" ? m.copied : m.copyCliCmd}
-          </button>
-          {hasPdfPro && (
+      {pro.localHosted ? (
+        hasPdfPro && (
+          <section className="pro-card">
+            <h2>{m.localRuntimeTitle}</h2>
+            <p className="field-help">{m.localActiveNote}</p>
+            <div className="pro-actions">
+              <button
+                type="button"
+                className="pro-btn-secondary"
+                onClick={() =>
+                  void copyText("kit", "npx dabang kit install pdf-pro")
+                }
+              >
+                {copiedKind === "kit" ? m.copied : m.copyKitInstallCmd}
+              </button>
+            </div>
+          </section>
+        )
+      ) : (
+        <section className="pro-card">
+          <h2>{m.localRuntimeTitle}</h2>
+          <p className="field-help">{m.localRuntimeHint}</p>
+          <div className="pro-actions">
+            <button
+              type="button"
+              className="pro-btn-primary"
+              onClick={() => void copyText("token", pro.info!.token)}
+            >
+              {copiedKind === "token" ? m.copied : m.copyToken}
+            </button>
             <button
               type="button"
               className="pro-btn-secondary"
-              onClick={() => void copyText("kit", "dabang kit install pdf-pro")}
+              onClick={() =>
+                void copyText(
+                  "cli",
+                  `dabang license import --token "${pro.info!.token}"`,
+                )
+              }
             >
-              {copiedKind === "kit" ? m.copied : m.copyKitInstallCmd}
+              {copiedKind === "cli" ? m.copied : m.copyCliCmd}
             </button>
-          )}
-        </div>
-      </section>
+            {hasPdfPro && (
+              <button
+                type="button"
+                className="pro-btn-secondary"
+                onClick={() =>
+                  void copyText("kit", "dabang kit install pdf-pro")
+                }
+              >
+                {copiedKind === "kit" ? m.copied : m.copyKitInstallCmd}
+              </button>
+            )}
+          </div>
+        </section>
+      )}
     </>
   );
 }
